@@ -33,6 +33,8 @@ let pendingPassword: string | undefined;
 let generation = 0;
 let mutating = false;
 
+export const hasPendingPassword = () => pendingPassword !== undefined;
+
 export const setPendingPassword = (password: string | undefined) => {
     pendingPassword = password;
 };

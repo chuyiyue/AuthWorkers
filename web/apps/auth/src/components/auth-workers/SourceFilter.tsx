@@ -1,25 +1,21 @@
-import {
-    ArrowDown01Icon,
-    FilterHorizontalIcon,
-} from "@hugeicons/core-free-icons";
+import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import {
-    Box,
-    Menu,
-    MenuItem,
-    Stack,
-    Typography,
-    type Theme,
-} from "@mui/material";
+import { Box, Menu, MenuItem, Stack, type Theme } from "@mui/material";
 import { FocusVisibleButton } from "ente-base/components/mui/FocusVisibleButton";
 import { t } from "i18next";
 import React, { useState } from "react";
 import { islandControlDark, islandSurfaceLight } from "../AuthLayout";
-import { DisabledNote, InfoHint } from "./primitives";
+import { DataSourceIcon } from "./DataSourceIdentity";
 
-interface SourceFilterOption {
+export interface SourceFilterOption {
+    /** `all` is the aggregate; the rest are real sources. */
     id: string;
     label: string;
+    /**
+     * Set when this source cannot be selected yet. The option stays visible and
+     * says why, instead of disappearing and leaving the user to wonder.
+     */
+    disabledReason?: string;
 }
 
 interface SourceFilterProps {
@@ -27,18 +23,19 @@ interface SourceFilterProps {
     onChange: (id: string) => void;
     sources: SourceFilterOption[];
     /**
-     * When set, the control renders disabled and shows this reason. With a
-     * single data source there is nothing to choose between, and a menu that
-     * opens onto one item is worse than saying so.
+     * When set, the whole control renders disabled and shows this reason. Used
+     * where only one source exists, so a menu would open onto a single item.
      */
     disabledReason?: string;
+    /** Which edge the selected mark sits on. */
+    align?: "start" | "end";
 }
 
 /**
- * Source filter for the code grid. It opens downward and the selected item is
- * ticked on the right, following the app's own menu behaviour rather than the
- * platform default. The skeleton ships enabled-looking only when there is more
- * than one source; today there is one, so it is off with its reason attached.
+ * Source filter. The selected source's mark and name are in the button, and
+ * every option carries its own mark, so the two sources are told apart by shape
+ * before the label is read. A long explanation lives in the button's tooltip
+ * only: repeating it under the control was the duplication Roye flagged.
  */
 export const SourceFilter: React.FC<SourceFilterProps> = ({
     value,
@@ -52,7 +49,7 @@ export const SourceFilter: React.FC<SourceFilterProps> = ({
     const selected = sources.find((s) => s.id == value) ?? sources[0];
 
     return (
-        <Stack sx={{ px: { xs: 2, sm: 3 }, pt: { xs: 1, sm: 0 }, gap: 0.5 }}>
+        <Stack sx={{ gap: 0.5 }}>
             <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
                 <FocusVisibleButton
                     color="secondary"
@@ -60,16 +57,24 @@ export const SourceFilter: React.FC<SourceFilterProps> = ({
                     aria-disabled={disabled}
                     aria-haspopup={disabled ? undefined : "menu"}
                     aria-expanded={disabled ? undefined : !!anchorEl}
-                    aria-label={t("aw_source_filter_label")}
+                    aria-label={
+                        disabled
+                            ? `${t("aw_source_filter_label")}: ${disabledReason}`
+                            : t("aw_source_filter_label")
+                    }
                     onClick={(e) => setAnchorEl(e.currentTarget)}
                     startIcon={
-                        <Box component="span" sx={{ display: "flex", ml: 0.5 }}>
-                            <HugeiconsIcon
-                                icon={FilterHorizontalIcon}
-                                size={16}
-                                strokeWidth={1.8}
-                            />
-                        </Box>
+                        selected?.id && selected.id != "all" ? (
+                            <Box
+                                component="span"
+                                sx={{ display: "flex", ml: 0.75 }}
+                            >
+                                <DataSourceIcon
+                                    source={selected.id === "kv" ? "kv" : "ente"}
+                                    size="inline"
+                                />
+                            </Box>
+                        ) : undefined
                     }
                     endIcon={
                         <Box component="span" sx={{ display: "flex", mr: 0.5 }}>
@@ -84,13 +89,7 @@ export const SourceFilter: React.FC<SourceFilterProps> = ({
                 >
                     {selected?.label ?? t("aw_source_all")}
                 </FocusVisibleButton>
-                {disabled && (
-                    <InfoHint text={t("aw_source_filter_single_reason")} />
-                )}
             </Stack>
-            {disabled && disabledReason && (
-                <DisabledNote reason={disabledReason} />
-            )}
             <Menu
                 anchorEl={anchorEl}
                 open={!!anchorEl}
@@ -101,7 +100,7 @@ export const SourceFilter: React.FC<SourceFilterProps> = ({
                     paper: {
                         sx: (theme) => ({
                             mt: 0.5,
-                            minWidth: 200,
+                            minWidth: 240,
                             borderRadius: "12px",
                             border: "1px solid",
                             borderColor: "stroke.faint",
@@ -119,13 +118,53 @@ export const SourceFilter: React.FC<SourceFilterProps> = ({
                     <MenuItem
                         key={source.id}
                         selected={source.id == value}
+                        disabled={!!source.disabledReason}
                         onClick={() => {
+                            if (source.disabledReason) return;
                             onChange(source.id);
                             setAnchorEl(null);
                         }}
-                        sx={{ gap: 1, fontSize: 14, fontWeight: 600 }}
+                        sx={{
+                            gap: 1,
+                            fontSize: 14,
+                            fontWeight: 600,
+                            "& .MuiListItemText-secondary": { fontSize: 11.5 },
+                        }}
                     >
-                        <Box sx={{ flex: 1 }}>{source.label}</Box>
+                        {source.id == "all" ? (
+                            <Box
+                                aria-hidden
+                                sx={{
+                                    width: 20,
+                                    height: 20,
+                                    flexShrink: 0,
+                                    borderRadius: "6px",
+                                    backgroundColor: "fill.faint",
+                                }}
+                            />
+                        ) : (
+                            <DataSourceIcon
+                                source={source.id === "kv" ? "kv" : "ente"}
+                                size="inline"
+                                active={!source.disabledReason}
+                            />
+                        )}
+                        <Box sx={{ flex: 1, minWidth: 0 }}>
+                            <Box sx={{ display: "block" }}>{source.label}</Box>
+                            {source.disabledReason && (
+                                <Box
+                                    component="span"
+                                    sx={{
+                                        display: "block",
+                                        fontSize: 11,
+                                        fontWeight: 500,
+                                        color: "text.faint",
+                                    }}
+                                >
+                                    {source.disabledReason}
+                                </Box>
+                            )}
+                        </Box>
                         {source.id == value && <TickMark />}
                     </MenuItem>
                 ))}
@@ -135,9 +174,13 @@ export const SourceFilter: React.FC<SourceFilterProps> = ({
 };
 
 const TickMark: React.FC = () => (
-    <Typography component="span" aria-hidden sx={{ fontSize: 14 }}>
+    <Box
+        component="span"
+        aria-hidden
+        sx={{ fontSize: 13, color: "accent.main", fontWeight: 700 }}
+    >
         ✓
-    </Typography>
+    </Box>
 );
 
 const filterButtonSx = (theme: Theme) => ({
@@ -152,6 +195,7 @@ const filterButtonSx = (theme: Theme) => ({
     backgroundColor: islandSurfaceLight,
     "&:hover": { backgroundColor: "#ececec" },
     "&.Mui-disabled": { color: "text.faint" },
+    "& .MuiButton-startIcon": { mr: 0.75 },
     ...theme.applyStyles("dark", {
         backgroundColor: islandControlDark,
         "&:hover": { backgroundColor: "#2b2b2b" },

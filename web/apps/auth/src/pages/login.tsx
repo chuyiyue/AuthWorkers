@@ -18,7 +18,7 @@ const Page: React.FC = () => {
             try {
                 const session = await getAdminSession();
                 if (session) {
-                    await router.replace("/welcome");
+                    await router.replace("/vault");
                     return;
                 }
             } catch {
