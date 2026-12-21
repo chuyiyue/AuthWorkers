@@ -1,4 +1,5 @@
 /** `zh-CN` strings added by this project. @see ./index.ts */
+import { exportZhCN } from "@/components/auth-workers/export-strings";
 export const zhCN = {
     aw_title: "OnMe",
     aw_welcome_to: "欢迎使用 {{brand}}",
@@ -34,7 +35,7 @@ export const zhCN = {
     aw_entry_restore_title: "恢复备份",
     aw_entry_restore_body: "从加密备份文件恢复验证码",
     aw_settings_datasource_body: "已绑定数据源与同步状态",
-    aw_settings_export_body: "导出与备份，暂未开放",
+    aw_settings_export_body: "导出、加密备份与恢复",
     aw_settings_about_body: "版本、版权与源码",
     aw_settings_logout_body: "在此浏览器结束当前会话",
     aw_about_title: "关于",
@@ -77,27 +78,14 @@ export const zhCN = {
     aw_datasource_add_body: "第二个 Ente 账号或一个 KV 保险库",
     aw_datasource_add_reason: "v0.1 仅支持一个只读数据源",
     aw_export_title: "导出与备份",
-    aw_export_subtitle: "v0.1 未开放，本页仅展示预期形态",
-    aw_export_plaintext_warning_title: "明文导出有风险",
-    aw_export_plaintext_warning_hint:
-        "加密导出需要你设置的密码短语；明文导出什么都不需要，这正是问题所在",
     aw_export_plaintext_warning_body:
         "明文导出会把所有密钥写入可读文件，任何人拿到该文件就能生成你的验证码。请优先使用加密导出，并在导入后立即删除明文文件",
-    aw_export_scope_title: "范围",
     aw_export_scope_body: "包含哪些条目",
-    aw_export_scope_hint: "所选条目导出会沿用主页面的筛选条件",
-    aw_export_scope_all: "全部条目",
-    aw_export_scope_all_body: "所有已绑定数据源的全部验证码",
-    aw_export_scope_selected: "所选条目",
-    aw_export_scope_selected_body: "仅包含你挑选的条目",
-    aw_export_format_title: "格式",
     aw_export_format_body: "文件如何写入",
-    aw_export_format_hint: "默认使用加密导出，明文需主动选择",
     aw_export_format_encrypted: "加密备份",
     aw_export_format_encrypted_body: "由你设置的密码短语保护",
     aw_export_format_plaintext: "明文",
     aw_export_format_plaintext_body: "任何打开该文件的人都能读取",
-    aw_export_run_title: "导出",
     aw_export_run_disabled: "导出",
     aw_grid_edit_in_ente: "此处验证码为只读，如需编辑请在 Ente 应用中操作",
     aw_grid_empty_not_bound: "暂无验证码，绑定 Ente 数据源后即可加载",
@@ -126,4 +114,5 @@ export const zhCN = {
     auth_extension_restart_sign_in: "请从浏览器工具栏打开扩展以继续",
     auth_extension_open_codes: "请从浏览器的扩展菜单打开扩展以查看验证码",
     auth_extension_signed_in: "已登录",
+    ...exportZhCN,
 };
