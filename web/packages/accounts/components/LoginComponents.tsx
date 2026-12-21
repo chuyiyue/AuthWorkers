@@ -1,7 +1,9 @@
 import { CircularProgress, Stack, Typography, styled } from "@mui/material";
 import { sessionExpiredDialogAttributes } from "ente-accounts/components/utils/dialog";
+import { updateSavedLocalUser } from "ente-accounts/services/accounts-db";
 import {
     checkPasskeyVerificationStatus,
+    clearInflightPasskeySessionID,
     saveCredentialsAndNavigateTo,
 } from "ente-accounts/services/passkey";
 import { LinkButton } from "ente-base/components/LinkButton";
@@ -82,6 +84,18 @@ export interface VerifyingPasskeyPresentationProps {
     onCheckStatus: () => void;
     onRecover: () => void;
     onChangeEmail: () => void;
+    /** The session being verified, for apps that open their own destination. */
+    passkeySessionID: string;
+    /** Where the Accounts verification page lives, and the callback built for it. */
+    accountsURL: string | undefined;
+    returnURL: string | undefined;
+    /**
+     * Set when the app navigates to Accounts itself and this screen only reads
+     * the result back; unset when `onRetry` should reopen the verification.
+     */
+    opens?: (url: string) => void;
+    /** Clears the in-flight session and returns to the sign-in form. */
+    onPasskeySessionExpired: () => void;
 }
 
 interface VerifyingPasskeyProps {
@@ -91,6 +105,12 @@ interface VerifyingPasskeyProps {
     logout: () => void;
     showMiniDialog: (attrs: MiniDialogAttributes) => void;
     presentation?: React.ComponentType<VerifyingPasskeyPresentationProps>;
+    /** The Accounts origin this session is verified on, when known. */
+    accountsURL?: string;
+    /** The callback the redirect form of the hand-off would use. */
+    returnURL?: string;
+    /** Set when the app navigates to Accounts itself instead of navigating. */
+    opens?: (url: string) => void;
 }
 
 export const VerifyingPasskey: React.FC<VerifyingPasskeyProps> = ({
@@ -100,6 +120,9 @@ export const VerifyingPasskey: React.FC<VerifyingPasskeyProps> = ({
     logout,
     showMiniDialog,
     presentation: Presentation,
+    accountsURL,
+    returnURL,
+    opens,
 }) => {
     const [verificationStatus, setVerificationStatus] =
         useState<PasskeyVerificationStatus>("waiting");
@@ -142,6 +165,15 @@ export const VerifyingPasskey: React.FC<VerifyingPasskeyProps> = ({
         void handleCheckStatus();
     };
 
+    // Drop the in-flight session and return to the verification form, so a
+    // stale session id cannot be polled again.
+    const handleSessionExpired = () => {
+        setVerificationStatus("waiting");
+        clearInflightPasskeySessionID();
+        updateSavedLocalUser({ passkeySessionID: undefined });
+        logout();
+    };
+
     if (Presentation) {
         return (
             <Presentation
@@ -153,6 +185,11 @@ export const VerifyingPasskey: React.FC<VerifyingPasskeyProps> = ({
                 onCheckStatus={handleCheckStatusClick}
                 onRecover={handleRecover}
                 onChangeEmail={logout}
+                passkeySessionID={passkeySessionID}
+                accountsURL={accountsURL}
+                returnURL={returnURL}
+                opens={opens}
+                onPasskeySessionExpired={handleSessionExpired}
             />
         );
     }

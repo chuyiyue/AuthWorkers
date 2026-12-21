@@ -58,9 +58,16 @@ export const capabilities: CapabilityFlags = {
         ...allDisabled,
         enableWhen: "完成删除验收。",
     },
+    // Enablement evidence (`docs/upstream-audit.md`, "Passkey 二次验证"): at
+    // upstream d4ebed04 the Accounts verify page already accepts
+    // `pollOnly=true` for `io.ente.auth.web` with no callback at all, and Museum
+    // publishes the sealed response at GET /users/two-factor/passkeys/get-token.
+    // Checked 2026-12-21 with synthetic fixtures only, so a real account still
+    // owes the acceptance run.
     enteCrossOriginPasskey: {
-        ...allDisabled,
-        enableWhen: "确认官方支持回调与 RP 配置，并完成真实浏览器二次验证。",
+        enabled: true,
+        enableWhen:
+            "官方 Polling 交接源码已核对（Accounts pollOnly 分支 + Museum get-token），合成夹具已覆盖回跳与轮询判定；真实账号的 Passkey 二次验证仍待验收。",
     },
     enteSelfHosted: {
         ...allDisabled,

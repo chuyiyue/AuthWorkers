@@ -63,9 +63,12 @@ const Page: React.FC = () => {
     );
     const [resendSeconds, setResendSeconds] = useState(0);
     const [resendError, setResendError] = useState<string | undefined>();
-    const [passkeyVerificationData, setPasskeyVerificationData] = useState<
-        { passkeySessionID: string; url: string } | undefined
-    >();
+    const [passkeyVerificationData, setPasskeyVerificationData] = useState<{
+        passkeySessionID: string;
+        url: string;
+        accountsURL?: string;
+        redirect?: string;
+    }>();
 
     const {
         secondFactorChoiceProps,
@@ -124,7 +127,12 @@ const Page: React.FC = () => {
                 );
                 updateSavedLocalUser({ passkeySessionID });
                 saveIsFirstLogin();
-                setPasskeyVerificationData({ passkeySessionID, url });
+                setPasskeyVerificationData({
+                    passkeySessionID,
+                    url,
+                    accountsURL: accountsUrl,
+                    redirect: url,
+                });
                 openPasskeyVerificationURL({ passkeySessionID, url });
             } else if (twoFactorSessionID) {
                 updateSavedLocalUser({
@@ -190,7 +198,12 @@ const Page: React.FC = () => {
 
     const handlePasskeyRetry = useCallback(() => {
         if (passkeyVerificationData) {
-            openPasskeyVerificationURL(passkeyVerificationData);
+            // The stored data also carries the Accounts origin; only the two
+            // fields the shared helper reads are passed on.
+            openPasskeyVerificationURL({
+                passkeySessionID: passkeyVerificationData.passkeySessionID,
+                url: passkeyVerificationData.url,
+            });
         }
     }, [passkeyVerificationData]);
 
@@ -213,6 +226,8 @@ const Page: React.FC = () => {
                 passkeySessionID={passkeyVerificationData.passkeySessionID}
                 onRetry={handlePasskeyRetry}
                 presentation={passkeyPresentation}
+                accountsURL={passkeyVerificationData.accountsURL}
+                returnURL={passkeyVerificationData.redirect}
                 {...{ logout, showMiniDialog }}
             />
         );
