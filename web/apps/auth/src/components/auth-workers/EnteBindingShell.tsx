@@ -11,18 +11,22 @@ interface EnteBindingShellProps {
 }
 
 /**
- * One frame for every step of the Ente binding flow, including the step's own
- * header.
+ * The one frame of the Ente binding flow.
  *
- * The step is rendered inside the shell rather than beside it: a notice
- * returned before the shell would be its sibling, and two siblings under the
- * same fragment are laid out one above the other, which pushes the
+ * Every step puts its own form in here and nothing else: the upstream pages
+ * that drive a step also render a shell of their own through the page config,
+ * so a step that rendered one of those pages whole would sit a second brand
+ * panel inside this one's content column and squeeze the form to a sliver. The
+ * step pages therefore call the upstream presentation components directly.
+ *
+ * The notice and the step share the same column rather than being siblings of
+ * the shell: two siblings under one fragment stack, which pushes the
  * viewport-height shell off the bottom of the screen.
  */
 export const EnteBindingShell: React.FC<EnteBindingShellProps> = ({
     children,
     notice = true,
-    contentWidth,
+    contentWidth = 420,
 }) => (
     <AuthShell contentWidth={contentWidth}>
         {notice && <EnteBindingNotice />}
