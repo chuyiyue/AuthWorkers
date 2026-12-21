@@ -55,7 +55,7 @@ function fixture(enabled = true) {
                 kv.set(entry.id, { entry, revision: expected + 1 });
                 return Promise.resolve();
             },
-            readEnte: async () => [...ente.values()],
+            readEnte: () => Promise.resolve([...ente.values()]),
             writeEnte: write,
         },
         enabled ? { enteWrite: true, enteDelete: true } : undefined,
@@ -196,16 +196,19 @@ test("same OTP and entity ID can be imported from separate accounts", async () =
     const second = createSyncEngine({
         sourceId: "other-account",
         list: () => [...first.kv.values()],
-        save: async (entry, expected) => {
+        save: (entry, expected) => {
             expect(expected).toBe(0);
             first.kv.set(entry.id, { entry, revision: 1 });
+            return Promise.resolve();
         },
-        readEnte: async () => [remote],
+        readEnte: () => Promise.resolve([remote]),
     });
     const result = await second.syncNow();
     expect(result.conflicts).toBe(0);
-    expect([...first.kv.values()].map(({ entry }) => entry.sourceId))
-        .toEqual(["fixture-source", "other-account"]);
+    expect([...first.kv.values()].map(({ entry }) => entry.sourceId)).toEqual([
+        "fixture-source",
+        "other-account",
+    ]);
 });
 
 test("old target requests confirmation and queues confirmed trash with flags off", async () => {
@@ -214,11 +217,27 @@ test("old target requests confirmation and queues confirmed trash with flags off
     f.add();
     f.edit({
         syncTargetSourceId: "new-account",
-        retiredEnteLinks: [{ sourceId: "fixture-source", entityId: remote.id, version: remote.version }],
+        retiredEnteLinks: [
+            {
+                sourceId: "fixture-source",
+                entityId: remote.id,
+                version: remote.version,
+            },
+        ],
     });
-    expect((await f.syncNow()).targetChangeConfirmations)
-        .toEqual([{ id: "local", sourceId: "fixture-source" }]);
-    f.edit({ retiredEnteLinks: [{ sourceId: "fixture-source", entityId: remote.id, version: remote.version, choice: "trash" }] });
+    expect((await f.syncNow()).targetChangeConfirmations).toEqual([
+        { id: "local", sourceId: "fixture-source" },
+    ]);
+    f.edit({
+        retiredEnteLinks: [
+            {
+                sourceId: "fixture-source",
+                entityId: remote.id,
+                version: remote.version,
+                choice: "trash",
+            },
+        ],
+    });
     expect((await f.syncNow()).log).toEqual([
         expect.objectContaining({ action: "trash", result: "pending" }),
     ]);

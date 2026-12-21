@@ -317,17 +317,39 @@ test("uses independent direct-read indexes and entries for Ente sources", async 
     await send("/init", "POST", { envelope });
     expect((await send(`?sourceId=${a}`)).status).toBe(404);
     for (const source of [a, b]) {
-        expect((await send("/sources", "PATCH", { id: source, displayName: source })).status).toBe(200);
+        expect(
+            (
+                await send("/sources", "PATCH", {
+                    id: source,
+                    displayName: source,
+                })
+            ).status,
+        ).toBe(200);
     }
     for (const source of [a, b]) {
-        expect((await send(`/entries?sourceId=${source}`, "POST", { id, ...box })).status).toBe(201);
-        expect((await send(`/entries/batch?sourceId=${source}`, "POST", { ids: [id] })).body)
-            .toMatchObject({ data: { entries: [{ id }], missing: [] } });
+        expect(
+            (await send(`/entries?sourceId=${source}`, "POST", { id, ...box }))
+                .status,
+        ).toBe(201);
+        expect(
+            (
+                await send(`/entries/batch?sourceId=${source}`, "POST", {
+                    ids: [id],
+                })
+            ).body,
+        ).toMatchObject({ data: { entries: [{ id }], missing: [] } });
         expect(store.has(`vault:source:${source}:index`)).toBe(true);
         expect(store.has(`vault:source:${source}:entry:${id}`)).toBe(true);
     }
-    expect((await send("/entries/batch", "POST", { ids: [id] })).body)
-        .toMatchObject({ data: { entries: [], missing: [id] } });
-    expect((await send(`/entries/${id}?sourceId=${a}`, "DELETE", { baseRevision: 1 })).status).toBe(200);
+    expect(
+        (await send("/entries/batch", "POST", { ids: [id] })).body,
+    ).toMatchObject({ data: { entries: [], missing: [id] } });
+    expect(
+        (
+            await send(`/entries/${id}?sourceId=${a}`, "DELETE", {
+                baseRevision: 1,
+            })
+        ).status,
+    ).toBe(200);
     expect(store.has(`vault:source:${b}:entry:${id}`)).toBe(true);
 });

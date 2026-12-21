@@ -1,18 +1,25 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { createVaultEnvelope } from "../src/services/auth-workers/vault/crypto";
+import {
+    createVaultEnvelope,
+    encryptEntry,
+    unwrapVaultKey,
+} from "../src/services/auth-workers/vault/crypto";
 import type {
     EncryptedEntry,
     VaultOtp,
 } from "../src/services/auth-workers/vault/types";
 import {
     addEntry,
+    confirmEnteTargetChange,
     getEntries,
     getTrashedEntries,
+    getVaultBackup,
     isUnlocked,
     lock,
     purgeEntry,
     restoreEntry,
     setPendingPassword,
+    setSyncTargetSourceId,
     trashEntry,
     unlock,
     updateMetadata,
@@ -81,7 +88,7 @@ test("consumes the pending password, keeps requests opaque, and reloads after un
                 "nonce" | "ciphertext"
             > & { baseRevision: number };
             expect(baseRevision).toEqual(encrypted.revision);
-            if (init?.method === "PUT") {
+            if (init.method === "PUT") {
                 encrypted = {
                     ...encrypted,
                     ...box,
@@ -89,10 +96,10 @@ test("consumes the pending password, keeps requests opaque, and reloads after un
                 };
                 return respond({
                     entry: encrypted,
-                    vaultRevision: encrypted!.revision,
+                    vaultRevision: encrypted.revision,
                 });
             }
-            if (init?.method === "DELETE") {
+            if (init.method === "DELETE") {
                 encrypted = undefined;
                 return respond({ vaultRevision: baseRevision + 1 });
             }
@@ -140,5 +147,97 @@ test("edits vault metadata with the administrator session while locked", async (
         cache: "no-store",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(patch),
+    });
+});
+
+test("loads source partitions and preserves source when changing the sync target", async () => {
+    const envelope = await createVaultEnvelope(password);
+    const key = await unwrapVaultKey(password, envelope);
+    const first = crypto.randomUUID();
+    const second = crypto.randomUUID();
+    const id = crypto.randomUUID();
+    const encrypted = await encryptEntry(
+        {
+            ...otp,
+            secret: "MY======",
+            id,
+            sourceId: first,
+            syncTargetSourceId: first,
+            syncWithEnte: true,
+            syncState: "synced",
+            origin: "ente",
+            enteEntityId: "remote",
+            createdAt: 1,
+            updatedAt: 1,
+            trashedAt: 1,
+        },
+        envelope.vaultId,
+        1,
+        key,
+    );
+    key.fill(0);
+    const record = { id, revision: 1, updatedAt: 1, ...encrypted };
+    const respond = (data: unknown) =>
+        Promise.resolve(Response.json({ success: true, data }));
+    const providers = [
+        { id: first, type: "ente", displayName: "First" },
+        { id: second, type: "ente", displayName: "Second" },
+    ];
+    vi.stubGlobal(
+        "fetch",
+        vi.fn<typeof globalThis.fetch>((url, init) => {
+            if (url === `/api/v1/vault/entries/batch?sourceId=${first}`)
+                return respond({ entries: [record], missing: [] });
+            if (
+                url === `/api/v1/vault/entries/${id}?sourceId=${first}` &&
+                init?.method === "PUT"
+            ) {
+                record.revision++;
+                return respond({
+                    entry: record,
+                    vaultRevision: record.revision,
+                });
+            }
+            if (
+                typeof url === "string" &&
+                [
+                    `/api/v1/vault?sourceId=${first}`,
+                    `/api/v1/vault?sourceId=${second}`,
+                    "/api/v1/vault",
+                ].includes(url)
+            ) {
+                return respond({
+                    envelope,
+                    providers,
+                    index: {
+                        entries:
+                            url === `/api/v1/vault?sourceId=${first}`
+                                ? [record]
+                                : [],
+                    },
+                });
+            }
+            throw new Error("Unexpected vault request");
+        }),
+    );
+    await unlock(password);
+    expect(getEntries(first)).toEqual([]);
+    expect(getTrashedEntries(second)).toEqual([]);
+    expect(getTrashedEntries(first)).toMatchObject([{ id, sourceId: first }]);
+    await setSyncTargetSourceId(id, second);
+    await confirmEnteTargetChange(id, first, "keep");
+    const backup = getVaultBackup();
+    expect(backup.sources).toContainEqual({ id: first, displayName: "First" });
+    expect(backup).toMatchObject({
+        entries: [
+            {
+                id,
+                sourceId: first,
+                syncTargetSourceId: second,
+                retiredEnteLinks: [
+                    { sourceId: first, entityId: "remote", choice: "keep" },
+                ],
+            },
+        ],
     });
 });

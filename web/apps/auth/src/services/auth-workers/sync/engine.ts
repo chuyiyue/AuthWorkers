@@ -1,5 +1,9 @@
 import { formatOtpAuthUri, parseOtpAuthUri } from "../vault/otp";
-import { LOCAL_SOURCE_ID, type VaultEntry, type VaultOtp } from "../vault/types";
+import {
+    LOCAL_SOURCE_ID,
+    type VaultEntry,
+    type VaultOtp,
+} from "../vault/types";
 
 export interface SyncRow {
     entry: VaultEntry;
@@ -25,7 +29,7 @@ export interface SyncPorts {
     save(entry: VaultEntry, expectedRevision: number): Promise<unknown>;
     readEnte(): Promise<EnteRecord[]>;
     /** Fixture or future authenticated transport. Acks must carry the resulting diff version. */
-    writeEnte?(this: void, action: EnteMutation): Promise<EnteRecord>;
+    writeEnte?: (action: EnteMutation) => Promise<EnteRecord>;
     checkSession?(): void;
 }
 
@@ -116,18 +120,25 @@ export function createSyncEngine(
         total: 0,
     };
     let running: Promise<SyncResult> | undefined;
-    const appliesTo = (entry: VaultEntry) => entry.syncTargetSourceId === sourceId;
+    const appliesTo = (entry: VaultEntry) =>
+        entry.syncTargetSourceId === sourceId;
     const pendingRetirement = (entry: VaultEntry) =>
-        entry.retiredEnteLinks?.some((link) => link.sourceId === sourceId && link.choice !== "keep") ?? false;
+        entry.retiredEnteLinks?.some(
+            (link) => link.sourceId === sourceId && link.choice !== "keep",
+        ) ?? false;
     const getSyncStatus = (): SyncStatus => {
         ports.checkSession?.();
         const rows = ports.list();
         return {
             ...status,
-            pending: rows.filter(({ entry }) => (appliesTo(entry) && entry.syncState === "pending") || pendingRetirement(entry))
-                .length,
+            pending: rows.filter(
+                ({ entry }) =>
+                    (appliesTo(entry) && entry.syncState === "pending") ||
+                    pendingRetirement(entry),
+            ).length,
             conflicts: rows.filter(
-                ({ entry }) => appliesTo(entry) && entry.syncState === "conflict",
+                ({ entry }) =>
+                    appliesTo(entry) && entry.syncState === "conflict",
             ).length,
         };
     };
@@ -140,7 +151,8 @@ export function createSyncEngine(
         const log: SyncLog[] = [];
         const conflictItems: SyncConflict[] = [];
         const detachConfirmations: string[] = [];
-        const targetChangeConfirmations: SyncResult["targetChangeConfirmations"] = [];
+        const targetChangeConfirmations: SyncResult["targetChangeConfirmations"] =
+            [];
         let current: Pick<SyncLog, "id" | "action"> | undefined;
         const record = (
             id: string,
@@ -244,7 +256,12 @@ export function createSyncEngine(
                 return;
             }
             ports.checkSession?.();
-            const uri = encode(entry, trashed);
+            const uri = encode(
+                detach && remote && !remote.deleted
+                    ? decode(remote).otp
+                    : entry,
+                trashed,
+            );
             const ack = await write(
                 remote && kind !== "create"
                     ? { kind, expected: remote, uri }
@@ -280,7 +297,7 @@ export function createSyncEngine(
                 remote &&
                 resolution?.id === entry.id &&
                 resolution.revision === revision &&
-                resolution.enteVersion === remote?.version &&
+                resolution.enteVersion === remote.version &&
                 choices.includes(resolution.choice)
             ) {
                 if (resolution.choice === "keep-ente") return pull(remote, row);
@@ -335,10 +352,14 @@ export function createSyncEngine(
             ports.checkSession?.();
             const allRows = ports.list();
             const rows = allRows.filter(({ entry }) => appliesTo(entry));
-            const retiring = allRows.filter(({ entry }) => pendingRetirement(entry));
+            const retiring = allRows.filter(({ entry }) =>
+                pendingRetirement(entry),
+            );
             const mapped = new Set(
                 allRows.flatMap(({ entry }) => [
-                    ...(appliesTo(entry) && entry.enteEntityId ? [entry.enteEntityId] : []),
+                    ...(appliesTo(entry) && entry.enteEntityId
+                        ? [entry.enteEntityId]
+                        : []),
                     ...(entry.retiredEnteLinks ?? [])
                         .filter((link) => link.sourceId === sourceId)
                         .map((link) => link.entityId),
@@ -350,27 +371,57 @@ export function createSyncEngine(
             status.total = rows.length + imports.length + retiring.length;
             for (const { entry, revision } of retiring) {
                 current = { id: entry.id, action: "detach" };
-                const link = entry.retiredEnteLinks!.find((item) => item.sourceId === sourceId)!;
+                const link = entry.retiredEnteLinks!.find(
+                    (item) => item.sourceId === sourceId,
+                )!;
                 const remote = remotes.get(link.entityId);
                 const write = ports.writeEnte;
-                if (!link.choice || !remote ||
-                    (!remote.deleted && !decode(remote).trashed && remote.version !== link.version)) {
+                if (
+                    !link.choice ||
+                    !remote ||
+                    (!remote.deleted &&
+                        !decode(remote).trashed &&
+                        remote.version !== link.version)
+                ) {
                     targetChangeConfirmations.push({ id: entry.id, sourceId });
                     record(entry.id, "detach", "pending");
-                } else if (!remote.deleted && !decode(remote).trashed &&
-                    (!capabilities.enteWrite || !capabilities.enteDelete || !write)) {
+                } else if (
+                    !remote.deleted &&
+                    !decode(remote).trashed &&
+                    (!capabilities.enteWrite ||
+                        !capabilities.enteDelete ||
+                        !write)
+                ) {
                     record(entry.id, "trash", "pending");
                 } else {
                     if (!remote.deleted && !decode(remote).trashed && write) {
                         ports.checkSession?.();
-                        const ack = await write({ kind: "trash", expected: remote,
-                            uri: encode(decode(remote).otp, true) });
-                        if (ack.deleted || ack.id !== remote.id || ack.version <= remote.version)
-                            throw new Error("Invalid Ente write acknowledgement");
+                        const ack = await write({
+                            kind: "trash",
+                            expected: remote,
+                            uri: encode(decode(remote).otp, true),
+                        });
+                        if (
+                            ack.deleted ||
+                            ack.id !== remote.id ||
+                            ack.version <= remote.version
+                        )
+                            throw new Error(
+                                "Invalid Ente write acknowledgement",
+                            );
                     }
-                    await save({ ...entry, retiredEnteLinks: entry.retiredEnteLinks!.map(
-                        (item) => item === link ? { ...item, choice: "keep" } : item,
-                    ) }, revision);
+                    await save(
+                        {
+                            ...entry,
+                            retiredEnteLinks: entry.retiredEnteLinks!.map(
+                                (item) =>
+                                    item === link
+                                        ? { ...item, choice: "keep" }
+                                        : item,
+                            ),
+                        },
+                        revision,
+                    );
                     record(entry.id, "detach", "applied");
                 }
                 status.processed++;
@@ -445,7 +496,13 @@ export function createSyncEngine(
             if (current) record(current.id, current.action, "failed");
             status = { ...status, state: "error" };
         }
-        return { ...getSyncStatus(), log, conflictItems, detachConfirmations, targetChangeConfirmations };
+        return {
+            ...getSyncStatus(),
+            log,
+            conflictItems,
+            detachConfirmations,
+            targetChangeConfirmations,
+        };
     }
 
     const start = (resolution?: SyncConflict & { choice: ConflictChoice }) => {

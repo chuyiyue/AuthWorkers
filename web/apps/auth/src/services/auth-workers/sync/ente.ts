@@ -4,11 +4,11 @@ import { ensureString } from "ente-utils/ensure";
 import { authenticatorEntityDiff, getAuthenticatorKey } from "../../remote";
 import {
     bindSyncSession,
-    getSyncEntries,
     getProviders,
-    updateProviderSyncStatus,
+    getSyncEntries,
     refreshEntries,
     saveSyncEntry,
+    updateProviderSyncStatus,
 } from "../vault/vault-session";
 import { createSyncEngine, type EnteMutation, type EnteRecord } from "./engine";
 
@@ -24,7 +24,11 @@ export function createVaultEnteSync(
     sourceId: string,
 ) {
     const assertVault = bindSyncSession();
-    if (!getProviders().some(({ id, type }) => id === sourceId && type === "ente"))
+    if (
+        !getProviders().some(
+            ({ id, type }) => id === sourceId && type === "ente",
+        )
+    )
         throw new Error("Unknown Ente source");
     const checkSession = () => {
         signal.throwIfAborted();
@@ -68,7 +72,11 @@ export function createVaultEnteSync(
     function track(run: () => ReturnType<typeof engine.syncNow>) {
         checkSession();
         const result = run();
-        updateProviderSyncStatus(sourceId, "running", engine.getSyncStatus().lastSyncAt);
+        updateProviderSyncStatus(
+            sourceId,
+            "running",
+            engine.getSyncStatus().lastSyncAt,
+        );
         return result.then((status) => {
             checkSession();
             updateProviderSyncStatus(sourceId, status.state, status.lastSyncAt);
@@ -77,7 +85,10 @@ export function createVaultEnteSync(
     }
     return {
         getSyncStatus: engine.getSyncStatus,
-        syncNow: () => syncing ??= track(engine.syncNow).finally(() => { syncing = undefined; }),
+        syncNow: () =>
+            (syncing ??= track(engine.syncNow).finally(() => {
+                syncing = undefined;
+            })),
         resolveConflict: (...args: Parameters<typeof engine.resolveConflict>) =>
             track(() => engine.resolveConflict(...args)),
     };

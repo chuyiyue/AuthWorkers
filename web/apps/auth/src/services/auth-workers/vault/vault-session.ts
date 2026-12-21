@@ -6,13 +6,13 @@ import {
 } from "./crypto";
 import { normalizeOtp } from "./otp";
 import {
-    MAX_BATCH,
     LOCAL_SOURCE_ID,
-    type EnteProvider,
-    type VaultProvider,
+    MAX_BATCH,
     type EnteDetachChoice,
+    type EnteProvider,
     type VaultEntry,
     type VaultOtp,
+    type VaultProvider,
 } from "./types";
 import { vaultApi } from "./vault-api";
 
@@ -44,10 +44,14 @@ export function lock() {
 export const updateMetadata = vaultApi.updateMetadata;
 
 export const isUnlocked = () => active !== undefined;
-export const getEntries = (sourceId?: string): VaultEntry[] => listEntries(false, sourceId);
-export const getTrashedEntries = (sourceId?: string): VaultEntry[] => listEntries(true, sourceId);
+export const getEntries = (sourceId?: string): VaultEntry[] =>
+    listEntries(false, sourceId);
+export const getTrashedEntries = (sourceId?: string): VaultEntry[] =>
+    listEntries(true, sourceId);
 export const getProviders = (): VaultProvider[] =>
-    [...(active?.providers.values() ?? [])].map((provider) => ({ ...provider }));
+    [...(active?.providers.values() ?? [])].map((provider) => ({
+        ...provider,
+    }));
 
 export const getVaultBackup = () => ({
     sources: getProviders().map(({ id, displayName }) => ({ id, displayName })),
@@ -55,7 +59,9 @@ export const getVaultBackup = () => ({
 });
 
 export function updateProviderSyncStatus(
-    id: string, syncStatus: VaultProvider["syncStatus"], lastSyncedAt?: number,
+    id: string,
+    syncStatus: VaultProvider["syncStatus"],
+    lastSyncedAt?: number,
 ) {
     const provider = active?.providers.get(id);
     if (provider) {
@@ -68,14 +74,21 @@ export const saveEnteProvider = (provider: Omit<EnteProvider, "type">) =>
     change(async (vault) => {
         const saved = await vaultApi.saveProvider(provider);
         assertActive(vault);
-        vault.providers.set(saved.id, { ...vault.providers.get(saved.id), ...saved,
-            syncStatus: vault.providers.get(saved.id)?.syncStatus ?? "idle" });
+        vault.providers.set(saved.id, {
+            ...vault.providers.get(saved.id),
+            ...saved,
+            syncStatus: vault.providers.get(saved.id)?.syncStatus ?? "idle",
+        });
         return { ...vault.providers.get(saved.id)! };
     });
 
 function listEntries(trashed: boolean, sourceId?: string) {
     return getSyncEntries()
-        .filter(({ entry }) => (entry.trashedAt != null) === trashed && (sourceId === undefined || entry.sourceId === sourceId))
+        .filter(
+            ({ entry }) =>
+                (entry.trashedAt != null) === trashed &&
+                (sourceId === undefined || entry.sourceId === sourceId),
+        )
         .map(({ entry }) => entry);
 }
 
@@ -96,7 +109,9 @@ async function load(
     ) {
         const page = snapshot.index.entries.slice(offset, offset + MAX_BATCH);
         const ids = page.map(({ id }) => id);
-        const batch = await (sourceId === LOCAL_SOURCE_ID ? vaultApi.batch(ids) : vaultApi.batch(ids, sourceId));
+        const batch = await (sourceId === LOCAL_SOURCE_ID
+            ? vaultApi.batch(ids)
+            : vaultApi.batch(ids, sourceId));
         check();
         const byId = new Map(batch.entries.map((entry) => [entry.id, entry]));
         for (const metadata of page) {
@@ -110,7 +125,8 @@ async function load(
                 vault.key,
             );
             check();
-            if (decrypted.sourceId !== sourceId) throw new Error("Vault source mismatch");
+            if (decrypted.sourceId !== sourceId)
+                throw new Error("Vault source mismatch");
             entries.set(entry.id, {
                 entry: decrypted,
                 revision: entry.revision,
@@ -126,19 +142,37 @@ async function loadSources(
     check: () => void,
 ) {
     const entries = await load(vault, snapshot, check);
-    const providers = new Map<string, VaultProvider>([[LOCAL_SOURCE_ID, {
-        id: LOCAL_SOURCE_ID, type: "kv", displayName: snapshot.displayName ?? "KV",
-        note: snapshot.note, syncStatus: "idle",
-    }]]);
+    const providers = new Map<string, VaultProvider>([
+        [
+            LOCAL_SOURCE_ID,
+            {
+                id: LOCAL_SOURCE_ID,
+                type: "kv",
+                displayName: snapshot.displayName ?? "KV",
+                note: snapshot.note,
+                syncStatus: "idle",
+            },
+        ],
+    ]);
     for (const provider of snapshot.providers ?? []) {
         const partition = await vaultApi.get(provider.id);
         check();
-        if (partition.envelope.vaultId !== vault.vaultId) throw new Error("Vault identity changed");
-        for (const [id, row] of await load(vault, partition, check, provider.id)) {
+        if (partition.envelope.vaultId !== vault.vaultId)
+            throw new Error("Vault identity changed");
+        for (const [id, row] of await load(
+            vault,
+            partition,
+            check,
+            provider.id,
+        )) {
             if (entries.has(id)) throw new Error("Duplicate vault entry ID");
             entries.set(id, row);
         }
-        providers.set(provider.id, { syncStatus: "idle", ...vault.providers.get(provider.id), ...provider });
+        providers.set(provider.id, {
+            syncStatus: "idle",
+            ...vault.providers.get(provider.id),
+            ...provider,
+        });
     }
     check();
     vault.providers = providers;
@@ -216,7 +250,11 @@ export const refreshEntries = () =>
         await loadSources(vault, snapshot, () => assertActive(vault));
     });
 
-export const addEntry = (otp: VaultOtp, syncWithEnte = true, syncTargetSourceId?: string) =>
+export const addEntry = (
+    otp: VaultOtp,
+    syncWithEnte = true,
+    syncTargetSourceId?: string,
+) =>
     change(async (vault) => {
         assertTarget(vault, syncTargetSourceId);
         const now = Date.now();
@@ -323,6 +361,7 @@ export const setSyncWithEnte = (
             return entry;
         if (choice && (enabled || !entry.enteEntityId))
             throw new Error("Detach choice requires a disabled Ente mapping");
+        if (enabled && entry.enteDetach) entry.syncBase = undefined;
         entry.syncWithEnte = enabled;
         entry.enteDetach = enabled ? undefined : choice;
         entry.syncState =
@@ -333,7 +372,10 @@ export const setSyncWithEnte = (
     });
 
 function assertTarget(vault: UnlockedVault | undefined, sourceId?: string) {
-    if (sourceId !== undefined && vault?.providers.get(sourceId)?.type !== "ente")
+    if (
+        sourceId !== undefined &&
+        vault?.providers.get(sourceId)?.type !== "ente"
+    )
         throw new Error("Unknown Ente source");
 }
 
@@ -345,8 +387,10 @@ export const setSyncTargetSourceId = (id: string, sourceId?: string) =>
         const links = entry.retiredEnteLinks ?? [];
         if (entry.enteEntityId && oldSourceId && !entry.enteTombstone) {
             links.push({
-                sourceId: oldSourceId, entityId: entry.enteEntityId,
-                version: entry.syncBase?.enteVersion, choice: entry.enteDetach,
+                sourceId: oldSourceId,
+                entityId: entry.enteEntityId,
+                version: entry.syncBase?.enteVersion,
+                choice: entry.enteDetach,
             });
         }
         const previous = links.find((link) => link.sourceId === sourceId);
@@ -361,9 +405,15 @@ export const setSyncTargetSourceId = (id: string, sourceId?: string) =>
         return entry;
     });
 
-export const confirmEnteTargetChange = (id: string, sourceId: string, choice: EnteDetachChoice) =>
+export const confirmEnteTargetChange = (
+    id: string,
+    sourceId: string,
+    choice: EnteDetachChoice,
+) =>
     editEntry(id, (entry) => {
-        const link = entry.retiredEnteLinks?.find((link) => link.sourceId === sourceId);
+        const link = entry.retiredEnteLinks?.find(
+            (link) => link.sourceId === sourceId,
+        );
         if (!link) throw new Error("Old Ente mapping not found");
         link.choice = choice;
         return entry;
@@ -375,7 +425,10 @@ export const purgeEntry = (id: string) =>
         if (!current) throw new Error("Vault entry not found");
         if (current.entry.trashedAt == null)
             throw new Error("Trash the entry first");
-        if (current.entry.retiredEnteLinks?.length || (current.entry.enteEntityId && !current.entry.enteTombstone))
+        if (
+            current.entry.retiredEnteLinks?.length ||
+            (current.entry.enteEntityId && !current.entry.enteTombstone)
+        )
             throw new Error(
                 "Ente still has this entry and would import it again",
             );

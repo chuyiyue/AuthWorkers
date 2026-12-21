@@ -38,7 +38,10 @@ export interface VaultProvider {
     lastSyncedAt?: number;
 }
 
-export type EnteProvider = Omit<VaultProvider, "syncStatus" | "lastSyncedAt"> & { type: "ente" };
+export type EnteProvider = Omit<
+    VaultProvider,
+    "syncStatus" | "lastSyncedAt"
+> & { type: "ente" };
 
 export interface RetiredEnteLink {
     sourceId: string;

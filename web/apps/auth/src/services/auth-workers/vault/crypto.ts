@@ -107,9 +107,15 @@ export async function decryptEntry(
         try {
             const decoded = JSON.parse(
                 new TextDecoder("utf-8", { fatal: true }).decode(bytes),
-            ) as Omit<VaultEntry, "syncWithEnte" | "syncState" | "origin"> &
+            ) as Omit<
+                VaultEntry,
+                "syncWithEnte" | "syncState" | "origin" | "sourceId"
+            > &
                 Partial<
-                    Pick<VaultEntry, "syncWithEnte" | "syncState" | "origin">
+                    Pick<
+                        VaultEntry,
+                        "syncWithEnte" | "syncState" | "origin" | "sourceId"
+                    >
                 >;
             if (decoded.id !== entry.id) throw new Error("Entry ID mismatch");
             const syncWithEnte = decoded.syncWithEnte ?? true;
