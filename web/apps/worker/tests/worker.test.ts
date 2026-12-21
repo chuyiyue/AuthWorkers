@@ -48,12 +48,9 @@ const readonlyCapabilities = capabilities;
 /**
  * Flags that ship enabled. Each one is a reviewed change with its acceptance
  * evidence recorded in `enableWhen` and in `docs/upstream-audit.md`; the
- * environment must never add to this set, so every other flag stays `false`.
+ * environment must never add to this list, so every other flag stays `false`.
  */
-const reviewedEnabledFlags = new Set([
-    "kvVault",
-    "enteCrossOriginPasskey",
-]);
+const onByDefault = ["kvVault", "enteCrossOriginPasskey"];
 
 describe("GET /api/v1/health", () => {
     it("returns the success envelope with no sensitive information", async () => {
@@ -120,7 +117,6 @@ describe("GET /api/v1/config", () => {
         // The vault is on by default and the passkey hand-off is on because its
         // upstream support was verified in source; everything else stays behind
         // its documented evidence gate.
-        const onByDefault = ["kvVault", "enteCrossOriginPasskey"];
         for (const [name, flag] of entries) {
             expect(flag.enabled, name).toBe(onByDefault.includes(name));
             expect(
