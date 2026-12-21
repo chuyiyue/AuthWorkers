@@ -1,3 +1,4 @@
+import { createVaultHandler, type VaultKV } from "./vault";
 import { Hono } from "hono";
 import { createLogin, sameOrigin, unauthorized } from "./login";
 import { parsePasswordHash } from "./password";
@@ -22,6 +23,7 @@ export interface WorkerEnv {
     ADMIN_PASSWORD_HASH?: string;
     SESSION_SECRET?: string;
     ASSETS?: AssetsBinding;
+    AUTH_KV?: VaultKV;
 }
 
 export interface HealthData {
@@ -107,6 +109,7 @@ const methodNotAllowed = (allowed: readonly string[]) =>
 const handleApi = async (
     app: Hono<{ Bindings: WorkerEnv }>,
     login: ReturnType<typeof createLogin>,
+    vault: ReturnType<typeof createVaultHandler>,
     request: Request,
     env: WorkerEnv,
     ctx: ExecutionContext,
@@ -140,10 +143,25 @@ const handleApi = async (
             if (!sameOrigin(request)) {
                 return jsonResponse(failure("FORBIDDEN", "Same-origin request required"), 403);
             }
+            if (env.AUTH_KV) {
+                const cleanup = await vault(
+                    new Request(request.url, {
+                        method: "DELETE",
+                        headers: request.headers,
+                    }),
+                    "/vault/sessions",
+                    env.AUTH_KV,
+                );
+                if (!cleanup.ok) return cleanup;
+            }
             const response = jsonResponse(success({}), 200);
             response.headers.set("Set-Cookie", sessionCookie("", 0));
             return response;
         }
+    }
+
+    if (path === "/vault" || path.startsWith("/vault/")) {
+        return vault(request, path, env.AUTH_KV);
     }
 
     if (allowed && !allowed.includes(method)) {
@@ -181,6 +199,7 @@ const withSecurityHeaders = (response: Response): Response => {
 export const createWorker = () => {
     const api = createApiApp();
     const login = createLogin();
+    const vault = createVaultHandler();
 
     return {
         fetch: async (
@@ -190,7 +209,7 @@ export const createWorker = () => {
         ): Promise<Response> => {
             if (isApiRequest(request)) {
                 return withSecurityHeaders(
-                    await handleApi(api, login, request, env, ctx),
+                    await handleApi(api, login, vault, request, env, ctx),
                 );
             }
 

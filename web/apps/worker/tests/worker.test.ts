@@ -100,7 +100,7 @@ describe("GET /api/v1/config", () => {
         expect(body.data.allowRegistration).toBe(false);
     });
 
-    it("keeps every capability flag disabled with an enableWhen condition", async () => {
+    it("enables only the KV vault and documents every enableWhen condition", async () => {
         const response = await fetchWorker("/api/v1/config");
         const body = (await response.json()) as { data: ConfigData };
 
@@ -108,7 +108,7 @@ describe("GET /api/v1/config", () => {
         expect(entries.length).toBeGreaterThan(0);
 
         for (const [name, flag] of entries) {
-            expect(flag.enabled, `${name} must default to false`).toBe(false);
+            expect(flag.enabled, name).toBe(name === "kvVault");
             expect(
                 typeof flag.enableWhen,
                 `${name} must document enableWhen`,
@@ -135,8 +135,8 @@ describe("GET /api/v1/config", () => {
         });
         const body = (await response.json()) as { data: ConfigData };
 
-        for (const flag of Object.values(body.data.capabilities)) {
-            expect(flag.enabled).toBe(false);
+        for (const [name, flag] of Object.entries(body.data.capabilities)) {
+            expect(flag.enabled).toBe(name === "kvVault");
         }
         expect(body.data.allowRegistration).toBe(true);
     });

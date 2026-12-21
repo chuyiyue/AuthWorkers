@@ -18,6 +18,18 @@
 | `/export`       | `components/auth-workers/ExportPage.tsx`      | 骨架 | 范围／格式选择禁用，明文风险提示已就位                                             |
 | `/settings`     | `components/auth-workers/SettingsPage.tsx`    | 可用 | 汇入数据源、导出、关于、退出登录                                                   |
 | `/about`        | `components/auth-workers/AboutPage.tsx`       | 可用 | 版本、独立品牌声明、上游版权、源码与许可证入口                                     |
+| 路由 | 组件 | 状态 | 说明 |
+| --- | --- | --- | --- |
+| `/` | `pages/index.tsx` | 可用 | 站点入口分派：有管理员会话去 `/auth`，否则去 `/login` |
+| `/login` | `components/auth-workers/AdminLogin.tsx` | 可用 | 自有管理员登录（用户名+密码），站点唯一入口 |
+| `/logout` | `pages/logout.tsx` | 可用 | 调 `POST /api/v1/auth/logout` 后回 `/login`，避免后退回到已登录页 |
+| `/welcome` | `components/auth-workers/WelcomePage.tsx` | 可用 | KV 与 Ente Cloud 对等，KV 保存 Ente 验证码的完整备份副本（待线 B 接入），恢复备份仍待接入 |
+| `/auth` | `pages/auth.tsx` | 可用 | 主页面：验证码卡片、搜索、倒计时、复制、来源筛选骨架 |
+| `/login-ente` | `pages/login-ente.tsx` | 可用 | **数据源绑定**用的上游 Ente 登录（复用 `ente-accounts/pages/login`），不是站点入口 |
+| `/data-sources` | `components/auth-workers/DataSourcesPage.tsx` | 骨架 | 数据源列表、同步状态挂载位、导出／解绑禁用 |
+| `/export` | `components/auth-workers/ExportPage.tsx` | 骨架 | 范围／格式选择禁用，明文风险提示已就位 |
+| `/settings` | `components/auth-workers/SettingsPage.tsx` | 可用 | 汇入数据源、导出、关于、退出登录 |
+| `/about` | `components/auth-workers/AboutPage.tsx` | 可用 | 版本、独立品牌声明、上游版权、源码与许可证入口 |
 
 站点入口与数据源绑定是两件事（Roye 2026-12-21 23:24 SGT 更正）：未登录只能看到 `/login`，Ente 登录只在管理员登录之后、作为数据源绑定出现。`/auth` 在缺少 Ente 会话时跳 `/login-ente`，与上游“先登录再读码”的顺序一致。
 
@@ -44,6 +56,16 @@
 | 数据源 | 只读源的编辑／删除 | 不提供，编辑在 Ente 内完成   | `aw_datasource_readonly_reason`  |
 | 导出   | 范围、格式、执行   | v0.2                         | `aw_disabled_phase_v02`          |
 | 主页面 | 来源筛选           | 单数据源                     | `aw_source_filter_single_reason` |
+| 位置 | 项目 | 阶段 | 可见原因文案 key |
+| --- | --- | --- | --- |
+| 欢迎页 | 创建 KV 保险库 | 核心（原 v0.3 提前） | 待保险库 UI 接入 |
+| 欢迎页 | 恢复备份 | v0.2 | `aw_disabled_phase_v02` |
+| 数据源 | 从该数据源导出 | v0.2 | `aw_disabled_phase_v02` |
+| 数据源 | 解除绑定 | v0.2（依赖保险库与同步链路） | `aw_datasource_unbind_reason` |
+| 数据源 | 添加数据源 | v0.1 仅支持一个只读源 | `aw_datasource_add_reason` |
+| 数据源 | 只读源的编辑／删除 | 不提供，编辑在 Ente 内完成 | `aw_datasource_readonly_reason` |
+| 导出 | 范围、格式、执行 | v0.2 | `aw_disabled_phase_v02` |
+| 主页面 | 来源筛选 | 单数据源 | `aw_source_filter_single_reason` |
 
 导出页的明文风险提示（`aw_export_plaintext_warning_title/body/hint`）先于实现就位：加密导出与明文导出的取舍写在界面上，避免后续实现时漏掉。
 

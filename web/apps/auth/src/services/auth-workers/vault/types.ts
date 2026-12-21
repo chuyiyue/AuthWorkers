@@ -1,0 +1,196 @@
+export const SCHEMA_VERSION = 1;
+export const MAX_BATCH = 500;
+export const MAX_CIPHERTEXT_LENGTH = 16_384;
+export const MIN_OPS = 2;
+export const MAX_OPS = 4;
+export const MIN_MEMORY = 32 * 1024 * 1024;
+export const MAX_MEMORY = 64 * 1024 * 1024;
+
+export interface VaultOtp {
+    issuer: string;
+    account: string;
+    secret: string;
+    type: "totp" | "hotp" | "steam";
+    digits: number;
+    period: number;
+    algorithm: "SHA1" | "SHA256" | "SHA512";
+    counter?: number;
+    tags?: string[];
+    pinned?: boolean;
+    note?: string;
+    extra?: Record<string, unknown>;
+}
+
+export type SyncState = "synced" | "pending" | "conflict" | "local-only";
+export type EnteDetachChoice = "keep" | "trash";
+
+export const LOCAL_SOURCE_ID = "kv";
+export const isSourceId = (value: unknown): value is string =>
+    value === LOCAL_SOURCE_ID || isVaultId(value);
+
+export interface VaultProvider {
+    id: string;
+    type: "kv" | "ente";
+    displayName: string;
+    note?: string;
+    icon?: string;
+    syncStatus: "idle" | "running" | "complete" | "error";
+    lastSyncedAt?: number;
+}
+
+export type EnteProvider = Omit<
+    VaultProvider,
+    "syncStatus" | "lastSyncedAt"
+> & { type: "ente" };
+
+export interface RetiredEnteLink {
+    sourceId: string;
+    entityId: string;
+    version?: number;
+    choice?: EnteDetachChoice;
+}
+
+export interface VaultEntry extends VaultOtp {
+    sourceId: string;
+    syncTargetSourceId?: string;
+    retiredEnteLinks?: RetiredEnteLink[];
+    id: string;
+    syncWithEnte: boolean;
+    enteEntityId?: string;
+    trashedAt?: number | null;
+    syncState: SyncState;
+    lastSyncedAt?: number;
+    origin: "kv" | "ente";
+    syncBase?: { kvUpdatedAt: number; kvRevision: number; enteVersion: number };
+    enteDetach?: EnteDetachChoice;
+    enteTombstone?: boolean;
+    syncCopyOf?: string;
+    createdAt: number;
+    updatedAt: number;
+}
+
+export interface CipherBox {
+    ciphertext: string;
+    nonce: string;
+}
+
+export interface VaultEnvelope extends CipherBox {
+    version: typeof SCHEMA_VERSION;
+    vaultId: string;
+    kdf: {
+        algorithm: "argon2id";
+        salt: string;
+        opsLimit: number;
+        memLimit: number;
+    };
+}
+
+export interface EntryRevision {
+    id: string;
+    revision: number;
+    updatedAt: number;
+}
+
+export type EncryptedEntry = CipherBox & EntryRevision;
+
+export interface VaultIndex {
+    vaultRevision: number;
+    entries: EntryRevision[];
+}
+
+export const MAX_VAULT_DISPLAY_NAME_LENGTH = 100;
+export const MAX_VAULT_NOTE_LENGTH = 1000;
+
+/** Non-sensitive vault labels stored as plaintext in KV. */
+export interface VaultMetadata {
+    displayName?: string;
+    note?: string;
+}
+
+export interface VaultSnapshot extends VaultMetadata {
+    providers?: EnteProvider[];
+    envelope: VaultEnvelope;
+    index: VaultIndex;
+    vaultRevision: number;
+}
+
+export interface VaultStatus extends VaultMetadata {
+    initialized: boolean;
+    entryCount: number;
+    vaultRevision: number;
+}
+
+export interface VaultBatch {
+    entries: EncryptedEntry[];
+    missing: string[];
+}
+
+export interface VaultMutation {
+    entry: EntryRevision;
+    vaultRevision: number;
+}
+
+export const isVaultId = (value: unknown): value is string =>
+    typeof value === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
+        value,
+    );
+
+export const isIntegerIn = (
+    value: unknown,
+    min: number,
+    max: number,
+): value is number =>
+    typeof value === "number" &&
+    Number.isSafeInteger(value) &&
+    value >= min &&
+    value <= max;
+
+export function hasFields(
+    value: unknown,
+    ...fields: string[]
+): value is Record<string, unknown> {
+    return (
+        typeof value === "object" &&
+        value !== null &&
+        !Array.isArray(value) &&
+        Object.keys(value).length === fields.length &&
+        fields.every((key) => Object.hasOwn(value, key))
+    );
+}
+
+export function isBase64(
+    value: unknown,
+    minBytes: number,
+    maxBytes = minBytes,
+): value is string {
+    if (
+        typeof value !== "string" ||
+        value.length > Math.ceil(maxBytes / 3) * 4 ||
+        value.length % 4 !== 0 ||
+        !/^[A-Za-z0-9+/]*={0,2}$/.test(value)
+    )
+        return false;
+    try {
+        const bytes = atob(value);
+        return (
+            bytes.length >= minBytes &&
+            bytes.length <= maxBytes &&
+            btoa(bytes) === value
+        );
+    } catch {
+        return false;
+    }
+}
+
+export const isVaultEnvelope = (value: unknown): value is VaultEnvelope =>
+    hasFields(value, "version", "vaultId", "kdf", "ciphertext", "nonce") &&
+    value.version === SCHEMA_VERSION &&
+    isVaultId(value.vaultId) &&
+    isBase64(value.ciphertext, 48) &&
+    isBase64(value.nonce, 24) &&
+    hasFields(value.kdf, "algorithm", "salt", "opsLimit", "memLimit") &&
+    value.kdf.algorithm === "argon2id" &&
+    isBase64(value.kdf.salt, 16) &&
+    isIntegerIn(value.kdf.opsLimit, MIN_OPS, MAX_OPS) &&
+    isIntegerIn(value.kdf.memLimit, MIN_MEMORY, MAX_MEMORY);

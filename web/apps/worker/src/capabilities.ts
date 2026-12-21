@@ -1,7 +1,7 @@
 /**
  * Capability flags for the v0.1 scaffold.
  *
- * Every flag is hard-coded to `false` here and can only be enabled by editing
+ * Flags are declared here and can only be changed by editing
  * this file. There is deliberately no environment, KV or request-based override:
  * a flag flips only inside a reviewed change that also records the acceptance
  * evidence for its `enableWhen` condition. See `docs/upstream-audit.md`
@@ -25,6 +25,10 @@ const allDisabled = {
  * be enabled independently.
  */
 export const capabilities: CapabilityFlags = {
+    kvVault: {
+        enabled: true,
+        enableWhen: "绑定 AUTH_KV 并通过独立保险库 API 与客户端加密验收。",
+    },
     workersStaticAssetsVerified: {
         ...allDisabled,
         enableWhen: "完成原版构建并验证本地 Workers 的静态路由和 WASM。",

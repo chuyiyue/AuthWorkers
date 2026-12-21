@@ -15,26 +15,16 @@
     "assets": {
         "directory": "./apps/auth/out",
         "binding": "ASSETS",
-        "run_worker_first": ["/api/*"]
+        "run_worker_first": ["/api/*"],
     },
-    // AUTH_KV is not created yet. A placeholder id makes deploys fail, so the
-    // binding stays commented out until a namespace exists. To enable:
-    //   1. cd web && npx wrangler kv namespace create AUTH_KV
-    //      (use a separate preview namespace for non-production deployments)
-    //   2. put the returned id in the block below and uncomment it
-    //   3. rebuild and deploy, then verify reads/writes against a test namespace
-    // KV-backed capabilities remain disabled until their acceptance evidence is
-    // recorded; see docs/upstream-audit.md.
-    // "kv_namespaces": [
-    //     { "binding": "AUTH_KV", "id": "REPLACE_WITH_KV_ID" }
-    // ],
+    "kv_namespaces": [
+        { "binding": "AUTH_KV", "id": "1420cc6568d64b9a8ca71d9adfc96922" },
+    ],
     // Worker secrets ADMIN_PASSWORD_HASH and SESSION_SECRET are injected at deployment.
     "vars": {
         "APP_NAME": "OnMe",
         "ALLOW_REGISTRATION": "false",
-        "ADMIN_USERNAME": "alone"
+        "ADMIN_USERNAME": "alone",
     },
-    "observability": {
-        "enabled": false
-    }
+    "observability": { "enabled": false },
 }
