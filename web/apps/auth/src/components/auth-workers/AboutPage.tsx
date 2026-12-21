@@ -13,7 +13,6 @@ import {
     upstreamProjectURL,
 } from "./brand";
 import { AuthWorkersCard, InfoHint, SectionHeader } from "./primitives";
-import { BrandLogo } from "./BrandLogo";
 import { SettingsShell } from "./SettingsShell";
 
 /**
@@ -26,7 +25,6 @@ const AboutPage: React.FC = () => (
     <SettingsShell title={t("aw_about_title")} backTo="/settings">
         <AuthWorkersCard>
             <Stack direction="row" sx={{ gap: 1.5, alignItems: "center" }}>
-                <BrandLogo size={48} />
                 <Stack sx={{ gap: 0.25 }}>
                     <Typography
                         component="h2"
@@ -51,21 +49,8 @@ const AboutPage: React.FC = () => (
             <Stack sx={{ gap: 1 }}>
                 <Stack direction="row" sx={{ gap: 0.5, alignItems: "center" }}>
                     <SectionHeader title={t("aw_about_identity_title")} />
-                    <InfoHint text={t("aw_about_identity_hint")} />
+                    <InfoHint text={t("aw_about_identity_body")} />
                 </Stack>
-                <Typography
-                    component="p"
-                    sx={{
-                        m: 0,
-                        fontSize: 13,
-                        fontWeight: 500,
-                        lineHeight: "20px",
-                        color: "text.muted",
-                        textWrap: "pretty",
-                    }}
-                >
-                    {t("aw_about_identity_body")}
-                </Typography>
             </Stack>
         </AuthWorkersCard>
 

@@ -2,7 +2,6 @@
 import { exportZhCN } from "@/components/auth-workers/export-strings";
 export const zhCN = {
     aw_title: "OnMe",
-    aw_welcome_to: "欢迎使用 {{brand}}",
     aw_app_description: "自托管验证码与数据源管理",
     aw_username: "用户名",
     aw_login_title: "登录",
@@ -41,8 +40,6 @@ export const zhCN = {
     aw_about_title: "关于",
     aw_about_version: "版本 {{version}}",
     aw_about_identity_title: "关于本应用",
-    aw_about_identity_hint:
-        "OnMe 使用自己的品牌，不会与 Ente 官方应用混淆",
     aw_about_identity_body:
         "OnMe 是独立客户端，从已绑定的 Ente 账号读取验证码并在此显示。它不是 Ente 产品，也不由 Ente 运营",
     aw_about_links_title: "相关链接",

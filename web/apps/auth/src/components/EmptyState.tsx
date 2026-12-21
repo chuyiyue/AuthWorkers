@@ -1,7 +1,7 @@
 import { Box, Stack, Typography } from "@mui/material";
 import React from "react";
-import { t } from "i18next";
-import { appBrandName } from "./auth-workers/brand";
+import { Trans } from "react-i18next";
+import { BrandWordmark } from "./auth-workers/BrandWordmark";
 import { GetAppPrompt } from "./GetAppPrompt";
 
 export const EmptyState: React.FC = () => (
@@ -76,7 +76,10 @@ export const EmptyState: React.FC = () => (
                 },
             }}
         >
-            {t("aw_welcome_to", { brand: appBrandName })}
+            <Trans
+                i18nKey="welcome_to_ente_title"
+                components={{ a: <BrandWordmark /> }}
+            />
         </Typography>
         <GetAppPrompt />
     </Stack>

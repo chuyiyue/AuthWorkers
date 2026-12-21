@@ -1,5 +1,4 @@
-import { appBrandName } from "@/components/auth-workers/brand";
-import { BrandLogo } from "@/components/auth-workers/BrandLogo";
+import { BrandWordmark } from "@/components/auth-workers/BrandWordmark";
 import { prettyFormatCode } from "@/utils/format";
 import { Box, Button, Stack, Typography, useTheme } from "@mui/material";
 import { decryptMetadataJSONBytes } from "ente-auth-wasm";
@@ -121,7 +120,7 @@ const Page: React.FC = () => {
                 padding: "20px",
             }}
         >
-            <BrandLogo size={40} alt={appBrandName} />
+            <BrandWordmark />
 
             <Box sx={{ width: "min(100%, 300px)" }}>
                 {error && (
@@ -132,15 +131,15 @@ const Page: React.FC = () => {
                     </Typography>
                 )}
                 {timeStatus === -10 && !error && (
-                    <Message>{"Decrypting..."}</Message>
+                    <Message>{"Decrypting"}</Message>
                 )}
                 {timeStatus === -1 && (
                     <Message>
                         Your or the person who shared the code has out of sync
-                        time.
+                        time
                     </Message>
                 )}
-                {timeStatus === 1 && <Message>The code has expired.</Message>}
+                {timeStatus === 1 && <Message>The code has expired</Message>}
                 {timeStatus === 0 && (
                     <Box
                         sx={(theme) => ({

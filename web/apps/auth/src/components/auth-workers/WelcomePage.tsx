@@ -15,7 +15,6 @@ import { ReadonlyStatusChip } from "./DataSourcePieces";
 import { demoReadonlyStatus } from "./demo";
 import { DisabledNote, InfoHint } from "./primitives";
 import { useAdminSession } from "./session";
-import { BrandLogo } from "./BrandLogo";
 import { SettingsShell } from "./SettingsShell";
 
 /**
@@ -35,7 +34,6 @@ const WelcomePage: React.FC = () => {
                 direction="row"
                 sx={{ gap: 1.5, alignItems: "center", flexWrap: "wrap" }}
             >
-                <BrandLogo size={44} />
                 <Stack sx={{ gap: 0.25 }}>
                     <Typography
                         component="p"
