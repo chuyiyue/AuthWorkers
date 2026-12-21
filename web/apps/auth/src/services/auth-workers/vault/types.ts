@@ -56,13 +56,22 @@ export interface VaultIndex {
     entries: EntryRevision[];
 }
 
-export interface VaultSnapshot {
+export const MAX_VAULT_DISPLAY_NAME_LENGTH = 100;
+export const MAX_VAULT_NOTE_LENGTH = 1000;
+
+/** Non-sensitive vault labels stored as plaintext in KV. */
+export interface VaultMetadata {
+    displayName?: string;
+    note?: string;
+}
+
+export interface VaultSnapshot extends VaultMetadata {
     envelope: VaultEnvelope;
     index: VaultIndex;
     vaultRevision: number;
 }
 
-export interface VaultStatus {
+export interface VaultStatus extends VaultMetadata {
     initialized: boolean;
     entryCount: number;
     vaultRevision: number;

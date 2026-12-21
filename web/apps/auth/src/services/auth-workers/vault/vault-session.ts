@@ -31,6 +31,9 @@ export function lock() {
     active = undefined;
 }
 
+// Metadata editing uses the administrator session, even while the vault is locked.
+export const updateMetadata = vaultApi.updateMetadata;
+
 export const isUnlocked = () => active !== undefined;
 export const getEntries = (): VaultEntry[] =>
     [...(active?.entries.values() ?? [])].map(({ entry }) =>

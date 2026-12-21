@@ -2,6 +2,7 @@ import type {
     CipherBox,
     VaultBatch,
     VaultEnvelope,
+    VaultMetadata,
     VaultMutation,
     VaultSnapshot,
     VaultStatus,
@@ -63,6 +64,8 @@ export const vaultApi = {
     init: (envelope: VaultEnvelope) =>
         request<VaultStatus>("/init", "POST", { envelope }),
     get: () => request<VaultSnapshot>(""),
+    updateMetadata: (patch: VaultMetadata) =>
+        request<VaultMetadata>("/meta", "PATCH", patch),
     batch: (ids: string[]) =>
         request<VaultBatch>("/entries/batch", "POST", { ids }),
     create: (id: string, box: CipherBox) =>

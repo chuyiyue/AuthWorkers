@@ -244,3 +244,67 @@ test("rolls back a failed create or update when the backing KV accepts recovery"
         body: { data: { entries: [{ id, revision: 1 }], missing: [] } },
     });
 });
+
+test("patches vault labels independently and returns them from both reads", async () => {
+    const { send, store } = fixture();
+    const patch = { displayName: "Synthetic vault", note: "Test metadata" };
+    expect((await send("/meta", "PATCH", patch)).status).toBe(404);
+    await send("/init", "POST", { envelope });
+    const originalMeta = JSON.parse(store.get("vault:meta")!);
+    const originalIndex = store.get("vault:index");
+    expect(await send("/meta", "PATCH", patch)).toMatchObject({
+        status: 200,
+        body: { data: patch },
+    });
+    const updated = { ...patch, note: "" };
+    expect(await send("/meta", "PATCH", { note: "" })).toMatchObject({
+        status: 200,
+        body: { data: updated },
+    });
+    expect(await send("/status")).toMatchObject({
+        body: { data: { ...updated, initialized: true, vaultRevision: 0 } },
+    });
+    expect(await send("")).toMatchObject({
+        body: { data: { ...updated, envelope, vaultRevision: 0 } },
+    });
+    expect(JSON.parse(store.get("vault:meta")!)).toEqual({
+        ...originalMeta,
+        ...updated,
+    });
+    expect(store.get("vault:index")).toBe(originalIndex);
+});
+
+test("guards metadata PATCH and rejects fields outside the plaintext allowlist", async () => {
+    const { send, store } = fixture();
+    await send("/init", "POST", { envelope });
+    const initialMeta = store.get("vault:meta");
+    const patch = { displayName: "Synthetic" };
+    expect((await send("/meta", "PATCH", patch, { Cookie: "" })).status).toBe(
+        401,
+    );
+    for (const Origin of ["", "https://elsewhere.test"]) {
+        expect((await send("/meta", "PATCH", patch, { Origin })).status).toBe(
+            403,
+        );
+    }
+    for (const invalid of [
+        {},
+        { ...patch, secret: "synthetic" },
+        { ...patch, issuer: "synthetic" },
+        { displayName: null },
+        { note: { secret: "synthetic" } },
+        { displayName: "x".repeat(101) },
+        { note: "x".repeat(1001) },
+    ]) {
+        expect((await send("/meta", "PATCH", invalid)).status).toBe(400);
+    }
+    expect(store.get("vault:meta")).toBe(initialMeta);
+    expect(
+        (
+            await send("/meta", "PATCH", {
+                displayName: "x".repeat(100),
+                note: "x".repeat(1000),
+            })
+        ).status,
+    ).toBe(200);
+});

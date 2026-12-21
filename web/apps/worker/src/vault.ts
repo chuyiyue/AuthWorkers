@@ -6,11 +6,14 @@ import {
     isVaultId,
     MAX_BATCH,
     MAX_CIPHERTEXT_LENGTH,
+    MAX_VAULT_DISPLAY_NAME_LENGTH,
+    MAX_VAULT_NOTE_LENGTH,
     SCHEMA_VERSION,
     type EncryptedEntry,
     type EntryRevision,
     type VaultEnvelope,
     type VaultIndex,
+    type VaultMetadata,
 } from "../../auth/src/services/auth-workers/vault/types";
 import { sameOrigin } from "./login";
 import { failure, success } from "./response";
@@ -20,7 +23,7 @@ const INDEX_KEY = "vault:index";
 const entryKey = (id: string) => `vault:entry:${id}`;
 const MAX_BODY_BYTES = 24 * 1024;
 
-interface VaultMeta {
+interface VaultMeta extends VaultMetadata {
     envelope: VaultEnvelope;
     schemaVersion: typeof SCHEMA_VERSION;
     createdAt: number;
@@ -108,6 +111,33 @@ const validBox = (body: Record<string, unknown>) =>
     isBase64(body.ciphertext, 16, (MAX_CIPHERTEXT_LENGTH / 4) * 3) &&
     isBase64(body.nonce, 24);
 
+function metadataPatch(body: unknown): VaultMetadata {
+    if (
+        !hasFields(body, "displayName", "note") &&
+        !hasFields(body, "displayName") &&
+        !hasFields(body, "note")
+    )
+        throw invalid();
+
+    const patch: VaultMetadata = {};
+    if (Object.hasOwn(body, "displayName")) {
+        const { displayName } = body;
+        if (
+            typeof displayName !== "string" ||
+            displayName.length > MAX_VAULT_DISPLAY_NAME_LENGTH
+        )
+            throw invalid();
+        patch.displayName = displayName;
+    }
+    if (Object.hasOwn(body, "note")) {
+        const { note } = body;
+        if (typeof note !== "string" || note.length > MAX_VAULT_NOTE_LENGTH)
+            throw invalid();
+        patch.note = note;
+    }
+    return patch;
+}
+
 function readIndex(kv: VaultKV) {
     return kv.get<VaultIndex>(INDEX_KEY, "json");
 }
@@ -151,13 +181,15 @@ export function createVaultHandler() {
         const allowed =
             path === "/vault" || path === "/vault/status"
                 ? ["GET"]
-                : path === "/vault/init" ||
-                    path === "/vault/entries" ||
-                    path === "/vault/entries/batch"
-                  ? ["POST"]
-                  : idMatch
-                    ? ["PUT", "DELETE"]
-                    : undefined;
+                : path === "/vault/meta"
+                  ? ["PATCH"]
+                  : path === "/vault/init" ||
+                      path === "/vault/entries" ||
+                      path === "/vault/entries/batch"
+                    ? ["POST"]
+                    : idMatch
+                      ? ["PUT", "DELETE"]
+                      : undefined;
         if (!allowed)
             throw new VaultError(404, "NOT_FOUND", "Unknown vault API route");
         if (!allowed.includes(method)) {
@@ -219,18 +251,31 @@ export function createVaultHandler() {
                     });
                 throw uninitialized();
             }
+            if (path === "/vault/meta") {
+                const updated = { ...meta, ...metadataPatch(body) };
+                await kv.put(META_KEY, JSON.stringify(updated));
+                return respond({
+                    displayName: updated.displayName,
+                    note: updated.note,
+                });
+            }
+
             const index = await readIndex(kv);
             if (!index) throw unavailable();
 
             if (path === "/vault/status")
                 return respond({
                     initialized: true,
+                    displayName: meta.displayName,
+                    note: meta.note,
                     entryCount: index.entries.length,
                     vaultRevision: index.vaultRevision,
                 });
             if (path === "/vault")
                 return respond({
                     envelope: meta.envelope,
+                    displayName: meta.displayName,
+                    note: meta.note,
                     index,
                     vaultRevision: index.vaultRevision,
                 });

@@ -11,6 +11,7 @@ import {
     lock,
     setPendingPassword,
     unlock,
+    updateMetadata,
 } from "../src/services/auth-workers/vault/vault-session";
 
 const password = "synthetic session password";
@@ -78,4 +79,23 @@ test("consumes the pending password, keeps requests opaque, and reloads after un
     await expect(unlock()).rejects.toThrow("Enter your password");
     await unlock(password);
     expect(getEntries()).toEqual([entry]);
+});
+
+test("edits vault metadata with the administrator session while locked", async () => {
+    const patch = { displayName: "Synthetic vault" };
+    const saved = { ...patch, note: "Existing note" };
+    const fetch = vi.fn<typeof globalThis.fetch>(() =>
+        Promise.resolve(Response.json({ success: true, data: saved })),
+    );
+    vi.stubGlobal("fetch", fetch);
+
+    expect(isUnlocked()).toBe(false);
+    await expect(updateMetadata(patch)).resolves.toEqual(saved);
+    expect(fetch).toHaveBeenCalledExactlyOnceWith("/api/v1/vault/meta", {
+        method: "PATCH",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+    });
 });
