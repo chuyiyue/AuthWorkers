@@ -23,7 +23,14 @@ export interface AuthPageShellProps extends React.PropsWithChildren {
     presentationConfig: AuthPresentationConfig;
     contentWidth?: 400 | 420;
     viewportHeight?: string;
-    contentLayout?: "page-scroll" | "content-scroll";
+    /**
+     * `fill` makes the background cover the viewport while the content column
+     * scrolls on its own (the default). `page-scroll` sizes the page to its
+     * content instead, for a single short form. `content-scroll` keeps every
+     * screen the same height and scrolls inside the content sheet, so a flow of
+     * screens never changes the page height as the user moves between them.
+     */
+    contentLayout?: "fill" | "page-scroll" | "content-scroll";
     illustration?: React.ReactNode;
 }
 
@@ -32,13 +39,16 @@ export function AuthPageShell({
     presentationConfig,
     children,
     contentWidth = 400,
-    viewportHeight = "100svh",
-    contentLayout = "page-scroll",
+    viewportHeight = "100dvh",
+    contentLayout = "fill",
     illustration,
 }: AuthPageShellProps): React.JSX.Element {
     const scrollWithinContent = contentLayout === "content-scroll";
     return (
-        <PageRoot $viewportHeight={viewportHeight}>
+        <PageRoot
+            $viewportHeight={viewportHeight}
+            $contentScroll={scrollWithinContent}
+        >
             <GlobalStyles
                 styles={createAuthColorVariables(presentationConfig)}
             />
@@ -202,24 +212,35 @@ function BrandPanel({
 }
 
 const PageRoot = styled("main", {
-    shouldForwardProp: (prop) => prop !== "$viewportHeight",
-})<{ $viewportHeight: string }>(({ theme, $viewportHeight }) => ({
-    width: "100%",
-    height: $viewportHeight,
-    minHeight: $viewportHeight,
-    display: "flex",
-    position: "relative",
-    overflow: "hidden",
-    boxSizing: "border-box",
-    backgroundColor: "#f4f4f4",
-    ...theme.applyStyles("dark", { backgroundColor: "#0a0a0a" }),
-    [authAboveMobileMediaQuery]: { padding: "40px" },
-    "@media (min-width: 1024px)": {
-        padding: 0,
-        alignItems: "center",
-        justifyContent: "center",
-    },
-}));
+    shouldForwardProp: (prop) =>
+        prop !== "$viewportHeight" && prop !== "$contentScroll",
+})<{ $viewportHeight: string; $contentScroll: boolean }>(
+    ({ theme, $viewportHeight, $contentScroll }) => ({
+        // The shell always covers the viewport, whichever way the caller
+        // spelled the height: the background never shows a strip at the
+        // bottom on phones, so there is nothing to scroll past.
+        width: "100%",
+        height: $viewportHeight,
+        minHeight: $viewportHeight,
+        display: "flex",
+        position: "relative",
+        overflow: $contentScroll ? "hidden" : "auto",
+        boxSizing: "border-box",
+        backgroundColor: "#f4f4f4",
+        ...theme.applyStyles("dark", { backgroundColor: "#0a0a0a" }),
+        // A page may wrap the shell in a shell of its own to add a notice:
+        // the inner one then steps back to a plain full-width container so the
+        // viewport is only accounted for once.
+        "& main": {
+            width: "100%",
+            height: "100%",
+            minHeight: 0,
+            overflow: "visible",
+            backgroundColor: "transparent",
+        },
+        "& main > div": { display: "contents" },
+    }),
+);
 
 const FrameCurves = styled("div")(({ theme }) => ({
     display: "none",
@@ -249,26 +270,18 @@ const PageCard = styled("div")(({ theme }) => ({
     animation: `${shellReveal} 620ms cubic-bezier(0.22, 1, 0.36, 1) both`,
     ...theme.applyStyles("dark", { backgroundColor: "#252525" }),
     "@media (prefers-reduced-motion: reduce)": { animation: "none" },
-    [authAboveMobileMediaQuery]: { borderRadius: "24px" },
-    "@media (min-width: 1024px)": {
-        width: "1032px",
-        height: "min(780px, 100%)",
-        flexDirection: "row",
-    },
-    "@media (min-width: 1600px)": {
-        width: "1240px",
-        height: "min(900px, 100%)",
-    },
+    "@media (min-width: 1024px)": { flexDirection: "row" },
 }));
 
 const DesktopBrandSlot = styled("div")({
     display: "none",
     "@media (min-width: 1024px)": {
         display: "block",
-        flex: "0 0 440px",
+        // A share of the width rather than a fixed pane: the split has to hold
+        // its proportion from a small laptop to a 4K display.
+        flex: "0 0 clamp(400px, 36%, 620px)",
         height: "100%",
     },
-    "@media (min-width: 1600px)": { flexBasis: "496px" },
 });
 
 const TabletBrandSlot = styled("div")({
@@ -287,18 +300,24 @@ const MobileBrandSlot = styled("div", {
     shouldForwardProp: (prop) => prop !== "$height",
 })<{ $height: number }>(({ $height }) => ({
     display: "block",
-    flex: `0 0 ${$height}px`,
-    minHeight: 0,
+    // On a short phone the brand band yields to the form instead of pushing
+    // the fields off screen. min-max keeps the floor below the ceiling: a plain
+    // min-height would win over max-height and force the band to stay tall.
+    flex: `1 1 ${$height}px`,
+    minHeight: "min(140px, 24dvh)",
+    maxHeight: "max(150px, min(38dvh, 300px))",
     position: "relative",
     overflow: "hidden",
-    [authAboveMobileMediaQuery]: { display: "none" },
+    [authAboveMobileMediaQuery]: { display: "none", maxHeight: "none" },
 }));
 
 const ContentSheet = styled("section")({
     flex: 1,
     minHeight: 0,
-    marginTop: "-28px",
-    padding: "40px 24px 24px",
+    padding: "24px 24px 24px",
+    paddingBottom: "max(24px, env(safe-area-inset-bottom))",
+    paddingLeft: "max(24px, env(safe-area-inset-left))",
+    paddingRight: "max(24px, env(safe-area-inset-right))",
     display: "flex",
     flexDirection: "column",
     gap: "24px",
@@ -306,21 +325,25 @@ const ContentSheet = styled("section")({
     zIndex: 1,
     overflowY: "auto",
     boxSizing: "border-box",
-    borderRadius: "24px 24px 0 0",
     backgroundColor: "var(--auth-ui-content-background)",
     [authAboveMobileMediaQuery]: {
-        marginTop: "-32px",
-        padding: "16px 48px 48px",
+        padding: "32px 48px",
+        paddingLeft: "max(48px, env(safe-area-inset-left))",
+        paddingRight: "max(48px, env(safe-area-inset-right))",
+        paddingBottom: "max(32px, env(safe-area-inset-bottom))",
     },
     "@media (min-width: 1024px)": {
-        width: "592px",
+        // The form stays a readable column however wide the display is: the
+        // brand panel takes its measured share, and the sheet grows into the
+        // rest so no display is left with an unpainted strip beside the form.
+        flex: "1 1 auto",
+        minWidth: 0,
         marginTop: 0,
-        padding: "48px 96px",
+        padding: "48px clamp(32px, 4vw, 96px)",
         alignItems: "center",
         justifyContent: "center",
-        borderRadius: 0,
     },
-    "@media (min-width: 1600px)": { width: "744px", padding: "56px 172px" },
+    "@media (min-width: 1920px)": { padding: "56px 96px" },
 });
 
 const SheetHandle = styled("div")({
@@ -350,7 +373,7 @@ const ContentColumn = styled("div", {
         alignSelf: "center",
     },
     "@media (min-width: 1024px)": { width: `${contentWidth}px` },
-    "@media (min-width: 1600px)": { gap: "28px" },
+    "@media (min-width: 1920px)": { gap: "28px" },
 }));
 
 const BrandPanelRoot = styled("div", {
@@ -360,13 +383,16 @@ const BrandPanelRoot = styled("div", {
     ({ size, $wideGamutPrimary }) => ({
         width: "100%",
         height: size === "tablet" ? "auto" : "100%",
-        ...(size === "tablet" && { minHeight: "268px", rowGap: "24px" }),
+        ...(size === "tablet" &&
+            // Grows the band with the screen instead of leaving a fixed strip
+            // of colour above a large sheet.
+            { minHeight: "clamp(220px, 30dvh, 340px)", rowGap: "24px" }),
         padding:
             size === "desktop"
                 ? "44px"
                 : size === "tablet"
                   ? "40px 40px 60px"
-                  : "18px 16px 40px",
+                  : "calc(18px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 40px calc(16px + env(safe-area-inset-left))",
         display: "flex",
         flexDirection: "column",
         justifyContent: size === "desktop" ? "flex-start" : "space-between",
@@ -507,16 +533,17 @@ const IllustrationClip = styled("div", {
         ? {
               marginTop: "auto",
               alignSelf: "center",
-              "@media (min-width: 1600px)": {
-                  width: "355px",
-                  height: `${$heights.wide}px`,
-              },
+              // The brand panel is a share of the width now, so on a wide
+              // display the ducky grows with it instead of leaving a small
+              // figure under a large empty panel.
+              width: "clamp(313px, 28%, 420px)",
+              height: "auto",
+              aspectRatio: "313 / 245",
+              maxHeight: `${$heights.wide}px`,
           }
         : {
               position: "absolute",
               right: size === "tablet" ? "28px" : "-4px",
-              // Sit clear of the content sheet, which overlaps the band's
-              // bottom edge by 32px (tablet) / 28px (mobile).
               bottom: size === "tablet" ? "44px" : "38px",
           }),
     "&::after": {

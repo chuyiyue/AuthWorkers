@@ -10,13 +10,23 @@ export const zhCN = {
     aw_login_invalid: "用户名或密码错误",
     aw_login_throttled: "尝试次数过多，请稍后再试",
     aw_login_network: "无法连接服务器，请检查网络后重试",
-    aw_login_no_ente_hint: "登录后再绑定 Ente 数据源",
+    aw_login_no_ente_hint: "登录后可绑定 Ente，作为可选的高级数据源",
     aw_login_independent_notice: "独立项目，非 Ente 官方运营",
+    aw_ente_optional_title: "可选高级数据源",
+    aw_ente_optional_hint:
+        "Ente Cloud 为高级可选功能，验证码主存储是本部署自己的 KV 保险库，手动添加验证码不依赖 Ente",
+    aw_ente_back: "返回",
+    aw_ente_passkey_title: "此账号要求 Passkey",
+    aw_ente_passkey_body:
+        "Passkey 验证需跳转官方 Ente Accounts 并回调本域名，本部署不在其允许的回调名单内，因此暂不支持",
+    aw_ente_passkey_reason:
+        "如需继续，请在 Ente 应用中关闭该账号的 Passkey 后重试",
     aw_welcome_title: "欢迎",
     aw_welcome_signed_in_as: "已登录为 {{username}}",
     aw_welcome_version: "版本 {{version}}",
-    aw_entry_ente_title: "绑定 Ente 数据源",
-    aw_entry_ente_body: "登录 Ente，以只读方式在本地显示其验证码",
+    aw_entry_ente_title: "绑定 Ente 数据源（可选）",
+    aw_entry_ente_body:
+        "只读读取已有的 Ente 账号，验证码仍在本部署的保险库中添加",
     aw_entry_ente_action: "绑定",
     aw_entry_kv_title: "创建 KV 保险库",
     aw_entry_kv_body: "验证码存放在本部署自己的保险库中，不依赖 Ente",

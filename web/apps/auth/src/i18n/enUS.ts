@@ -11,14 +11,24 @@ export const enUS = {
     aw_login_throttled: "Too many attempts, wait a moment and try again",
     aw_login_network:
         "Cannot reach the server, check the connection and try again",
-    aw_login_no_ente_hint: "Ente is bound as a data source after you sign in",
+    aw_login_no_ente_hint:
+        "After signing in you can bind Ente as an optional advanced data source",
     aw_login_independent_notice: "Independent project, not operated by Ente",
+    aw_ente_optional_title: "Optional advanced source",
+    aw_ente_optional_hint:
+        "Ente Cloud is an optional advanced feature; codes are stored in this deployment's own KV vault, and adding them by hand never depends on Ente",
+    aw_ente_back: "Back",
+    aw_ente_passkey_title: "This account requires a passkey",
+    aw_ente_passkey_body:
+        "Passkey verification hands off to Ente Accounts and calls back to this domain, which is not on its allowed callback list, so it is not supported here",
+    aw_ente_passkey_reason:
+        "To continue, turn off passkeys for this account in the Ente app and try again",
     aw_welcome_title: "Welcome",
     aw_welcome_signed_in_as: "Signed in as {{username}}",
     aw_welcome_version: "Version {{version}}",
-    aw_entry_ente_title: "Bind Ente data source",
+    aw_entry_ente_title: "Bind Ente data source (optional)",
     aw_entry_ente_body:
-        "Sign in to Ente to read its Auth codes here, read-only",
+        "Reads codes from an existing Ente account, while codes are still added in this deployment's vault",
     aw_entry_ente_action: "Bind",
     aw_entry_kv_title: "Create KV vault",
     aw_entry_kv_body:

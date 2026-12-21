@@ -10,13 +10,23 @@ export const zhTW = {
     aw_login_invalid: "使用者名稱或密碼錯誤",
     aw_login_throttled: "嘗試次數過多，請稍後再試",
     aw_login_network: "無法連線至伺服器，請檢查網路後重試",
-    aw_login_no_ente_hint: "登入後再綁定 Ente 資料來源",
+    aw_login_no_ente_hint: "登入後可綁定 Ente，作為可選的高階資料來源",
     aw_login_independent_notice: "獨立專案，非 Ente 官方營運",
+    aw_ente_optional_title: "可選高階資料來源",
+    aw_ente_optional_hint:
+        "Ente Cloud 為高階可選功能，驗證碼主儲存是本部署自己的 KV 保險庫，手動新增驗證碼不依賴 Ente",
+    aw_ente_back: "返回",
+    aw_ente_passkey_title: "此帳號要求 Passkey",
+    aw_ente_passkey_body:
+        "Passkey 驗證需跳轉官方 Ente Accounts 並回呼本網域，本部署不在其允許的回呼名單內，因此暫不支援",
+    aw_ente_passkey_reason:
+        "如要繼續，請在 Ente 應用中關閉該帳號的 Passkey 後重試",
     aw_welcome_title: "歡迎",
     aw_welcome_signed_in_as: "已登入為 {{username}}",
     aw_welcome_version: "版本 {{version}}",
-    aw_entry_ente_title: "綁定 Ente 資料來源",
-    aw_entry_ente_body: "登入 Ente，以唯讀方式在此顯示其驗證碼",
+    aw_entry_ente_title: "綁定 Ente 資料來源（可選）",
+    aw_entry_ente_body:
+        "唯讀讀取既有的 Ente 帳號，驗證碼仍在本部署的保險庫中新增",
     aw_entry_ente_action: "綁定",
     aw_entry_kv_title: "建立 KV 保險庫",
     aw_entry_kv_body: "驗證碼存放在本部署自己的保險庫中，不依賴 Ente",

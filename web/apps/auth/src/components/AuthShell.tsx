@@ -6,6 +6,7 @@ import type React from "react";
 interface AuthShellProps extends React.PropsWithChildren {
     contentWidth?: 400 | 420;
     viewportHeight?: string;
+    contentLayout?: "fill" | "page-scroll" | "content-scroll";
 }
 
 const authenticatorAuthTheme: AuthPresentationConfig = {
@@ -29,6 +30,7 @@ export function AuthShell({
     children,
     contentWidth,
     viewportHeight,
+    contentLayout,
 }: AuthShellProps): React.JSX.Element {
     return (
         <AuthPageShell
@@ -44,6 +46,7 @@ export function AuthShell({
             presentationConfig={authenticatorAuthTheme}
             contentWidth={contentWidth}
             viewportHeight={viewportHeight}
+            contentLayout={contentLayout}
         >
             {children}
         </AuthPageShell>
