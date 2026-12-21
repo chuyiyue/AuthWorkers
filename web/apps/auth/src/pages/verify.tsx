@@ -1,5 +1,10 @@
+import { EntePasskeyUnavailable } from "@/components/auth-workers/EnteBindingParts";
 import { EnteBindingShell } from "@/components/auth-workers/EnteBindingShell";
+import { EntePasskeyHandoff } from "@/components/auth-workers/EntePasskeyHandoff";
+import { useExportCapabilities } from "@/components/auth-workers/useExportAction";
+import { passkeyPollingVerifyURL } from "@/services/auth-workers/ente-passkey-handoff";
 import { VerifyEmailForm } from "ente-accounts/components/auth/VerifyEmailForm";
+import { VerifyingPasskey } from "ente-accounts/components/LoginComponents";
 import { SecondFactorChoice } from "ente-accounts/components/SecondFactorChoice";
 import { useSecondFactorChoiceIfNeeded } from "ente-accounts/components/utils/second-factor-choice";
 import {
@@ -49,7 +54,7 @@ import React, { useCallback, useEffect, useState } from "react";
  * the binding screen's content column.
  */
 const Page: React.FC = () => {
-    const { logout } = useBaseContext();
+    const { logout, showMiniDialog } = useBaseContext();
 
     const [email, setEmail] = useState("");
     const [resend, setResend] = useState<"enable" | "sending" | "sent">(
@@ -57,6 +62,16 @@ const Page: React.FC = () => {
     );
     const [resendSeconds, setResendSeconds] = useState(0);
     const [resendError, setResendError] = useState<string | undefined>();
+    const { enteCrossOriginPasskey } = useExportCapabilities();
+    const [passkey, setPasskey] = useState<
+        | {
+              passkeySessionID: string;
+              accountsURL: string | undefined;
+              /** The callback the redirect hand-off would use, for diagnostics. */
+              returnURL: string;
+          }
+        | undefined
+    >();
 
     const {
         secondFactorChoiceProps,
@@ -70,6 +85,17 @@ const Page: React.FC = () => {
             if (typeof redirectOrEmail == "string") {
                 void router.replace(redirectOrEmail);
             } else {
+                const savedPasskeySessionID =
+                    savedPartialLocalUser()?.passkeySessionID;
+                if (savedPasskeySessionID) {
+                    // A page load in the middle of the passkey hand-off: keep
+                    // waiting on it instead of falling back to the email form.
+                    setPasskey({
+                        passkeySessionID: savedPasskeySessionID,
+                        accountsURL: undefined,
+                        returnURL: "",
+                    });
+                }
                 setResendSeconds(emailCodeResendSeconds(redirectOrEmail.email));
                 setEmail(redirectOrEmail.email);
             }
@@ -115,7 +141,11 @@ const Page: React.FC = () => {
                 );
                 updateSavedLocalUser({ passkeySessionID });
                 saveIsFirstLogin();
-                openPasskeyVerificationURL({ passkeySessionID, url });
+                setPasskey({
+                    passkeySessionID,
+                    accountsURL: accountsUrl,
+                    returnURL: String(url),
+                });
             } else if (twoFactorSessionID) {
                 updateSavedLocalUser({
                     isTwoFactorEnabled: true,
@@ -178,10 +208,50 @@ const Page: React.FC = () => {
         }
     }, [email, resend]);
 
+    if (passkey) {
+        // With the cross-origin flag on, the hand-off polls Accounts on the
+        // same branch the web extension uses and never leaves this origin to be
+        // called back. With it off, the screen says the callback is refused
+        // instead of letting Accounts show its "invalid URL" page.
+        const presentation = enteCrossOriginPasskey
+            ? EntePasskeyHandoff
+            : EntePasskeyUnavailable;
+        return (
+            <VerifyingPasskey
+                // The shell around this step changes with the flag, so a fresh
+                // element keeps the two screens from sharing state.
+                key={passkey.passkeySessionID + presentation.name}
+                email={email || undefined}
+                passkeySessionID={passkey.passkeySessionID}
+                accountsURL={passkey.accountsURL}
+                returnURL={passkey.returnURL}
+                onRetry={() => {
+                    if (passkey.accountsURL) {
+                        openPasskeyVerificationURL({
+                            passkeySessionID: passkey.passkeySessionID,
+                            url: passkeyPollingVerifyURL({
+                                accountsURL: passkey.accountsURL,
+                                passkeySessionID: passkey.passkeySessionID,
+                            }),
+                        });
+                        return;
+                    }
+                    setPasskey(undefined);
+                }}
+                presentation={presentation}
+                opens={(url: string) =>
+                    openPasskeyVerificationURL({
+                        passkeySessionID: passkey.passkeySessionID,
+                        url,
+                    })
+                }
+                {...{ logout, showMiniDialog }}
+            />
+        );
+    }
+
     if (!email) {
-        // Still resolving which step this sign-in is on; upstream's passkey
-        // hand-off screen is left out on purpose, since the callback it waits
-        // for cannot be accepted here (see `EntePasskeyUnavailable`).
+        // Still resolving which step this sign-in is on.
         return <LoadingIndicator />;
     }
 
