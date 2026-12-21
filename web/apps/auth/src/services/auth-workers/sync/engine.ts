@@ -1,11 +1,11 @@
-import { EnteReadError, type SyncFailure } from "./failure";
-import type { PullCounts } from "./pull";
 import { formatOtpAuthUri, parseOtpAuthUri } from "../vault/otp";
 import {
     LOCAL_SOURCE_ID,
     type VaultEntry,
     type VaultOtp,
 } from "../vault/types";
+import { EnteReadError, type SyncFailure } from "./failure";
+import type { PullCounts } from "./pull";
 
 export interface SyncRow {
     entry: VaultEntry;
@@ -81,7 +81,12 @@ export interface SyncStatus {
 }
 export interface SyncResult extends SyncStatus {
     failure?: SyncFailure;
-    counts: { added: number; updated: number; deleted: number; trashed: number };
+    counts: {
+        added: number;
+        updated: number;
+        deleted: number;
+        trashed: number;
+    };
     pullCounts?: PullCounts;
     log: SyncLog[];
     conflictItems: SyncConflict[];
@@ -386,11 +391,14 @@ export function createSyncEngine(
             // tree: a copy can never point at a copy.
             const owed = new Set(
                 allRows.flatMap(({ entry }) => [
-                    ...(entry.enteEntityId && entry.syncTargetSourceId === sourceId
+                    ...(entry.enteEntityId &&
+                    entry.syncTargetSourceId === sourceId
                         ? [entry.enteEntityId]
                         : []),
                     ...(entry.syncDestinationIds?.includes(sourceId)
-                        ? (entry.enteEntityId ? [entry.enteEntityId] : [])
+                        ? entry.enteEntityId
+                            ? [entry.enteEntityId]
+                            : []
                         : []),
                 ]),
             );

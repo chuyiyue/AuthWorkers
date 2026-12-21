@@ -44,9 +44,9 @@ const change = (
 /** A server that answers from a scripted list of pages and records cursors. */
 function scripted(pages: DiffPage[]) {
     const cursors: { sinceTime: number; limit: number }[] = [];
-    const fetchPage = async (sinceTime: number, limit: number) => {
+    const fetchPage = (sinceTime: number, limit: number) => {
         cursors.push({ sinceTime, limit });
-        return pages.shift() ?? { diff: [] };
+        return Promise.resolve(pages.shift() ?? { diff: [] });
     };
     return { fetchPage, cursors };
 }
@@ -77,11 +77,7 @@ test("reads a change that shares the cursor microsecond", async () => {
     ]);
     const result = await pageEnteDiff(fetchPage);
     expect(cursors.map(({ sinceTime }) => sinceTime)).toEqual([0, 20, 20]);
-    expect(result.entities.map(({ id }) => id).sort()).toEqual([
-        "a",
-        "b",
-        "c",
-    ]);
+    expect(result.entities.map(({ id }) => id).sort()).toEqual(["a", "b", "c"]);
 });
 
 test("fails with cursor when one page cannot move the cursor", async () => {
@@ -92,9 +88,9 @@ test("fails with cursor when one page cannot move the cursor", async () => {
         change(`row-${index}`, 5),
     );
     const cursors: { sinceTime: number; limit: number }[] = [];
-    const fetchPage = async (sinceTime: number, limit: number) => {
+    const fetchPage = (sinceTime: number, limit: number) => {
         cursors.push({ sinceTime, limit });
-        return { diff: same };
+        return Promise.resolve({ diff: same });
     };
     await expect(pageEnteDiff(fetchPage)).rejects.toMatchObject({
         failure: { kind: "cursor" },
@@ -108,11 +104,12 @@ test("fails with cursor when one page cannot move the cursor", async () => {
 
 test("caps runaway paging instead of looping forever", async () => {
     let timestamp = 0;
-    const fetchPage = async (_sinceTime: number, limit: number) => ({
-        diff: Array.from({ length: limit }, (_, index) =>
-            change(`row-${timestamp}-${index}`, ++timestamp),
-        ),
-    });
+    const fetchPage = (_sinceTime: number, limit: number) =>
+        Promise.resolve({
+            diff: Array.from({ length: limit }, (_, index) =>
+                change(`row-${timestamp}-${index}`, ++timestamp),
+            ),
+        });
     await expect(pageEnteDiff(fetchPage, 3)).rejects.toMatchObject({
         failure: { kind: "cursor" },
     });
@@ -125,10 +122,14 @@ test("counts pulled, shown, trashed, failed and removed separately", async () =>
             diff: [
                 change("live-1", 1),
                 change("live-2", 2),
-                change("trashed", 3, formatOtpAuthUri({
-                    ...otp,
-                    extra: { codeDisplay: { trashed: true } },
-                })),
+                change(
+                    "trashed",
+                    3,
+                    formatOtpAuthUri({
+                        ...otp,
+                        extra: { codeDisplay: { trashed: true } },
+                    }),
+                ),
                 change("bad-payload", 4, "not-an-otpauth-uri"),
                 change("unreadable", 5, "ciphertext-that-will-not-decrypt"),
                 change("gone", 6, null, true),
@@ -137,9 +138,10 @@ test("counts pulled, shown, trashed, failed and removed separately", async () =>
         { diff: [] },
     ]);
     const read = await pageEnteDiff(fetchPage);
-    const decoded = await decodeDiff(read, async ({ id, encrypted }) => {
-        if (id === "unreadable") throw new Error("fixture decryption failure");
-        return encrypted?.encryptedData ?? null;
+    const decoded = await decodeDiff(read, ({ id, encrypted }) => {
+        if (id === "unreadable")
+            return Promise.reject(new Error("fixture decryption failure"));
+        return Promise.resolve(encrypted?.encryptedData ?? null);
     });
     expect(decoded.counts).toEqual({
         pulled: 6,
@@ -182,9 +184,10 @@ test("keeps every OTP type instead of filtering to TOTP", async () => {
         },
         { diff: [] },
     ]);
-    const decoded = await decodeDiff(await pageEnteDiff(fetchPage), async ({
-        encrypted,
-    }) => encrypted?.encryptedData ?? null);
+    const decoded = await decodeDiff(
+        await pageEnteDiff(fetchPage),
+        ({ encrypted }) => Promise.resolve(encrypted?.encryptedData ?? null),
+    );
     expect(decoded.counts).toEqual({
         pulled: 3,
         shown: 3,

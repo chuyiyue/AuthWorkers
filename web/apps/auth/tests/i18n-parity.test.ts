@@ -8,8 +8,8 @@ vi.mock("@/components/auth-workers/export-strings", () => ({
     exportZhTW: {},
 }));
 
-import { vaultEnUS, vaultZhCN, vaultZhTW } from "../src/i18n/vault";
 import { enUS } from "../src/i18n/enUS";
+import { vaultEnUS, vaultZhCN, vaultZhTW } from "../src/i18n/vault";
 import { zhCN } from "../src/i18n/zhCN";
 import { zhTW } from "../src/i18n/zhTW";
 
@@ -54,13 +54,15 @@ test("no user-visible string ends with a full stop", () => {
 test("placeholders match across languages", () => {
     const placeholders = (value: unknown) =>
         typeof value === "string"
-            ? [...value.matchAll(/\{\{(\w+)\}\}/g)].map(([, name]) => name).sort()
+            ? [...value.matchAll(/\{\{(\w+)\}\}/g)]
+                  .map(([, name]) => name)
+                  .sort()
             : [];
     const [, ...others] = dictionaries;
     for (const [locale, dictionary] of others) {
         for (const [key, value] of Object.entries(dictionaries[0]![1])) {
             expect(
-                placeholders((dictionary as Record<string, unknown>)[key]),
+                placeholders(dictionary[key]),
                 `${locale}:${key} placeholders differ`,
             ).toEqual(placeholders(value));
         }

@@ -2,8 +2,8 @@ import { isHTTP401Error, publicRequestHeaders } from "ente-base/http";
 import { ensureString } from "ente-utils/ensure";
 import { codeFromURIString } from "../code";
 import { authenticatorEntityDiff, getAuthenticatorKey } from "../remote";
-import { EnteReadError } from "./sync/failure";
 import type { EnteReadonlyStatus, ReadonlyEntryView } from "./contract";
+import { EnteReadError } from "./sync/failure";
 
 export const disconnectedEnteStatus: EnteReadonlyStatus = {
     state: "disconnected",
@@ -103,7 +103,8 @@ export const syncEnteReadonly = async (
                 state: expired ? "session-expired" : "error",
                 errorMessage: expired
                     ? "Ente 会话已过期，请重新登录。"
-                    : error instanceof EnteReadError && error.failure.kind === "network"
+                    : error instanceof EnteReadError &&
+                        error.failure.kind === "network"
                       ? "无法连接 Ente Auth，请检查网络或跨域设置（CORS）"
                       : "Ente 同步失败，请重试。",
             },

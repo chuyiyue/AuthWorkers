@@ -1,35 +1,31 @@
 import { groupDuplicateCodes } from "@/services/auth-workers/vault/dedupe";
 import {
-    getTrashedEntries,
-    hasPendingPassword,
-    purgeEntry,
-    restoreEntry,
-    getEntries,
-    waitForEnteRestoration,
-} from "@/services/auth-workers/vault/vault-session";
-import {
-    advanceHotpCounter,
-    deleteVaultEntry,
-    getVaultStatusIfAvailable,
-    updateVaultEntry,
-} from "@/services/auth-workers/vault/ui-session";
-import {
     allTags,
     entryMatchesQuery,
     sortVaultEntries,
 } from "@/services/auth-workers/vault/otpauth";
 import type { VaultEntry } from "@/services/auth-workers/vault/types";
 import {
+    advanceHotpCounter,
+    deleteVaultEntry,
+    getVaultStatusIfAvailable,
+    isUnlocked,
     lock,
+    prepareVault,
+    updateVaultEntry,
     type VaultEntryInput,
     type VaultStatus,
-    prepareVault,
-    isUnlocked,
 } from "@/services/auth-workers/vault/ui-session";
 import {
     addEntry,
+    getEntries,
     getProviders,
+    getTrashedEntries,
+    hasPendingPassword,
+    purgeEntry,
+    restoreEntry,
     setEntryDestinations,
+    waitForEnteRestoration,
 } from "@/services/auth-workers/vault/vault-session";
 import { Add01Icon, Search01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -109,7 +105,7 @@ const VaultPage: React.FC = () => {
                 if (cancelled) return;
                 setStatus(prepared.status);
                 setUnlockFailed(prepared.unlockFailed);
-                if (!prepared.status?.initialized) {
+                if (!prepared.status.initialized) {
                     setView("uninitialized");
                     return;
                 }

@@ -1,6 +1,6 @@
 /** `zh-TW` strings added by this project. @see ./index.ts */
-import { vaultZhTW } from "./vault";
 import { exportZhTW } from "@/components/auth-workers/export-strings";
+import { vaultZhTW } from "./vault";
 export const zhTW = {
     aw_title: "OnMe",
     aw_app_description: "自架驗證碼與資料來源管理",

@@ -1,20 +1,20 @@
+import type { VaultEntry, VaultOtp } from "./types";
 import { VaultApiError, vaultApi } from "./vault-api";
 import {
     getEntries,
-    initialize,
     hasPendingPassword,
+    initialize,
     isUnlocked,
     unlock,
     updateEntry,
     updateMetadata,
 } from "./vault-session";
-import type { VaultEntry, VaultOtp } from "./types";
 
-export { lock, trashEntry as deleteVaultEntry } from "./vault-session";
+export type { VaultEntry, VaultStatus } from "./types";
+export { trashEntry as deleteVaultEntry, lock } from "./vault-session";
+export { isUnlocked };
 
 export const getVaultStatusIfAvailable = vaultApi.status;
-export { isUnlocked };
-export type { VaultStatus, VaultEntry } from "./types";
 export async function prepareVault() {
     const status = await vaultApi.status();
     let unlockFailed = false;
@@ -56,7 +56,7 @@ export const updateVaultEntry = updateEntry;
 
 export function advanceHotpCounter(id: string) {
     const entry = getEntries().find((item) => item.id === id);
-    if (!entry || entry.type !== "hotp") throw new Error("HOTP entry missing");
+    if (entry?.type !== "hotp") throw new Error("HOTP entry missing");
     return updateEntry(id, { ...entry, counter: (entry.counter ?? 0) + 1 });
 }
 

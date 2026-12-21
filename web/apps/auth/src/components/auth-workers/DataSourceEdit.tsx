@@ -1,8 +1,8 @@
+import type { VaultMeta } from "@/services/auth-workers/vault/ui-session";
 import {
     isVaultConflictError,
     updateVaultMeta,
 } from "@/services/auth-workers/vault/ui-session";
-import type { VaultMeta } from "@/services/auth-workers/vault/ui-session";
 import { PencilEdit02Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Box, Stack, TextField, Typography, type Theme } from "@mui/material";
@@ -51,7 +51,6 @@ export const DataSourceEdit: React.FC<DataSourceEditProps> = ({
     const [draftName, setDraftName] = useState(name);
     const [draftNote, setDraftNote] = useState(note ?? "");
     const [state, setState] = useState<SaveState>({ status: "idle" });
-    const locked = false;
 
     const save = useCallback(async () => {
         const next = { name: draftName.trim(), note: draftNote.trim() };
@@ -121,14 +120,6 @@ export const DataSourceEdit: React.FC<DataSourceEditProps> = ({
                     }}
                 >
                     {t("aw_datasource_edit_local_only")}
-                </Typography>
-            )}
-            {locked && (
-                <Typography
-                    role="alert"
-                    sx={{ fontSize: 11.5, fontWeight: 600, color: "#b54708" }}
-                >
-                    {t("aw_datasource_edit_locked")}
                 </Typography>
             )}
             {state.status == "failed" && (

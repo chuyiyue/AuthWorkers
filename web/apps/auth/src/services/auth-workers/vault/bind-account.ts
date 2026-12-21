@@ -1,5 +1,6 @@
 import { updateSavedLocalUser } from "ente-accounts/services/accounts-db";
 import { removeAuthToken } from "ente-base/token";
+import type { EnteSourceMode } from "./types";
 import {
     getProviders,
     isUnlocked,
@@ -7,7 +8,6 @@ import {
     saveEnteProvider,
     saveEnteSession,
 } from "./vault-session";
-import type { EnteSourceMode } from "./types";
 
 let bindingRequested = false;
 let bindingMode: EnteSourceMode = "display";

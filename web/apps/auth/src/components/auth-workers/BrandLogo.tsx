@@ -8,7 +8,11 @@ interface BrandLogoProps {
 
 const logoDirectory = "/images/brand";
 
-export const BrandLogo = ({ size, alt = "", lightVariant = "default" }: BrandLogoProps) => (
+export const BrandLogo = ({
+    size,
+    alt = "",
+    lightVariant = "default",
+}: BrandLogoProps) => (
     <Box
         component="span"
         sx={(theme) => ({

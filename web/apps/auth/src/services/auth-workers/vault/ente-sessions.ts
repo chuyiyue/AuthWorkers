@@ -89,10 +89,7 @@ export function createEnteSessionStore(
                 if (combined.aborted || !isHTTP401Error(error)) return;
                 revoked = true;
                 stop(sourceId);
-                states.set(sourceId, {
-                    status: "revoked",
-                    syncEnabled,
-                });
+                states.set(sourceId, { status: "revoked", syncEnabled });
             },
         );
         engines.set(sourceId, { abort, engine });
@@ -100,8 +97,8 @@ export function createEnteSessionStore(
             if (!revoked) throw error;
             return undefined;
         });
-        check(sourceId);
-        if (revoked) return states.get(sourceId)!;
+        const restored = states.get(sourceId);
+        if (restored) return restored;
         return { status: "restored", syncEnabled, syncResult };
     }
 
@@ -113,10 +110,7 @@ export function createEnteSessionStore(
                     result = await restore(id);
                 } catch {
                     check(id);
-                    result = {
-                        status: "error",
-                        failure: "vault",
-                    };
+                    result = { status: "error", failure: "vault" };
                 }
                 states.set(id, result);
                 return result;

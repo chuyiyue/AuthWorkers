@@ -15,8 +15,8 @@
  * signed-in vault. Every entry here uses the same placeholder secret, so any
  * code the page could ever render from it is display-only.
  */
-import type { ExportEntry } from "../../services/auth-workers/export/types";
 import type { ExportSourceReading } from "../../components/auth-workers/export-sources";
+import type { ExportEntry } from "../../services/auth-workers/export/types";
 
 const secret = "JBSWY3DPEHPK3PXP";
 
@@ -152,7 +152,9 @@ export const installDemoFetch = () => {
                 : input instanceof URL
                   ? input.toString()
                   : input.url;
-        const path = url.startsWith("http") ? new URL(url).pathname : url.split("?")[0]!;
+        const path = url.startsWith("http")
+            ? new URL(url).pathname
+            : url.split("?")[0]!;
         if (path.endsWith("/api/v1/config")) return json(demoConfig);
         if (path.endsWith("/api/v1/auth/session"))
             return json({ success: true, data: { username: "demo-admin" } });

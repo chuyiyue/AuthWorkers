@@ -225,8 +225,7 @@ export const exportZhCN: typeof exportEnUS = {
     aw_export_plaintext_warning_hint:
         "加密备份需要你设置的密码；明文文件什么都不需要，这正是问题所在",
     aw_export_plaintext_confirm: "我明白该文件会暴露其中的全部密钥",
-    aw_export_partition_confirm:
-        "我明白可移植格式会丢失来源与同步信息",
+    aw_export_partition_confirm: "我明白可移植格式会丢失来源与同步信息",
     aw_export_partition_reason:
         "所选条目来自 KV 保险库以外的地方，该格式无法保留这种分区",
 
@@ -242,8 +241,7 @@ export const exportZhCN: typeof exportEnUS = {
     aw_export_source_trashed: "回收站 {{count}} 条",
     aw_export_source_locked: "已锁定，请先解锁保险库再导出其中的验证码",
     aw_export_source_error: "无法读取，请重试",
-    aw_export_source_unavailable:
-        "Ente 读取权限仍待验收，因此暂不提供",
+    aw_export_source_unavailable: "Ente 读取权限仍待验收，因此暂不提供",
     aw_export_source_unbound: "尚未绑定 Ente 账号，这里没有可读内容",
     aw_export_sources_failed: "部分数据源读取失败，未计入本次导出",
 
@@ -272,8 +270,7 @@ export const exportZhCN: typeof exportEnUS = {
 
     // Formats
     aw_export_format_title: "格式",
-    aw_export_format_hint:
-        "只有加密备份需要密码，其余格式都是可读文本",
+    aw_export_format_hint: "只有加密备份需要密码，其余格式都是可读文本",
     aw_export_format_ente_text: "Ente 文本",
     aw_export_format_ente_text_body: "每行一个 otpauth 链接，Ente 可导入的形式",
     aw_export_format_json: "JSON",
@@ -318,8 +315,7 @@ export const exportZhCN: typeof exportEnUS = {
     aw_backup_strength_fair: "一般",
     aw_backup_strength_good: "好",
     aw_backup_strength_strong: "强",
-    aw_backup_strength_hint:
-        "长度比符号更有用，四个互不相关的词既强又好记",
+    aw_backup_strength_hint: "长度比符号更有用，四个互不相关的词既强又好记",
 
     // Restore
     aw_restore_title: "恢复",
@@ -360,8 +356,7 @@ export const exportZhCN: typeof exportEnUS = {
 
     // WebDAV
     aw_webdav_title: "WebDAV 目标",
-    aw_webdav_hint:
-        "备份直接从本浏览器上传；密码只用于这次请求，不会被保存",
+    aw_webdav_hint: "备份直接从本浏览器上传；密码只用于这次请求，不会被保存",
     aw_webdav_cors_hint:
         "目标需要允许本站来源、GET、PUT、OPTIONS 以及 Authorization、Content-Type、If-None-Match 请求头，否则请求在离开浏览器前就会被拦截",
     aw_webdav_url_label: "集合地址",

@@ -14,8 +14,7 @@ export const vaultEnUS = {
         "No other source can take a copy yet, link an account first",
     aw_vault_sync_blocked_copy:
         "This is a synced copy, so it does not forward to other sources",
-    aw_vault_sync_blocked_synced:
-        "This entry already belongs to a synced copy",
+    aw_vault_sync_blocked_synced: "This entry already belongs to a synced copy",
     aw_vault_sync_detach: "Move the old Ente copy to trash? Cancel keeps it",
     aw_vault_codes_tab: "Codes",
     aw_vault_trash: "Trash",
@@ -24,8 +23,10 @@ export const vaultEnUS = {
     aw_vault_purge_confirm: "Permanently delete this code?",
     aw_vault_sync_now: "Sync",
     aw_vault_sync_running: "Syncing",
-    aw_vault_sync_complete: "Sync complete · Added {{added}} · Updated {{updated}} · Deleted {{deleted}} · Trashed {{trashed}}",
-    aw_vault_sync_network: "Cannot reach Ente Auth · Check network or CORS settings",
+    aw_vault_sync_complete:
+        "Sync complete · Added {{added}} · Updated {{updated}} · Deleted {{deleted}} · Trashed {{trashed}}",
+    aw_vault_sync_network:
+        "Cannot reach Ente Auth · Check network or CORS settings",
     aw_vault_sync_http: "Ente Auth returned HTTP {{status}}",
     aw_vault_sync_decrypt: "Could not decrypt the Ente Auth session or data",
     aw_vault_sync_response: "Ente Auth returned an invalid sync response",
@@ -37,16 +38,19 @@ export const vaultEnUS = {
     aw_vault_unbind: "Unbind Ente",
     aw_vault_unbind_confirm:
         "Unbind this account? Its codes stop showing here, and nothing is deleted from Ente or from the KV backup. Codes already backed up stay visible",
-    aw_vault_unbind_done: "Unbound · Codes already backed up stay under their own source",
+    aw_vault_unbind_done:
+        "Unbound · Codes already backed up stay under their own source",
     aw_vault_pull_counts:
         "Pulled {{pulled}} · Shown {{shown}} · Trashed {{trash}} · Failed {{failed}}",
     aw_source_mode_display: "Show only",
-    aw_source_mode_display_hint: "Read from Ente each time, never write a KV copy",
+    aw_source_mode_display_hint:
+        "Read from Ente each time, never write a KV copy",
     aw_source_mode_backup: "Back up to KV",
     aw_source_mode_backup_hint: "Keep an encrypted copy in KV, split by source",
     aw_source_mode_display_status:
         "Show only · Nothing from this account is written to KV",
-    aw_source_mode_backup_status: "Backing up · {{count}} codes in KV from this account",
+    aw_source_mode_backup_status:
+        "Backing up · {{count}} codes in KV from this account",
     aw_source_mode_switch_title: "Keep the KV backup?",
     aw_source_mode_switch_body:
         "This account has {{count}} codes backed up in KV. Keep them shown and stored, or delete the KV copies. Ente itself is not touched either way",
@@ -244,7 +248,8 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_vault_purge_confirm: "彻底删除此验证码？",
     aw_vault_sync_now: "同步",
     aw_vault_sync_running: "正在同步",
-    aw_vault_sync_complete: "同步完成 · 新增 {{added}} · 更新 {{updated}} · 删除 {{deleted}} · 移入回收站 {{trashed}}",
+    aw_vault_sync_complete:
+        "同步完成 · 新增 {{added}} · 更新 {{updated}} · 删除 {{deleted}} · 移入回收站 {{trashed}}",
     aw_vault_sync_network: "无法连接 Ente Auth，请检查网络或跨域设置",
     aw_vault_sync_http: "Ente Auth 请求失败（HTTP {{status}}）",
     aw_vault_sync_decrypt: "无法解密 Ente Auth 会话或数据",
@@ -422,7 +427,8 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_vault_sync_destinations: "同步到資料來源",
     aw_vault_sync_destinations_hint:
         "選擇副本要放在哪裡。每個副本都會記錄與本條目的來源關係，且不會再次轉發，副本不會指向副本",
-    aw_vault_sync_no_destinations: "還沒有其他資料來源可以接收副本，請先連結帳戶",
+    aw_vault_sync_no_destinations:
+        "還沒有其他資料來源可以接收副本，請先連結帳戶",
     aw_vault_sync_blocked_copy: "這是同步副本，不會再轉發到其他資料來源",
     aw_vault_sync_blocked_synced: "這個條目已屬於一個同步副本",
     aw_vault_sync_detach: "將舊 Ente 副本移到回收筒？取消則保留",
@@ -433,7 +439,8 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_vault_purge_confirm: "永久刪除此驗證碼？",
     aw_vault_sync_now: "同步",
     aw_vault_sync_running: "正在同步",
-    aw_vault_sync_complete: "同步完成 · 新增 {{added}} · 更新 {{updated}} · 刪除 {{deleted}} · 移入回收筒 {{trashed}}",
+    aw_vault_sync_complete:
+        "同步完成 · 新增 {{added}} · 更新 {{updated}} · 刪除 {{deleted}} · 移入回收筒 {{trashed}}",
     aw_vault_sync_network: "無法連線至 Ente Auth，請檢查網路或跨來源設定",
     aw_vault_sync_http: "Ente Auth 請求失敗（HTTP {{status}}）",
     aw_vault_sync_decrypt: "無法解密 Ente Auth 工作階段或資料",

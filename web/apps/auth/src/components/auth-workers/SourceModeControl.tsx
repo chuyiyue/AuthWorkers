@@ -1,9 +1,9 @@
+import type { EnteSourceMode } from "@/services/auth-workers/vault/types";
 import {
     countSourceBackups,
     setSourceMode,
     type SourceModeSwitch,
 } from "@/services/auth-workers/vault/vault-session";
-import type { EnteSourceMode } from "@/services/auth-workers/vault/types";
 import { Button, Stack, Typography } from "@mui/material";
 import { t } from "i18next";
 import React, { useState } from "react";
@@ -109,10 +109,7 @@ export const SourceModeControl: React.FC<{
                     >
                         {t("aw_source_mode_switch_body", { count: backups })}
                     </Typography>
-                    <Stack
-                        direction="row"
-                        sx={{ gap: 1, flexWrap: "wrap" }}
-                    >
+                    <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap" }}>
                         <Button
                             disabled={busy}
                             onClick={() => void apply("display", "keep")}

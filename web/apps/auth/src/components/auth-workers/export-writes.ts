@@ -1,6 +1,13 @@
-import type { ExportEntry, ImportWrite } from "../../services/auth-workers/export/types";
+import type {
+    ExportEntry,
+    ImportWrite,
+} from "../../services/auth-workers/export/types";
 
-import { addEntry, isUnlocked, updateEntry } from "../../services/auth-workers/vault/vault-session";
+import {
+    addEntry,
+    isUnlocked,
+    updateEntry,
+} from "../../services/auth-workers/vault/vault-session";
 
 export interface ImportWriteResult {
     created: number;

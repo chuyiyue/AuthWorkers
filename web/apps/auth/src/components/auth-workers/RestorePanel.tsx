@@ -4,16 +4,6 @@ import { Box, Stack, Typography } from "@mui/material";
 import { FocusVisibleButton } from "ente-base/components/mui/FocusVisibleButton";
 import { t } from "i18next";
 import React, { useCallback, useMemo, useRef, useState } from "react";
-import {
-    ActionButton,
-    ActionStatusLine,
-    FormatRow,
-    PasswordField,
-    secondaryButtonSx,
-    type ActionStatus,
-} from "./ExportControls";
-import { failureMessage } from "./export-formats";
-import type { ExportSourceReading } from "./export-sources";
 import type {
     ExportEntry,
     ImportPlan,
@@ -26,6 +16,16 @@ import {
     maxBackupFileBytes,
     previewRestore,
 } from "../../services/auth-workers/export/types";
+import {
+    ActionButton,
+    ActionStatusLine,
+    FormatRow,
+    PasswordField,
+    secondaryButtonSx,
+    type ActionStatus,
+} from "./ExportControls";
+import { failureMessage } from "./export-formats";
+import type { ExportSourceReading } from "./export-sources";
 import {
     AuthWorkersCard,
     DisabledNote,
@@ -63,7 +63,9 @@ export const RestorePanel: React.FC<{
         plan: ImportPlan;
     }>();
     const [strategy, setStrategy] = useState<ImportStrategy>("skip");
-    const [applyStatus, setApplyStatus] = useState<ActionStatus>({ state: "idle" });
+    const [applyStatus, setApplyStatus] = useState<ActionStatus>({
+        state: "idle",
+    });
 
     const needsPassword = status.state == "failed" && !!content && !!password;
 
@@ -73,7 +75,8 @@ export const RestorePanel: React.FC<{
         if (file.size > maxBackupFileBytes) {
             setStatus({
                 state: "failed",
-                message: t("aw_restore_failed") + ": " + t("aw_restore_file_16mib"),
+                message:
+                    t("aw_restore_failed") + ": " + t("aw_restore_file_16mib"),
             });
             return;
         }
@@ -129,7 +132,10 @@ export const RestorePanel: React.FC<{
         // says which screen unlocks it, instead of losing the plan on an error.
         const vault = readings.find((r) => r.kind == "kv");
         if (vault?.status != "ready") {
-            setApplyStatus({ state: "failed", message: t("aw_restore_locked") });
+            setApplyStatus({
+                state: "failed",
+                message: t("aw_restore_locked"),
+            });
             return;
         }
         setApplyStatus({ state: "working" });
@@ -226,7 +232,9 @@ export const RestorePanel: React.FC<{
                         status={status}
                         onClick={() => void preview()}
                         disabled={!content}
-                        blockedReason={content ? undefined : t("aw_restore_file_choose")}
+                        blockedReason={
+                            content ? undefined : t("aw_restore_file_choose")
+                        }
                     />
                     {plan && (
                         <FocusVisibleButton
@@ -280,20 +288,28 @@ const PreviewDetails: React.FC<{
     writes: readonly ImportWrite[];
     applyStatus: ActionStatus;
     onApply: () => void;
-}> = ({ format, experimental, plan, strategy, onStrategy, writes, applyStatus, onApply }) => {
+}> = ({
+    format,
+    experimental,
+    plan,
+    strategy,
+    onStrategy,
+    writes,
+    applyStatus,
+    onApply,
+}) => {
     const trashed = [...plan.additions, ...plan.conflicts].filter(
         (row) => (row.entry.trashedAt ?? null) !== null,
     ).length;
     return (
         <Stack sx={{ gap: 1.5 }}>
             <Box
-                sx={{
-                    height: "1px",
-                    backgroundColor: "stroke.faint",
-                    my: 0.5,
-                }}
+                sx={{ height: "1px", backgroundColor: "stroke.faint", my: 0.5 }}
             />
-            <Stack direction="row" sx={{ gap: 0.5, alignItems: "center", flexWrap: "wrap" }}>
+            <Stack
+                direction="row"
+                sx={{ gap: 0.5, alignItems: "center", flexWrap: "wrap" }}
+            >
                 <Typography sx={{ fontSize: 13, fontWeight: 700 }}>
                     {t("aw_restore_format")}: {format}
                 </Typography>
@@ -311,16 +327,34 @@ const PreviewDetails: React.FC<{
                     gap: 1,
                 }}
             >
-                <Metric label={t("aw_restore_summary_additions")} value={plan.additions.length} />
-                <Metric label={t("aw_restore_summary_conflicts")} value={plan.conflicts.length} />
-                <Metric label={t("aw_restore_summary_duplicates")} value={plan.duplicates.length} />
-                <Metric label={t("aw_restore_summary_invalid")} value={plan.invalid.length} />
-                <Metric label={t("aw_restore_summary_trashed")} value={trashed} />
+                <Metric
+                    label={t("aw_restore_summary_additions")}
+                    value={plan.additions.length}
+                />
+                <Metric
+                    label={t("aw_restore_summary_conflicts")}
+                    value={plan.conflicts.length}
+                />
+                <Metric
+                    label={t("aw_restore_summary_duplicates")}
+                    value={plan.duplicates.length}
+                />
+                <Metric
+                    label={t("aw_restore_summary_invalid")}
+                    value={plan.invalid.length}
+                />
+                <Metric
+                    label={t("aw_restore_summary_trashed")}
+                    value={trashed}
+                />
             </Box>
 
             {plan.conflicts.length > 0 && (
                 <Stack sx={{ gap: 1 }}>
-                    <Stack direction="row" sx={{ gap: 0.5, alignItems: "center" }}>
+                    <Stack
+                        direction="row"
+                        sx={{ gap: 0.5, alignItems: "center" }}
+                    >
                         <Typography sx={{ fontSize: 13, fontWeight: 700 }}>
                             {t("aw_restore_strategy_label")}
                         </Typography>
@@ -328,7 +362,14 @@ const PreviewDetails: React.FC<{
                     </Stack>
                     <Box
                         component="fieldset"
-                        sx={{ m: 0, p: 0, border: 0, minWidth: 0, display: "grid", gap: 0.75 }}
+                        sx={{
+                            m: 0,
+                            p: 0,
+                            border: 0,
+                            minWidth: 0,
+                            display: "grid",
+                            gap: 0.75,
+                        }}
                     >
                         <FormatRow
                             name="restore-strategy"
@@ -344,7 +385,9 @@ const PreviewDetails: React.FC<{
                             checked={strategy == "overwrite"}
                             onSelect={() => onStrategy("overwrite")}
                             label={t("aw_restore_strategy_overwrite")}
-                            description={t("aw_restore_strategy_overwrite_body")}
+                            description={t(
+                                "aw_restore_strategy_overwrite_body",
+                            )}
                         />
                     </Box>
                 </Stack>
@@ -369,14 +412,19 @@ const PreviewDetails: React.FC<{
                 </Stack>
             )}
 
-            <Stack direction="row" sx={{ gap: 1, alignItems: "center", flexWrap: "wrap" }}>
+            <Stack
+                direction="row"
+                sx={{ gap: 1, alignItems: "center", flexWrap: "wrap" }}
+            >
                 <ActionButton
                     primary
                     label={t("aw_restore_apply")}
                     workingLabel={t("aw_restore_applying")}
                     status={applyStatus}
                     onClick={onApply}
-                    blockedReason={writes.length ? undefined : t("aw_restore_nothing")}
+                    blockedReason={
+                        writes.length ? undefined : t("aw_restore_nothing")
+                    }
                 />
                 <Typography sx={{ fontSize: 12, color: "text.muted" }}>
                     {strategy == "overwrite"
@@ -389,7 +437,10 @@ const PreviewDetails: React.FC<{
     );
 };
 
-const Metric: React.FC<{ label: string; value: number }> = ({ label, value }) => (
+const Metric: React.FC<{ label: string; value: number }> = ({
+    label,
+    value,
+}) => (
     <Box
         sx={{
             px: 1,

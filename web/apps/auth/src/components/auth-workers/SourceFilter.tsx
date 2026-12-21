@@ -70,7 +70,9 @@ export const SourceFilter: React.FC<SourceFilterProps> = ({
                                 sx={{ display: "flex", ml: 0.75 }}
                             >
                                 <DataSourceIcon
-                                    source={selected.id === "kv" ? "kv" : "ente"}
+                                    source={
+                                        selected.id === "kv" ? "kv" : "ente"
+                                    }
                                     size="inline"
                                 />
                             </Box>

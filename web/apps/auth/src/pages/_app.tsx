@@ -138,14 +138,18 @@ const App: React.FC<AppProps> = ({ Component, pageProps }) => {
                 favicon={
                     isEnteAccountPage ? "/images/ente-favicon.png" : undefined
                 }
-                description={isI18nReady ? t("aw_app_description") : appBrandName}
+                description={
+                    isI18nReady ? t("aw_app_description") : appBrandName
+                }
             />
             <Head>
                 {!isEnteAccountPage && (
                     <link rel="icon" href="/favicon.ico" sizes="any" />
                 )}
                 <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-                {!isExtension && <link rel="manifest" href="/manifest.webmanifest" />}
+                {!isExtension && (
+                    <link rel="manifest" href="/manifest.webmanifest" />
+                )}
             </Head>
             <CssBaseline enableColorScheme />
             <AttributedMiniDialog {...miniDialogProps} appearance="centered" />

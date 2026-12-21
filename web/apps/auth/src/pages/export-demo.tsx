@@ -26,7 +26,9 @@ const enabled = process.env.NEXT_PUBLIC_EXPORT_DEMO == "1";
 const LocaleHint: React.FC = () => {
     useEffect(() => {
         if (!enabled || typeof window == "undefined") return;
-        const requested = new URLSearchParams(window.location.search).get("locale");
+        const requested = new URLSearchParams(window.location.search).get(
+            "locale",
+        );
         if (requested) localStorage.setItem("locale", requested);
     }, []);
     return null;
@@ -39,9 +41,8 @@ const DemoExportPage: React.FC = () => {
         if (!enabled) return;
         void (async () => {
             // The demo fixtures are only in the bundle of this route.
-            const { installExportDemo } = await import(
-                "@/components/auth-workers/export-demo"
-            );
+            const { installExportDemo } =
+                await import("@/components/auth-workers/export-demo");
             await installExportDemo();
             setReady(true);
         })();

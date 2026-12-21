@@ -31,9 +31,7 @@ export const emptyPullCounts = (): PullCounts => ({
     removed: 0,
 });
 
-export const sumPullCounts = (
-    parts: readonly PullCounts[],
-): PullCounts =>
+export const sumPullCounts = (parts: readonly PullCounts[]): PullCounts =>
     parts.reduce(
         (total, part) => ({
             pulled: total.pulled + part.pulled,
@@ -88,18 +86,15 @@ export interface DecodedPull {
  */
 export async function decodeDiff(
     diff: RawEnteDiff,
-    decrypt: (entity: RawEnteEntity) => Promise<string | null> = async (
-        entity,
-    ) => entity.data,
+    decrypt: (entity: RawEnteEntity) => Promise<string | null> = (entity) =>
+        Promise.resolve(entity.data),
 ): Promise<DecodedPull> {
     const counts = emptyPullCounts();
     const records: EnteRecord[] = [];
     const live: Extract<EnteRecord, { uri: string }>[] = [];
     const failures: DecodedPull["failures"] = [];
     const decrypted = await Promise.all(
-        diff.entities.map((entity) =>
-            decrypt(entity).catch(() => null),
-        ),
+        diff.entities.map((entity) => decrypt(entity).catch(() => null)),
     );
     for (const [index, entity] of diff.entities.entries()) {
         counts.pulled++;
@@ -109,11 +104,7 @@ export async function decodeDiff(
             failures.push({ id: entity.id, reason: "decrypt" });
             continue;
         }
-        const record = {
-            id: entity.id,
-            version: entity.updatedAt,
-            uri: data,
-        };
+        const record = { id: entity.id, version: entity.updatedAt, uri: data };
         let trashed: boolean;
         try {
             trashed = decode(record).trashed;

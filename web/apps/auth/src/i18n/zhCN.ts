@@ -1,6 +1,6 @@
 /** `zh-CN` strings added by this project. @see ./index.ts */
-import { vaultZhCN } from "./vault";
 import { exportZhCN } from "@/components/auth-workers/export-strings";
+import { vaultZhCN } from "./vault";
 export const zhCN = {
     aw_title: "OnMe",
     aw_app_description: "自托管验证码与数据源管理",

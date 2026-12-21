@@ -19,9 +19,9 @@ import {
     TextField,
     Typography,
 } from "@mui/material";
-import { DataSourceIcon } from "./DataSourceIdentity";
 import { t } from "i18next";
 import React, { useEffect, useState } from "react";
+import { DataSourceIcon } from "./DataSourceIdentity";
 import { SourceModeControl } from "./SourceModeControl";
 
 export const VaultSyncControls: React.FC<{
@@ -144,12 +144,15 @@ const EnteSource: React.FC<{
         >
             <Stack direction="row" sx={{ gap: 1, alignItems: "center" }}>
                 <DataSourceIcon source="ente" size="inline" />
-                <Typography sx={{ overflowWrap: "anywhere" }}>{name} · Ente Auth</Typography>
+                <Typography sx={{ overflowWrap: "anywhere" }}>
+                    {name} · Ente Auth
+                </Typography>
             </Stack>
             {note && <Typography>{note}</Typography>}
             <Typography role="status">
                 {status}
-                {!working && result?.lastSyncAt &&
+                {!working &&
+                    result?.lastSyncAt &&
                     ` · ${new Date(result.lastSyncAt).toLocaleString()}`}
             </Typography>
             {result?.pullCounts && (
@@ -168,7 +171,7 @@ const EnteSource: React.FC<{
             {onMode && (
                 <SourceModeControl
                     sourceId={id}
-                    mode={mode ?? "display"}
+                    mode={mode}
                     disabled={working}
                     onChanged={(next) => {
                         onMode(next);
@@ -191,7 +194,9 @@ const EnteSource: React.FC<{
                         onChange={(_, enabled) =>
                             void run(async () => {
                                 await setEnteSessionSyncEnabled(id, enabled);
-                                setResult((await restoreEnteSession(id)).syncResult);
+                                setResult(
+                                    (await restoreEnteSession(id)).syncResult,
+                                );
                             })
                         }
                     />
@@ -219,7 +224,9 @@ const EnteSource: React.FC<{
                         })
                     }
                 >
-                    {working ? t("aw_vault_sync_running") : t("aw_vault_sync_now")}
+                    {working
+                        ? t("aw_vault_sync_running")
+                        : t("aw_vault_sync_now")}
                 </Button>
                 <Button disabled={working} onClick={() => setEditing(!editing)}>
                     {t("aw_datasource_edit_title")}

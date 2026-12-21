@@ -2,7 +2,6 @@ import {
     destinationsBlockedReason,
     syncTargetsFor,
 } from "@/services/auth-workers/vault/destinations";
-import { getProviders } from "@/services/auth-workers/vault/vault-session";
 import {
     entryInputFrom,
     normalizeSecret,
@@ -16,6 +15,7 @@ import type {
     VaultEntryType,
     VaultOTPAlgorithm,
 } from "@/services/auth-workers/vault/ui-session";
+import { getProviders } from "@/services/auth-workers/vault/vault-session";
 import {
     ArrowDown01Icon,
     InformationCircleIcon,
@@ -25,9 +25,9 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import {
     Box,
     Checkbox,
+    Divider,
     FormControlLabel,
     MenuItem,
-    Divider,
     Stack,
     TextField,
     Tooltip,
@@ -77,10 +77,7 @@ interface VaultEntryFormProps {
     entries: VaultEntry[];
     submission: VaultFormSubmission;
     /** Destinations are the multi-select answer; the entry's own source is never in it. */
-    onSubmit: (
-        input: VaultEntryInput,
-        destinations: string[],
-    ) => void;
+    onSubmit: (input: VaultEntryInput, destinations: string[]) => void;
     onCancel: () => void;
 }
 
@@ -129,9 +126,7 @@ export const VaultEntryForm: React.FC<VaultEntryFormProps> = ({
     const destinations = entry
         ? syncTargetsFor(entry, providers)
         : syncTargetsFor({ sourceId: "kv" }, providers);
-    const blocked = entry
-        ? destinationsBlockedReason(entry)
-        : undefined;
+    const blocked = entry ? destinationsBlockedReason(entry) : undefined;
 
     const isSubmitting = submission.status == "submitting";
     const canSubmit =
@@ -639,10 +634,7 @@ export const VaultEntryForm: React.FC<VaultEntryFormProps> = ({
             )}
 
             <Stack sx={{ px: 2, pb: 2, gap: 1 }}>
-                <Stack
-                    direction="row"
-                    sx={{ gap: 0.5, alignItems: "center" }}
-                >
+                <Stack direction="row" sx={{ gap: 0.5, alignItems: "center" }}>
                     <Typography sx={{ fontSize: 13.5, fontWeight: 700 }}>
                         {t("aw_vault_sync_destinations")}
                     </Typography>

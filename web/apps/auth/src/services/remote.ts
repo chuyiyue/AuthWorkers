@@ -1,4 +1,3 @@
-import { EnteReadError } from "./auth-workers/sync/failure";
 import { codeFromURIString, type Code } from "@/services/code";
 import { decryptBox, decryptMetadataJSON } from "ente-auth-wasm";
 import {
@@ -11,6 +10,7 @@ import { apiURL } from "ente-base/origins";
 import { ensureString } from "ente-utils/ensure";
 import { nullToUndefined } from "ente-utils/transform";
 import { z } from "zod";
+import { EnteReadError } from "./auth-workers/sync/failure";
 
 export interface AuthCodesAndTimeOffset {
     codes: Code[];

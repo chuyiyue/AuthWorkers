@@ -92,25 +92,25 @@ test("a trashed copy still matches its live twin", () => {
         entry({ id: "trashed", trashedAt: 10 }),
     ]);
     expect(groups).toHaveLength(1);
-    expect(groups[0]!.entries.map(({ id }) => id)).toEqual([
-        "live",
-        "trashed",
-    ]);
+    expect(groups[0]!.entries.map(({ id }) => id)).toEqual(["live", "trashed"]);
 });
 
 test("destinations never include the entry's own source, display-only or disconnected sources", () => {
-    const targets = syncTargetsFor(
-        { sourceId: "kv" },
-        [kv, ente, displayOnly, { ...ente, id: "offline", disconnected: true }],
-    );
+    const targets = syncTargetsFor({ sourceId: "kv" }, [
+        kv,
+        ente,
+        displayOnly,
+        { ...ente, id: "offline", disconnected: true },
+    ]);
     expect(targets.map(({ id }) => id)).toEqual(["ente-account"]);
 });
 
 test("an Ente entry is not offered its own account as a destination", () => {
-    const targets = syncTargetsFor(
-        { sourceId: "ente-account" },
-        [kv, ente, displayOnly],
-    );
+    const targets = syncTargetsFor({ sourceId: "ente-account" }, [
+        kv,
+        ente,
+        displayOnly,
+    ]);
     expect(targets.map(({ id }) => id)).toEqual(["kv"]);
 });
 

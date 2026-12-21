@@ -1,6 +1,6 @@
 /** `en-US` strings added by this project. @see ./index.ts */
-import { vaultEnUS } from "./vault";
 import { exportEnUS } from "@/components/auth-workers/export-strings";
+import { vaultEnUS } from "./vault";
 export const enUS = {
     aw_title: "OnMe",
     aw_app_description: "Self-hosted authenticator and data source manager",
