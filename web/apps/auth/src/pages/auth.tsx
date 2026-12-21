@@ -1,8 +1,10 @@
+import type { ReadonlyEntryView } from "@/components/auth-workers/contract";
+import { DataSourceFooter } from "@/components/auth-workers/DataSourceFooter";
+import { ReadonlyCodeCard } from "@/components/auth-workers/ReadonlyCodeCard";
+import { useAdminSession } from "@/components/auth-workers/session";
+import { SourceFilter } from "@/components/auth-workers/SourceFilter";
 import { AuthLayout, groundDark, groundLight } from "@/components/AuthLayout";
 import { AuthShell } from "@/components/AuthShell";
-import { CodeCard } from "@/components/CodeCard";
-import { EmptyState } from "@/components/EmptyState";
-import { GetAppPrompt } from "@/components/GetAppPrompt";
 import { masterKeyFromSession } from "@/services/account-keys";
 import type { Code } from "@/services/code";
 import {
@@ -15,6 +17,7 @@ import { popupCodes } from "@/services/extension-cache";
 import {
     getAuthCodesAndTimeOffset,
     getAuthenticatorKey,
+    type AuthCodesAndTimeOffset,
 } from "@/services/remote";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import { Box, Button, Stack, Typography } from "@mui/material";
@@ -36,13 +39,40 @@ const ExtensionUnlock = dynamic(() => import("@/components/ExtensionUnlock"), {
     loading: () => <LoadingIndicator />,
 });
 
+/**
+ * Wraps upstream's grid so nothing renders for a signed-out visitor. The admin
+ * session is this deployment's only entry; the Ente session underneath is the
+ * data source binding and is checked by `fetchCodes` as before.
+ */
 const Page: React.FC = () => {
+    const { state } = useAdminSession();
+
+    if (state.status == "checking") return <LoadingIndicator />;
+    if (state.status != "signed-in") return <></>;
+
+    return <CodeGrid />;
+};
+
+export default Page;
+
+/**
+ * Display shape for a card. Codes coming from the bound Ente data source are
+ * read-only; `entry` carries the fields the grid needs that `Code` does not
+ * (pinned, tags) until the canonical contract is wired in.
+ */
+interface GridEntry {
+    code: Code;
+    entry: ReadonlyEntryView;
+}
+
+const CodeGrid: React.FC = () => {
     const { logout, showMiniDialog, onGenericError } = useBaseContext();
 
     const router = useRouter();
     const [codes, setCodes] = useState<Code[]>([]);
     const [timeOffset, setTimeOffset] = useState(0);
     const [searchTerm, setSearchTerm] = useState("");
+    const [sourceFilter, setSourceFilter] = useState("all");
     const [view, setView] = useState<
         | "loading"
         | "login"
@@ -56,23 +86,26 @@ const Page: React.FC = () => {
     const fetchCodes = useCallback(async () => {
         setView("loading");
         try {
-            let result;
+            let result: AuthCodesAndTimeOffset;
             if (isExtensionPopup()) {
-                result = await popupCodes(({ codes, timeOffset }) => {
-                    setCodes(codes);
-                    setTimeOffset(timeOffset ?? 0);
-                    setView("codes");
-                });
-                if (typeof result === "string") {
+                const popupResult = await popupCodes(
+                    ({ codes, timeOffset }) => {
+                        setCodes(codes);
+                        setTimeOffset(timeOffset ?? 0);
+                        setView("codes");
+                    },
+                );
+                if (typeof popupResult === "string") {
                     setCodes([]);
-                    setView(result);
+                    setView(popupResult);
                     return;
                 }
+                result = popupResult;
             } else {
                 const masterKey = await masterKeyFromSession();
                 if (!masterKey) {
                     stashRedirect("/auth");
-                    void router.push("/");
+                    await router.push("/login-ente");
                     return;
                 }
                 if (isExtension) {
@@ -179,9 +212,22 @@ const Page: React.FC = () => {
         );
     }
 
+    const entries: GridEntry[] = codes.map((code) => ({
+        code,
+        entry: {
+            id: code.id,
+            issuer: code.issuer,
+            account: code.account ?? "",
+            type: code.type,
+            pinned: !!code.codeDisplay?.pinned,
+            tags: [],
+            readonly: true,
+        },
+    }));
+
     const lcSearch = searchTerm.toLowerCase();
-    const filteredCodes = codes.filter(
-        (code) =>
+    const filteredCodes = entries.filter(
+        ({ code }) =>
             code.issuer.toLowerCase().includes(lcSearch) ||
             code.account?.toLowerCase().includes(lcSearch) ||
             code.codeDisplay?.note?.toLowerCase().includes(lcSearch),
@@ -189,6 +235,15 @@ const Page: React.FC = () => {
 
     const layout = (
         <AuthLayout searchTerm={searchTerm} onSearchTermChange={setSearchTerm}>
+            <SourceFilter
+                value={sourceFilter}
+                onChange={setSourceFilter}
+                sources={[
+                    { id: "all", label: t("aw_source_all") },
+                    { id: "ente", label: t("aw_source_ente") },
+                ]}
+                disabledReason={t("aw_source_filter_single_reason")}
+            />
             {view === "error" ? (
                 <Stack
                     sx={{
@@ -210,7 +265,7 @@ const Page: React.FC = () => {
                     </Button>
                 </Stack>
             ) : codes.length == 0 ? (
-                <EmptyState />
+                <DataSourceFooter empty />
             ) : (
                 <Stack
                     sx={{ flex: 1, px: { xs: 2, sm: 3 }, pt: { xs: 1, sm: 3 } }}
@@ -235,10 +290,10 @@ const Page: React.FC = () => {
                                 gap: "var(--gap)",
                             }}
                         >
-                            {filteredCodes.map((code) => (
-                                <CodeCard
+                            {filteredCodes.map(({ code, entry }) => (
+                                <ReadonlyCodeCard
                                     key={code.id}
-                                    {...{ code, timeOffset }}
+                                    {...{ code, timeOffset, entry }}
                                 />
                             ))}
                         </Box>
@@ -254,8 +309,6 @@ const Page: React.FC = () => {
         layout
     );
 };
-
-export default Page;
 
 const Footer: React.FC = () => (
     <Box
@@ -276,6 +329,6 @@ const Footer: React.FC = () => (
             },
         })}
     >
-        <GetAppPrompt />
+        <DataSourceFooter />
     </Box>
 );

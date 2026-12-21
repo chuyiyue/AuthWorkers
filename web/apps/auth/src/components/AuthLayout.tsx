@@ -1,28 +1,18 @@
 import { clearExtensionUnlock, isExtensionPopup } from "@/services/extension";
-import { openMobileAppDownload } from "@/utils/mobile-app";
 import {
     Cancel01Icon,
-    Logout03Icon,
-    MoreVerticalIcon,
     Search01Icon,
-    SmartPhone01Icon,
     SquareLock01Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import {
-    Box,
-    Divider,
-    IconButton,
-    InputBase,
-    Menu,
-    MenuItem,
-    Stack,
-    type Theme,
-} from "@mui/material";
+import { Box, IconButton, InputBase, Stack, type Theme } from "@mui/material";
 import { FocusVisibleButton } from "ente-base/components/mui/FocusVisibleButton";
 import { useBaseContext } from "ente-base/context";
 import { t } from "i18next";
-import React, { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/router";
+import React, { useEffect, useRef } from "react";
+import { brandLogoSrc } from "./auth-workers/brand";
+import { SettingsMenu } from "./auth-workers/primitives";
 
 export const islandSurfaceLight = "#fff";
 const islandSurfaceDark = "#212121";
@@ -91,8 +81,8 @@ const TopBar: React.FC<TopBarProps> = ({ searchTerm, onSearchTermChange }) => (
     >
         <Box
             component="img"
-            src="/images/app-icons/auth.svg"
-            alt="Ente Auth"
+            src={brandLogoSrc}
+            alt=""
             draggable={false}
             sx={{ width: 30, height: 30, flexShrink: 0 }}
         />
@@ -100,7 +90,7 @@ const TopBar: React.FC<TopBarProps> = ({ searchTerm, onSearchTermChange }) => (
             <SearchField value={searchTerm} onChange={onSearchTermChange} />
         </Box>
         {isExtensionPopup() && <ExtensionLock />}
-        <AccountMenu />
+        <AppMenu />
     </Stack>
 );
 
@@ -237,90 +227,19 @@ const ExtensionLock = () => {
     );
 };
 
-const AccountMenu: React.FC = () => {
-    const { logout, showMiniDialog } = useBaseContext();
-    const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
-
-    const close = () => setAnchorEl(null);
-
-    const handleGetApp = () => {
-        close();
-        openMobileAppDownload();
-    };
-
-    const handleLogout = () => {
-        close();
-        showMiniDialog({
-            message: t("logout_message"),
-            kind: "info",
-            continue: { text: t("logout"), color: "critical", action: logout },
-            buttonDirection: "row",
-        });
-    };
+/**
+ * The toolbar overflow is this app's menu, not an Ente account menu: codes come
+ * from a bound data source, so there is no Ente identity to show or manage
+ * here. Settings and signing out both live one click away.
+ */
+const AppMenu: React.FC = () => {
+    const router = useRouter();
 
     return (
-        <>
-            <FocusVisibleButton
-                color="secondary"
-                aria-label={t("more")}
-                aria-haspopup="menu"
-                aria-expanded={!!anchorEl}
-                onClick={(e) => setAnchorEl(e.currentTarget)}
-                sx={toolbarButtonSx}
-            >
-                <HugeiconsIcon
-                    icon={MoreVerticalIcon}
-                    size={18}
-                    strokeWidth={2.2}
-                />
-            </FocusVisibleButton>
-            <Menu
-                anchorEl={anchorEl}
-                open={!!anchorEl}
-                onClose={close}
-                anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-                transformOrigin={{ vertical: "top", horizontal: "right" }}
-                slotProps={{
-                    paper: {
-                        sx: (theme) => ({
-                            mt: 1,
-                            minWidth: 200,
-                            borderRadius: "12px",
-                            border: "1px solid",
-                            borderColor: "stroke.faint",
-                            boxShadow: "0 12px 32px rgba(0, 0, 0, 0.12)",
-                            backgroundImage: "none",
-                            backgroundColor: islandSurfaceLight,
-                            ...theme.applyStyles("dark", {
-                                backgroundColor: "#212121",
-                            }),
-                        }),
-                    },
-                    list: { sx: { py: 0.5 } },
-                }}
-            >
-                <MenuItem onClick={handleGetApp} sx={menuItemSx}>
-                    <HugeiconsIcon
-                        icon={SmartPhone01Icon}
-                        size={18}
-                        strokeWidth={1.8}
-                    />
-                    {t("auth_get_mobile_app")}
-                </MenuItem>
-                <Divider sx={{ my: "4px !important" }} />
-                <MenuItem
-                    onClick={handleLogout}
-                    sx={{ ...menuItemSx, color: "critical.main" }}
-                >
-                    <HugeiconsIcon
-                        icon={Logout03Icon}
-                        size={18}
-                        strokeWidth={1.8}
-                    />
-                    {t("logout")}
-                </MenuItem>
-            </Menu>
-        </>
+        <SettingsMenu
+            onSettings={() => void router.push("/settings")}
+            onLogout={() => void router.push("/logout")}
+        />
     );
 };
 
@@ -339,13 +258,3 @@ const toolbarButtonSx = (theme: Theme) => ({
         "&:hover": { backgroundColor: "#2b2b2b" },
     }),
 });
-
-const menuItemSx = {
-    gap: 1.5,
-    mx: 0.5,
-    px: 1.5,
-    py: 1.25,
-    borderRadius: "8px",
-    fontSize: 14,
-    fontWeight: 600,
-};

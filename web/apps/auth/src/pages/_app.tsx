@@ -1,4 +1,6 @@
 import { authPageConfig } from "@/auth-page-config";
+import { appBrandName } from "@/components/auth-workers/brand";
+import { authWorkersResources } from "@/i18n";
 import {
     initializeExtensionStorage,
     isExtensionLogoutPending,
@@ -10,7 +12,7 @@ import { Button, CssBaseline, Stack } from "@mui/material";
 import { ThemeProvider } from "@mui/material/styles";
 import { AuthPageProvider } from "ente-accounts/components/auth/AuthPageProvider";
 import { savedLocalUser } from "ente-accounts/services/accounts-db";
-import { isExtension, staticAppTitle } from "ente-base/app";
+import { isExtension } from "ente-base/app";
 import { CustomHead } from "ente-base/components/Head";
 import {
     LoadingIndicator,
@@ -27,7 +29,7 @@ import { authTheme } from "ente-base/components/utils/theme";
 import { BaseContext, deriveBaseContext } from "ente-base/context";
 import log from "ente-base/log";
 import { logStartupBanner } from "ente-base/log-web";
-import { t } from "i18next";
+import i18n, { t } from "i18next";
 import type { AppProps } from "next/app";
 import { useRouter } from "next/router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
@@ -45,6 +47,20 @@ const App: React.FC<AppProps> = ({ Component, pageProps }) => {
     useEffect(() => {
         logStartupBanner(savedLocalUser()?.id);
     }, []);
+
+    // Our own strings live in this app, not in the shared Crowdin files. Merge
+    // them before the first render so no screen flashes an English fallback.
+    useEffect(() => {
+        if (!isI18nReady) return;
+        for (const [locale, resource] of Object.entries(authWorkersResources))
+            i18n.addResourceBundle(
+                locale,
+                "translation",
+                resource.translation,
+                true,
+                true,
+            );
+    }, [isI18nReady]);
 
     const { events: routerEvents } = useRouter();
 
@@ -96,11 +112,13 @@ const App: React.FC<AppProps> = ({ Component, pageProps }) => {
             .catch(handleExtensionError);
     }, [handleExtensionError]);
 
-    const title = isI18nReady ? t("title_auth") : staticAppTitle;
+    // The document title is this deployment's own brand, never the upstream
+    // product name, so a bookmark or a tab does not claim to be Ente.
+    const title = isI18nReady ? t("aw_title") : appBrandName;
 
     return (
         <ThemeProvider theme={authTheme}>
-            <CustomHead title={title} />
+            <CustomHead {...{ title }} />
             <CssBaseline enableColorScheme />
             <AttributedMiniDialog {...miniDialogProps} appearance="centered" />
 
