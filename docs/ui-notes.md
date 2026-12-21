@@ -9,7 +9,7 @@
 | `/` | `pages/index.tsx` | 可用 | 站点入口分派：有管理员会话去 `/auth`，否则去 `/login` |
 | `/login` | `components/auth-workers/AdminLogin.tsx` | 可用 | 自有管理员登录（用户名+密码），站点唯一入口 |
 | `/logout` | `pages/logout.tsx` | 可用 | 调 `POST /api/v1/auth/logout` 后回 `/login`，避免后退回到已登录页 |
-| `/welcome` | `components/auth-workers/WelcomePage.tsx` | 可用 | 独立 KV 保险库为核心入口（待线 B 接入），Ente Cloud 为高级可选，恢复备份仍待接入 |
+| `/welcome` | `components/auth-workers/WelcomePage.tsx` | 可用 | KV 与 Ente Cloud 对等，KV 保存 Ente 验证码的完整备份副本（待线 B 接入），恢复备份仍待接入 |
 | `/auth` | `pages/auth.tsx` | 可用 | 主页面：验证码卡片、搜索、倒计时、复制、来源筛选骨架 |
 | `/login-ente` | `pages/login-ente.tsx` | 可用 | **数据源绑定**用的上游 Ente 登录（复用 `ente-accounts/pages/login`），不是站点入口 |
 | `/data-sources` | `components/auth-workers/DataSourcesPage.tsx` | 骨架 | 数据源列表、同步状态挂载位、导出／解绑禁用 |

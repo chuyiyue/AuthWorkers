@@ -1,3 +1,5 @@
+import type { EnteBinding } from "./ente-session-storage";
+import type { EnteRestoration, createEnteSessionStore } from "./ente-sessions";
 import {
     createVaultEnvelope,
     decryptEntry,
@@ -17,6 +19,9 @@ import {
 import { vaultApi } from "./vault-api";
 
 interface UnlockedVault {
+    abort: AbortController;
+    enteSessions?: Promise<ReturnType<typeof createEnteSessionStore>>;
+    restoration?: Promise<Record<string, EnteRestoration>>;
     providers: Map<string, VaultProvider>;
     key: Uint8Array;
     vaultId: string;
@@ -35,6 +40,7 @@ export const setPendingPassword = (password: string | undefined) => {
 export function lock() {
     generation++;
     pendingPassword = undefined;
+    active?.abort.abort();
     active?.key.fill(0);
     active?.entries.clear();
     active = undefined;
@@ -187,6 +193,7 @@ export async function unlock(password = pendingPassword) {
     const key = await unwrapVaultKey(password, snapshot.envelope);
     const vault: UnlockedVault = {
         key,
+        abort: new AbortController(),
         vaultId: snapshot.envelope.vaultId,
         entries: new Map(),
         providers: new Map(),
@@ -200,6 +207,26 @@ export async function unlock(password = pendingPassword) {
         await loadSources(vault, snapshot, check);
         check();
         active = vault;
+        const ids = [...vault.providers.values()]
+            .filter(({ type }) => type === "ente")
+            .map(({ id }) => id);
+        if (ids.length) {
+            vault.restoration = Promise.all(
+                ids.map(async (id) => {
+                    try {
+                        return [id, await restoreEnteSession(id)] as const;
+                    } catch {
+                        return [
+                            id,
+                            {
+                                status: "error",
+                                message: "无法恢复 Ente 会话，请重试。",
+                            },
+                        ] as const;
+                    }
+                }),
+            ).then((rows) => Object.fromEntries(rows));
+        }
     } catch (error) {
         key.fill(0);
         throw error;
@@ -442,3 +469,36 @@ export function bindSyncSession() {
     if (!vault) throw new Error("Unlock the vault first");
     return () => assertActive(vault);
 }
+
+async function enteSessions() {
+    const vault = active;
+    if (!vault) throw new Error("Unlock the vault first");
+    return (vault.enteSessions ??= import("./ente-sessions").then(
+        ({ createEnteSessionStore }) =>
+            createEnteSessionStore(
+                vault.vaultId,
+                vault.key,
+                (id) => {
+                    assertActive(vault);
+                    if (vault.providers.get(id)?.type !== "ente")
+                        throw new Error("Unknown Ente source");
+                },
+                vault.abort.signal,
+            ),
+    ));
+}
+
+export const waitForEnteRestoration = () =>
+    active?.restoration ?? Promise.resolve({});
+export const restoreEnteSession = async (id: string) =>
+    (await enteSessions()).restore(id);
+export const getEnteRestoration = async (id: string) =>
+    (await enteSessions()).state(id);
+export const getRestoredEnteSync = async (id: string) =>
+    (await enteSessions()).engine(id);
+export const saveEnteSession = async (id: string, binding: EnteBinding) =>
+    (await enteSessions()).save(id, binding);
+export const setEnteSessionSyncEnabled = async (id: string, enabled: boolean) =>
+    (await enteSessions()).setEnabled(id, enabled);
+export const removeEnteSession = async (id: string) =>
+    (await enteSessions()).remove(id);

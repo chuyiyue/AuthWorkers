@@ -65,7 +65,18 @@ const scoped = (path: string, sourceId?: string) =>
         ? path
         : `${path}?sourceId=${encodeURIComponent(sourceId)}`;
 
+const sessionPath = (id: string) =>
+    `/sources/${encodeURIComponent(id)}/session`;
+
 export const vaultApi = {
+    getEnteSession: (id: string) =>
+        request<{ enabled: boolean; box: CipherBox | null }>(sessionPath(id)),
+    putEnteSession: (
+        id: string,
+        value: (CipherBox & { enabled?: true }) | { enabled: boolean },
+    ) => request<object>(sessionPath(id), "PUT", value),
+    deleteEnteSession: (id: string) =>
+        request<object>(sessionPath(id), "DELETE"),
     status: () => request<VaultStatus>("/status"),
     init: (envelope: VaultEnvelope) =>
         request<VaultStatus>("/init", "POST", { envelope }),

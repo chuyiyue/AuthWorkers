@@ -25,6 +25,7 @@ export function createVaultEnteSync(
     session: VerifiedEnteSession,
     signal: AbortSignal,
     sourceId: string,
+    onReadError?: (error: unknown) => void,
 ) {
     const assertVault = bindSyncSession();
     if (
@@ -52,23 +53,31 @@ export function createVaultEnteSync(
                 },
                 signal,
             };
-            const key = await getAuthenticatorKey(session.masterKey, request);
-            if (key === null) return [];
-            const diff = await authenticatorEntityDiff(key, request);
-            if (diff.failedCount)
-                throw new Error("Incomplete Ente entity diff");
-            return [
-                ...diff.entities.map(({ id, updatedAt, data }) => ({
-                    id,
-                    version: updatedAt,
-                    uri: ensureString(data),
-                })),
-                ...diff.tombstones.map(({ id, updatedAt }) => ({
-                    id,
-                    version: updatedAt,
-                    deleted: true as const,
-                })),
-            ];
+            try {
+                const key = await getAuthenticatorKey(
+                    session.masterKey,
+                    request,
+                );
+                if (key === null) return [];
+                const diff = await authenticatorEntityDiff(key, request);
+                if (diff.failedCount)
+                    throw new Error("Incomplete Ente entity diff");
+                return [
+                    ...diff.entities.map(({ id, updatedAt, data }) => ({
+                        id,
+                        version: updatedAt,
+                        uri: ensureString(data),
+                    })),
+                    ...diff.tombstones.map(({ id, updatedAt }) => ({
+                        id,
+                        version: updatedAt,
+                        deleted: true as const,
+                    })),
+                ];
+            } catch (error) {
+                onReadError?.(error);
+                throw error;
+            }
         },
     });
     let syncing: ReturnType<typeof engine.syncNow> | undefined;

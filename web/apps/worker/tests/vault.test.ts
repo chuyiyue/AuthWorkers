@@ -353,3 +353,48 @@ test("uses independent direct-read indexes and entries for Ente sources", async 
     ).toBe(200);
     expect(store.has(`vault:source:${b}:entry:${id}`)).toBe(true);
 });
+
+test("Ente sessions are opaque, authorized, source scoped, and removable", async () => {
+    const { send, store } = fixture();
+    const a = crypto.randomUUID();
+    const b = crypto.randomUUID();
+    const path = (id: string) => `/sources/${id}/session`;
+    await send("/init", "POST", { envelope });
+    for (const id of [a, b])
+        await send("/sources", "PATCH", { id, displayName: "Fixture" });
+    expect((await send(path(a), "GET", undefined, { Cookie: "" })).status).toBe(
+        401,
+    );
+    expect(
+        (await send(path(a), "PUT", box, { Origin: "https://other.invalid" }))
+            .status,
+    ).toBe(403);
+    expect(
+        (await send(path(a), "PUT", { ...box, token: "fixture" })).status,
+    ).toBe(400);
+    expect(
+        (
+            await send(path(a), "PUT", {
+                ciphertext: "A".repeat(25000),
+                nonce: box.nonce,
+            })
+        ).status,
+    ).toBe(413);
+    expect((await send(path(a), "PUT", box)).status).toBe(200);
+    expect((await send(path(b))).body).toMatchObject({
+        data: { enabled: true, box: null },
+    });
+    expect((await send(path(a))).body).toMatchObject({
+        data: { enabled: true, box },
+    });
+    expect((await send(path(a), "DELETE")).status).toBe(200);
+    expect(store.has(`vault:source:${a}:session`)).toBe(false);
+    expect((await send(path(b), "PUT", { enabled: false })).status).toBe(200);
+    expect((await send(path(b), "PUT", box)).status).toBe(409);
+    expect((await send(path(a), "PUT", box)).status).toBe(200);
+    expect((await send("/sessions", "DELETE")).status).toBe(200);
+    expect(store.has(`vault:source:${a}:session`)).toBe(false);
+    expect((await send(path(b))).body).toMatchObject({
+        data: { enabled: false, box: null },
+    });
+});

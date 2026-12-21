@@ -143,6 +143,17 @@ const handleApi = async (
             if (!sameOrigin(request)) {
                 return jsonResponse(failure("FORBIDDEN", "Same-origin request required"), 403);
             }
+            if (env.AUTH_KV) {
+                const cleanup = await vault(
+                    new Request(request.url, {
+                        method: "DELETE",
+                        headers: request.headers,
+                    }),
+                    "/vault/sessions",
+                    env.AUTH_KV,
+                );
+                if (!cleanup.ok) return cleanup;
+            }
             const response = jsonResponse(success({}), 200);
             response.headers.set("Set-Cookie", sessionCookie("", 0));
             return response;

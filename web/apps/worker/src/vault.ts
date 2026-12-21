@@ -11,6 +11,7 @@ import {
     MAX_VAULT_DISPLAY_NAME_LENGTH,
     MAX_VAULT_NOTE_LENGTH,
     SCHEMA_VERSION,
+    type CipherBox,
     type EncryptedEntry,
     type EnteProvider,
     type EntryRevision,
@@ -22,6 +23,7 @@ import { sameOrigin } from "./login";
 import { failure, success } from "./response";
 
 const META_KEY = "vault:meta";
+const sessionKey = (id: string) => `vault:source:${id}:session`;
 const INDEX_KEY = "vault:index";
 const entryKey = (id: string) => `vault:entry:${id}`;
 const MAX_BODY_BYTES = 24 * 1024;
@@ -200,6 +202,8 @@ export function createVaultHandler() {
         if (!isSourceId(sourceId)) throw invalid();
         const keys = sourceKeys(sourceId);
         const idMatch = /^\/vault\/entries\/([^/]+)$/.exec(path);
+        const sessionMatch = /^\/vault\/sources\/([^/]+)\/session$/.exec(path);
+        const allSessions = path === "/vault/sessions";
         const allowed =
             path === "/vault" || path === "/vault/status"
                 ? ["GET"]
@@ -209,9 +213,13 @@ export function createVaultHandler() {
                       path === "/vault/entries" ||
                       path === "/vault/entries/batch"
                     ? ["POST"]
-                    : idMatch
-                      ? ["PUT", "DELETE"]
-                      : undefined;
+                    : sessionMatch
+                      ? ["GET", "PUT", "DELETE"]
+                      : allSessions
+                        ? ["DELETE"]
+                        : idMatch
+                          ? ["PUT", "DELETE"]
+                          : undefined;
         if (!allowed)
             throw new VaultError(404, "NOT_FOUND", "Unknown vault API route");
         if (!allowed.includes(method)) {
@@ -220,14 +228,22 @@ export function createVaultHandler() {
                 { status: 405, headers: { Allow: allowed.join(", ") } },
             );
         }
-        if (method !== "GET" && !sameOrigin(request)) {
+        if (
+            (method !== "GET" ||
+                (sessionMatch && request.headers.has("Origin"))) &&
+            !sameOrigin(request)
+        ) {
             throw new VaultError(
                 403,
                 "FORBIDDEN",
                 "Same-origin request required",
             );
         }
-        const body = method === "GET" ? undefined : await readBody(request);
+        const body =
+            method === "GET" ||
+            (method === "DELETE" && (sessionMatch || allSessions))
+                ? undefined
+                : await readBody(request);
         const mutate = method !== "GET" && path !== "/vault/entries/batch";
         if (mutate && writing)
             throw new VaultError(
@@ -246,6 +262,86 @@ export function createVaultHandler() {
             )
                 throw invalid();
             const meta = await kv.get<VaultMeta>(META_KEY, "json");
+            if (sessionMatch || allSessions) {
+                const ids = (meta?.providers ?? []).map(({ id }) => id);
+                const remove = async (id: string) => {
+                    const key = sessionKey(id);
+                    const record = await kv.get<{ enabled: false } | CipherBox>(
+                        key,
+                        "json",
+                    );
+                    if (!record || "ciphertext" in record) await kv.delete(key);
+                };
+                if (allSessions) {
+                    const results = await Promise.allSettled(ids.map(remove));
+                    if (results.some(({ status }) => status === "rejected"))
+                        throw unavailable();
+                    return respond({});
+                }
+                const id = sessionMatch![1]!;
+                if (!isVaultId(id) || !ids.includes(id))
+                    throw new VaultError(
+                        404,
+                        "SOURCE_NOT_FOUND",
+                        "Vault source not found",
+                    );
+                const key = sessionKey(id);
+                if (method === "GET") {
+                    const record = await kv.get<{ enabled: false } | CipherBox>(
+                        key,
+                        "json",
+                    );
+                    return respond(
+                        record && "enabled" in record
+                            ? { enabled: false, box: null }
+                            : { enabled: true, box: record },
+                    );
+                }
+                if (method === "DELETE") {
+                    await remove(id);
+                } else if (
+                    hasFields(body, "enabled") &&
+                    typeof body.enabled === "boolean"
+                ) {
+                    if (body.enabled) {
+                        const record = await kv.get<
+                            { enabled: false } | CipherBox
+                        >(key, "json");
+                        if (record && "enabled" in record) await kv.delete(key);
+                    } else {
+                        await kv.put(key, JSON.stringify({ enabled: false }));
+                    }
+                } else {
+                    const enabling =
+                        hasFields(body, "enabled", "nonce", "ciphertext") &&
+                        body.enabled === true;
+                    if (
+                        (!enabling &&
+                            !hasFields(body, "nonce", "ciphertext")) ||
+                        !validBox(body)
+                    )
+                        throw invalid();
+                    if (!enabling) {
+                        const record = await kv.get<
+                            { enabled: false } | CipherBox
+                        >(key, "json");
+                        if (record && "enabled" in record)
+                            throw new VaultError(
+                                409,
+                                "SESSION_SYNC_DISABLED",
+                                "Ente session sync is disabled",
+                            );
+                    }
+                    await kv.put(
+                        key,
+                        JSON.stringify({
+                            nonce: body.nonce,
+                            ciphertext: body.ciphertext,
+                        }),
+                    );
+                }
+                return respond({});
+            }
             if (path === "/vault/init") {
                 if (
                     !hasFields(body, "envelope") ||
