@@ -39,12 +39,10 @@ same `404` envelope rather than reaching the asset binding.
 
 ### Capability flags
 
-`src/capabilities.ts` holds the twelve flags from
-`docs/upstream-audit.md` ("阻塞和默认关闭能力"). Each is
-`{ enabled: false, enableWhen: "<acceptance condition>" }`. Flags are
-compile-time constants: there is no environment variable, KV entry or request
-field that can turn one on, so enabling a flag requires a reviewed code change
-that also records its acceptance evidence.
+`src/capabilities.ts` enables `kvVault` and records acceptance conditions
+for the existing flags from `docs/upstream-audit.md`. The flags are compile-time
+constants. See [the KV vault ADR](../../../docs/adr-kv-vault-primary.md) for the
+vault's role and consistency limits.
 
 ### Static assets
 
@@ -68,14 +66,12 @@ The worker performs no application logging. Request bodies, cookies and
 
 - **No `routes`.** The config deliberately omits routing so that a deploy cannot
   detach `auth.oonn.me` from another worker. Bind the domain as a separate step.
-- **No KV.** The `AUTH_KV` binding is commented out with the enable steps inline.
-  A placeholder namespace id would make deploys fail, and no real namespace is
-  created in this phase.
+- **Primary vault storage.** Wrangler binds `AUTH_KV` for administrator vault
+  operations. Use a separate local or preview namespace for test data.
 
-Secrets (`SESSION_SECRET`, `SETUP_TOKEN`) belong in `wrangler secret put`, never
-in `vars`.
+Secrets `SESSION_SECRET` and `ADMIN_PASSWORD_HASH` belong in Workers secrets.
 
-## Verification status
+## Original scaffold verification
 
 Run on a Cloudflare box, Node 22.23.3 / npm 10.9.9, wrangler 4.176.1.
 
@@ -92,8 +88,8 @@ none enableable from the environment), the 404/404-root/405 error envelopes,
 the no-logging guarantee. `ASSETS` is mocked in tests; the runtime behavior was
 checked separately with `wrangler dev`.
 
-Not verified, by design: no deployment, no KV namespace, no domain binding, no
-real data.
+The vault suite exercises the authenticated API with an in-memory KV binding.
+Deployment and remote KV behavior need separate verification.
 
 ## Rules this scaffold follows
 

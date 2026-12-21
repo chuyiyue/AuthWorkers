@@ -49,7 +49,7 @@ export interface EntryRevision {
     updatedAt: number;
 }
 
-export interface EncryptedEntry extends CipherBox, EntryRevision {}
+export type EncryptedEntry = CipherBox & EntryRevision;
 
 export interface VaultIndex {
     vaultRevision: number;
@@ -80,23 +80,52 @@ export interface VaultMutation {
 
 export const isVaultId = (value: unknown): value is string =>
     typeof value === "string" &&
-    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value);
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
+        value,
+    );
 
-export const isIntegerIn = (value: unknown, min: number, max: number): value is number =>
-    typeof value === "number" && Number.isSafeInteger(value) && value >= min && value <= max;
+export const isIntegerIn = (
+    value: unknown,
+    min: number,
+    max: number,
+): value is number =>
+    typeof value === "number" &&
+    Number.isSafeInteger(value) &&
+    value >= min &&
+    value <= max;
 
-export function hasFields(value: unknown, ...fields: string[]): value is Record<string, unknown> {
-    return typeof value === "object" && value !== null && !Array.isArray(value) &&
+export function hasFields(
+    value: unknown,
+    ...fields: string[]
+): value is Record<string, unknown> {
+    return (
+        typeof value === "object" &&
+        value !== null &&
+        !Array.isArray(value) &&
         Object.keys(value).length === fields.length &&
-        fields.every((key) => Object.hasOwn(value, key));
+        fields.every((key) => Object.hasOwn(value, key))
+    );
 }
 
-export function isBase64(value: unknown, minBytes: number, maxBytes = minBytes): value is string {
-    if (typeof value !== "string" || value.length > Math.ceil(maxBytes / 3) * 4 ||
-        value.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(value)) return false;
+export function isBase64(
+    value: unknown,
+    minBytes: number,
+    maxBytes = minBytes,
+): value is string {
+    if (
+        typeof value !== "string" ||
+        value.length > Math.ceil(maxBytes / 3) * 4 ||
+        value.length % 4 !== 0 ||
+        !/^[A-Za-z0-9+/]*={0,2}$/.test(value)
+    )
+        return false;
     try {
         const bytes = atob(value);
-        return bytes.length >= minBytes && bytes.length <= maxBytes && btoa(bytes) === value;
+        return (
+            bytes.length >= minBytes &&
+            bytes.length <= maxBytes &&
+            btoa(bytes) === value
+        );
     } catch {
         return false;
     }
@@ -104,9 +133,12 @@ export function isBase64(value: unknown, minBytes: number, maxBytes = minBytes):
 
 export const isVaultEnvelope = (value: unknown): value is VaultEnvelope =>
     hasFields(value, "version", "vaultId", "kdf", "ciphertext", "nonce") &&
-    value.version === SCHEMA_VERSION && isVaultId(value.vaultId) &&
-    isBase64(value.ciphertext, 48) && isBase64(value.nonce, 24) &&
+    value.version === SCHEMA_VERSION &&
+    isVaultId(value.vaultId) &&
+    isBase64(value.ciphertext, 48) &&
+    isBase64(value.nonce, 24) &&
     hasFields(value.kdf, "algorithm", "salt", "opsLimit", "memLimit") &&
-    value.kdf.algorithm === "argon2id" && isBase64(value.kdf.salt, 16) &&
+    value.kdf.algorithm === "argon2id" &&
+    isBase64(value.kdf.salt, 16) &&
     isIntegerIn(value.kdf.opsLimit, MIN_OPS, MAX_OPS) &&
     isIntegerIn(value.kdf.memLimit, MIN_MEMORY, MAX_MEMORY);

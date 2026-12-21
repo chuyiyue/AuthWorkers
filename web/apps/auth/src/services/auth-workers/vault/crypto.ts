@@ -1,23 +1,52 @@
-import { deriveArgon2idKey, openXChaCha, sealXChaCha } from "ente-base/crypto/xchacha";
 import {
-    isVaultEnvelope, MAX_MEMORY, MIN_OPS, SCHEMA_VERSION,
-    type EncryptedEntry, type VaultEntry, type VaultEnvelope,
+    deriveArgon2idKey,
+    openXChaCha,
+    sealXChaCha,
+} from "ente-base/crypto/xchacha";
+import {
+    isVaultEnvelope,
+    MAX_MEMORY,
+    MIN_OPS,
+    SCHEMA_VERSION,
+    type EncryptedEntry,
+    type VaultEntry,
+    type VaultEnvelope,
 } from "./types";
 
 const envelopeAAD = (vaultId: string) =>
     JSON.stringify(["auth-workers:vault-key", vaultId, SCHEMA_VERSION]);
 
 const entryAAD = (vaultId: string, id: string, revision: number) =>
-    JSON.stringify(["auth-workers:vault-entry", vaultId, id, revision, SCHEMA_VERSION]);
+    JSON.stringify([
+        "auth-workers:vault-entry",
+        vaultId,
+        id,
+        revision,
+        SCHEMA_VERSION,
+    ]);
 
 const derive = (password: string, kdf: VaultEnvelope["kdf"]) =>
-    deriveArgon2idKey(password, Uint8Array.from(atob(kdf.salt), (byte) => byte.charCodeAt(0)), kdf.opsLimit, kdf.memLimit);
+    deriveArgon2idKey(
+        password,
+        Uint8Array.from(atob(kdf.salt), (byte) => byte.charCodeAt(0)),
+        kdf.opsLimit,
+        kdf.memLimit,
+    );
 
-export async function createVaultEnvelope(password: string): Promise<VaultEnvelope> {
+export async function createVaultEnvelope(
+    password: string,
+): Promise<VaultEnvelope> {
     if (!password) throw new Error("Vault password is required");
     const vaultId = crypto.randomUUID();
-    const salt = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
-    const kdf = { algorithm: "argon2id", salt, opsLimit: MIN_OPS, memLimit: MAX_MEMORY } as const;
+    const salt = btoa(
+        String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))),
+    );
+    const kdf = {
+        algorithm: "argon2id",
+        salt,
+        opsLimit: MIN_OPS,
+        memLimit: MAX_MEMORY,
+    } as const;
     const kek = await derive(password, kdf);
     const key = crypto.getRandomValues(new Uint8Array(32));
     try {
@@ -29,8 +58,12 @@ export async function createVaultEnvelope(password: string): Promise<VaultEnvelo
     }
 }
 
-export async function unwrapVaultKey(password: string, envelope: VaultEnvelope) {
-    if (!isVaultEnvelope(envelope)) throw new Error("Invalid or unsupported vault envelope");
+export async function unwrapVaultKey(
+    password: string,
+    envelope: VaultEnvelope,
+) {
+    if (!isVaultEnvelope(envelope))
+        throw new Error("Invalid or unsupported vault envelope");
     const kek = await derive(password, envelope.kdf);
     try {
         return await openXChaCha(envelope, envelopeAAD(envelope.vaultId), kek);
@@ -41,20 +74,39 @@ export async function unwrapVaultKey(password: string, envelope: VaultEnvelope) 
     }
 }
 
-export async function encryptEntry(entry: VaultEntry, vaultId: string, revision: number, key: Uint8Array) {
+export async function encryptEntry(
+    entry: VaultEntry,
+    vaultId: string,
+    revision: number,
+    key: Uint8Array,
+) {
     const bytes = new TextEncoder().encode(JSON.stringify(entry));
     try {
-        return await sealXChaCha(bytes, entryAAD(vaultId, entry.id, revision), key);
+        return await sealXChaCha(
+            bytes,
+            entryAAD(vaultId, entry.id, revision),
+            key,
+        );
     } finally {
         bytes.fill(0);
     }
 }
 
-export async function decryptEntry(entry: EncryptedEntry, vaultId: string, key: Uint8Array): Promise<VaultEntry> {
+export async function decryptEntry(
+    entry: EncryptedEntry,
+    vaultId: string,
+    key: Uint8Array,
+): Promise<VaultEntry> {
     try {
-        const bytes = await openXChaCha(entry, entryAAD(vaultId, entry.id, entry.revision), key);
+        const bytes = await openXChaCha(
+            entry,
+            entryAAD(vaultId, entry.id, entry.revision),
+            key,
+        );
         try {
-            const decoded = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)) as VaultEntry;
+            const decoded = JSON.parse(
+                new TextDecoder("utf-8", { fatal: true }).decode(bytes),
+            ) as VaultEntry;
             if (decoded.id !== entry.id) throw new Error("Entry ID mismatch");
             return decoded;
         } finally {
