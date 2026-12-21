@@ -28,10 +28,11 @@ Base64 编码。部署脚本和 Worker 共用同一派生实现。24,000 次为 
 管理员须使用独立且随机生成的高熵密码。
 
 本机 Node 22 WebCrypto 使用合成密码，5 次预热后测量 30 次派生，墙钟中位数
-2.68 ms，P95 4.64 ms。本机 Wrangler/workerd 对完整登录请求进行相同次数的测量，
-含本地 HTTP 和 Cookie 签发的墙钟中位数为 10.92 ms，P95 为 17.05 ms，
+2.68 ms，P95 4.64 ms。本机 Wrangler/workerd 在 5 次预热后执行 100 次完整登录，通过 Linux
+`/proc` 统计本地 workerd 进程的累计用户态与内核态 CPU 时间，平均每次登录消耗 7.30 ms。
+含本地 HTTP 和 Cookie 签发的墙钟中位数为 9.78 ms，P95 为 15.94 ms，
 返回的 Cookie 经会话接口验证成功。Cloudflare Workers Free 每请求 CPU 预算为 10 ms。
-本地墙钟时间包含调度和 I/O，线上 CPU 用量仍待获授权部署后复验。
+本地进程平均值包含运行时开销，线上单次请求 CPU 用量仍待获授权部署后复验。
 [Cloudflare Workers 限制](https://developers.cloudflare.com/workers/platform/limits/)
 
 本地 `npm run typecheck` 通过，`npm test` 为 29/29。覆盖口令派生往返、凭据错误、

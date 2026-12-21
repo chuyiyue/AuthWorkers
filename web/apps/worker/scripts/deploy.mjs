@@ -19,7 +19,7 @@ function wrangler(args, input) {
         input,
         // Keep the original password and session secret out of Wrangler's environment.
         env: { PATH, HOME, CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, CI: "true",
-            WRANGLER_SEND_METRICS: "false" },
+            WRANGLER_SEND_METRICS: "false", WRANGLER_WRITE_LOGS: "false" },
         stdio: ["pipe", "ignore", "ignore"],
     });
     if (result.status !== 0) throw new Error(`Wrangler ${args.slice(0, 2).join(" ")} failed`);
