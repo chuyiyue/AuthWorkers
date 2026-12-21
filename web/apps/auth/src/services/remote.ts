@@ -1,4 +1,3 @@
-import { codeFromURIString, type Code } from "@/services/code";
 import { decryptBox, decryptMetadataJSON } from "ente-auth-wasm";
 import {
     authenticatedRequestHeaders,
@@ -10,14 +9,41 @@ import { apiURL } from "ente-base/origins";
 import { ensureString } from "ente-utils/ensure";
 import { nullToUndefined } from "ente-utils/transform";
 import { z } from "zod";
+import { codeFromURIString, type Code } from "./code";
 
 export interface AuthCodesAndTimeOffset {
     codes: Code[];
     timeOffset?: number;
 }
 
-export const getAuthenticatorKey = async (masterKey: string) => {
-    const remote = await getAuthenticatorEntityKey();
+interface AuthenticatorReadOptions {
+    headers: Record<string, string>;
+    signal: AbortSignal;
+}
+
+const requestAuthenticator = async (
+    path: string,
+    options?: AuthenticatorReadOptions,
+    query?: Record<string, number>,
+) => {
+    const url = await apiURL(path, query);
+    if (options && new URL(url).origin !== "https://api.ente.com")
+        throw new Error("Ente Cloud read requires the official API origin");
+    return options
+        ? fetch(url, {
+              headers: options.headers,
+              signal: options.signal,
+              cache: "no-store",
+              redirect: "error",
+          })
+        : fetch(url, { headers: await authenticatedRequestHeaders() });
+};
+
+export const getAuthenticatorKey = async (
+    masterKey: string,
+    options?: AuthenticatorReadOptions,
+) => {
+    const remote = await getAuthenticatorEntityKey(options);
     return remote ? decryptAuthenticatorKey(remote, masterKey) : null;
 };
 
@@ -34,7 +60,7 @@ export const getAuthCodesAndTimeOffset = async (
 export const authCodesFromEntities = ({
     entities,
     timeOffset,
-}: AuthenticatorEntityDiffResult) => {
+}: Pick<AuthenticatorEntityDiffResult, "entities" | "timeOffset">) => {
     const codes = entities
         .map((entity) => {
             try {
@@ -87,10 +113,13 @@ export const authenticatorEntityDiffBatchSize = 2500;
 interface AuthenticatorEntityDiffResult {
     entities: AuthenticatorEntity[];
     timeOffset: number | undefined;
+    failedCount: number;
+    deletedCount: number;
 }
 
-const authenticatorEntityDiff = async (
+export const authenticatorEntityDiff = async (
     authenticatorKey: string,
+    options?: AuthenticatorReadOptions,
 ): Promise<AuthenticatorEntityDiffResult> => {
     const decrypt = (encryptedData: string, decryptionHeader: string) =>
         decryptMetadataJSON(
@@ -102,19 +131,22 @@ const authenticatorEntityDiff = async (
         string,
         { id: string; encryptedData: string; header: string }
     >();
+    const deletedIDs = new Set<string>();
     let sinceTime = 0;
 
     let timeOffset: number | undefined = undefined;
 
     while (true) {
-        const res = await fetch(
-            await apiURL("/authenticator/entity/diff", {
-                sinceTime,
-                limit: authenticatorEntityDiffBatchSize,
-            }),
-            { headers: await authenticatedRequestHeaders() },
+        const res = await requestAuthenticator(
+            "/authenticator/entity/diff",
+            options,
+            { sinceTime, limit: authenticatorEntityDiffBatchSize },
         );
-        ensureOk(res);
+        if (options) {
+            if (!res.ok) throw new HTTPError(res);
+        } else {
+            ensureOk(res);
+        }
 
         const { diff, timestamp } = AuthenticatorEntityDiffResponse.parse(
             await res.json(),
@@ -128,11 +160,14 @@ const authenticatorEntityDiff = async (
 
         if (diff.length == 0) break;
 
+        const previousSinceTime = sinceTime;
         for (const change of diff) {
             sinceTime = Math.max(sinceTime, change.updatedAt);
             if (change.isDeleted) {
                 encryptedEntities.delete(change.id);
+                deletedIDs.add(change.id);
             } else {
+                deletedIDs.delete(change.id);
                 encryptedEntities.set(change.id, {
                     id: change.id,
                     encryptedData: change.encryptedData!,
@@ -140,18 +175,37 @@ const authenticatorEntityDiff = async (
                 });
             }
         }
+        if (sinceTime <= previousSinceTime)
+            throw new Error("Auth sync cursor did not advance");
     }
 
-    const entities = await Promise.all(
-        [...encryptedEntities.values()].map(
-            async ({ id, encryptedData, header }) => ({
-                id,
-                data: await decrypt(encryptedData, header),
-            }),
-        ),
-    );
+    const decryptEntity = async ({
+        id,
+        encryptedData,
+        header,
+    }: {
+        id: string;
+        encryptedData: string;
+        header: string;
+    }) => {
+        if (options && (encryptedData == null || header == null))
+            throw new Error("Missing encrypted Auth entity data");
+        return { id, data: await decrypt(encryptedData, header) };
+    };
+    const pending = [...encryptedEntities.values()].map(decryptEntity);
+    let entities: AuthenticatorEntity[];
+    let failedCount = 0;
+    if (options) {
+        entities = [];
+        for (const result of await Promise.allSettled(pending)) {
+            if (result.status === "fulfilled") entities.push(result.value);
+            else failedCount++;
+        }
+    } else {
+        entities = await Promise.all(pending);
+    }
 
-    return { entities, timeOffset };
+    return { entities, timeOffset, failedCount, deletedCount: deletedIDs.size };
 };
 
 export const AuthenticatorEntityKey = z.object({
@@ -161,12 +215,10 @@ export const AuthenticatorEntityKey = z.object({
 
 export type AuthenticatorEntityKey = z.infer<typeof AuthenticatorEntityKey>;
 
-export const getAuthenticatorEntityKey = async (): Promise<
-    AuthenticatorEntityKey | undefined
-> => {
-    const res = await fetch(await apiURL("/authenticator/key"), {
-        headers: await authenticatedRequestHeaders(),
-    });
+export const getAuthenticatorEntityKey = async (
+    options?: AuthenticatorReadOptions,
+): Promise<AuthenticatorEntityKey | undefined> => {
+    const res = await requestAuthenticator("/authenticator/key", options);
     if (!res.ok) {
         if (res.status == 404) return undefined;
         throw new HTTPError(res);

@@ -22,28 +22,42 @@ interface CodeDisplay {
     trashed?: boolean;
     pinned?: boolean;
     note?: string;
+    tags?: string[];
 }
 
 const CodeDisplay = z.object({
     trashed: z.boolean().nullish().transform(nullToUndefined),
     pinned: z.boolean().nullish().transform(nullToUndefined),
     note: z.string().nullish().transform(nullToUndefined),
+    tags: z.array(z.string()).nullish().transform(nullToUndefined),
 });
 
-export const codeFromURIString = (id: string, uriString: string): Code => {
+export const codeFromURIString = (
+    id: string,
+    uriString: string,
+    strictDisplay = false,
+): Code => {
     try {
-        return _codeFromURIString(id, uriString);
+        return _codeFromURIString(id, uriString, strictDisplay);
     } catch (e) {
         // Account names in legacy encodings can contain a raw "#", which makes
         // the URL parser treat the rest of the URI as a fragment. Retry with
         // the "#" escaped.
         if (uriString.includes("#"))
-            return _codeFromURIString(id, uriString.replaceAll("#", "%23"));
+            return _codeFromURIString(
+                id,
+                uriString.replaceAll("#", "%23"),
+                strictDisplay,
+            );
         throw e;
     }
 };
 
-const _codeFromURIString = (id: string, uriString: string): Code => {
+const _codeFromURIString = (
+    id: string,
+    uriString: string,
+    strictDisplay: boolean,
+): Code => {
     const url = new URL(uriString);
 
     const [type, path] = parsePathname(url);
@@ -58,7 +72,7 @@ const _codeFromURIString = (id: string, uriString: string): Code => {
         algorithm: parseAlgorithm(url),
         counter: parseCounter(url),
         secret: parseSecret(url),
-        codeDisplay: parseCodeDisplay(url),
+        codeDisplay: parseCodeDisplay(url, strictDisplay),
         uriString,
     };
 };
@@ -153,13 +167,20 @@ const parseCounter = (url: URL): number | undefined => {
 const parseSecret = (url: URL): string =>
     url.searchParams.get("secret")!.replaceAll(" ", "").toUpperCase();
 
-const parseCodeDisplay = (url: URL): CodeDisplay | undefined => {
+const parseCodeDisplay = (
+    url: URL,
+    strict: boolean,
+): CodeDisplay | undefined => {
     const s = url.searchParams.get("codeDisplay");
     if (!s) return undefined;
 
     try {
-        return CodeDisplay.parse(JSON.parse(s));
+        const data: unknown = JSON.parse(s);
+        return (strict ? CodeDisplay : CodeDisplay.omit({ tags: true })).parse(
+            data,
+        );
     } catch (e) {
+        if (strict) throw e;
         log.error(`Ignoring unparseable code display ${s}`, e);
         return undefined;
     }
