@@ -107,8 +107,12 @@ describe("GET /api/v1/config", () => {
         const entries = Object.entries(body.data.capabilities);
         expect(entries.length).toBeGreaterThan(0);
 
+        // The vault is on by default and the passkey hand-off is on because its
+        // upstream support was verified in source; everything else stays behind
+        // its documented evidence gate.
+        const onByDefault = ["kvVault", "enteCrossOriginPasskey"];
         for (const [name, flag] of entries) {
-            expect(flag.enabled, name).toBe(name === "kvVault");
+            expect(flag.enabled, name).toBe(onByDefault.includes(name));
             expect(
                 typeof flag.enableWhen,
                 `${name} must document enableWhen`,
@@ -135,8 +139,13 @@ describe("GET /api/v1/config", () => {
         });
         const body = (await response.json()) as { data: ConfigData };
 
+        // Setting an environment variable never turns a flag on: the answer is
+        // exactly what the capability module declares.
         for (const [name, flag] of Object.entries(body.data.capabilities)) {
-            expect(flag.enabled).toBe(name === "kvVault");
+            expect(flag.enabled).toBe(readonlyCapabilities[name]?.enabled ?? false);
+            expect(flag.enabled, name).toBe(
+                name === "kvVault" || name === "enteCrossOriginPasskey",
+            );
         }
         expect(body.data.allowRegistration).toBe(true);
     });
