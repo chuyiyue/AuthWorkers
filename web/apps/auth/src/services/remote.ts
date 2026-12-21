@@ -1,3 +1,4 @@
+import { EnteReadError } from "./auth-workers/sync/failure";
 import { codeFromURIString, type Code } from "@/services/code";
 import { decryptBox, decryptMetadataJSON } from "ente-auth-wasm";
 import {
@@ -26,17 +27,30 @@ const requestAuthenticator = async (
     options?: AuthenticatorReadOptions,
     query?: Record<string, number>,
 ) => {
-    const url = await apiURL(path, query);
-    if (options && new URL(url).origin !== "https://api.ente.com")
-        throw new Error("Ente Cloud read requires the official API origin");
-    return options
-        ? fetch(url, {
-              headers: options.headers,
-              signal: options.signal,
-              cache: "no-store",
-              redirect: "error",
-          })
-        : fetch(url, { headers: await authenticatedRequestHeaders() });
+    if (!options)
+        return fetch(await apiURL(path, query), {
+            headers: await authenticatedRequestHeaders(),
+        });
+
+    // A Workers Ente Auth binding always belongs to the official API.
+    const url = new URL(path, "https://api.ente.com");
+    for (const [name, value] of Object.entries(query ?? {}))
+        url.searchParams.set(name, String(value));
+    try {
+        return await fetch(url, {
+            headers: options.headers,
+            signal: options.signal,
+            cache: "no-store",
+            redirect: "error",
+            credentials: "omit",
+            mode: "cors",
+        });
+    } catch (error) {
+        options.signal.throwIfAborted();
+        if (error instanceof TypeError)
+            throw new EnteReadError({ kind: "network" });
+        throw error;
+    }
 };
 
 export const getAuthenticatorKey = async (
@@ -44,7 +58,13 @@ export const getAuthenticatorKey = async (
     options?: AuthenticatorReadOptions,
 ) => {
     const remote = await getAuthenticatorEntityKey(options);
-    return remote ? decryptAuthenticatorKey(remote, masterKey) : null;
+    if (!remote) return null;
+    if (!options) return decryptAuthenticatorKey(remote, masterKey);
+    try {
+        return await decryptAuthenticatorKey(remote, masterKey);
+    } catch {
+        throw new EnteReadError({ kind: "decrypt" });
+    }
 };
 
 export const getAuthCodesAndTimeOffset = async (

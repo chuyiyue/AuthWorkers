@@ -11,11 +11,11 @@ import React from "react";
  *   present; its icon is drawn locally.
  * - `ente` is the optional Ente Cloud binding. It is an advanced entry, not a
  *   requirement, and its mark is Ente's own file already shipped by upstream
- *   (`/images/app-icons/auth.svg`), so nothing is fetched remotely.
+ *   (`/images/ente-auth-ducky.svg`), so nothing is fetched remotely.
  */
 export type DataSourceID = "kv" | "ente";
 
-const enteLogoSrc = "/images/app-icons/auth.svg";
+const enteLogoSrc = "/images/ente-auth-ducky.svg";
 
 /**
  * Source mark at list size. KV uses the app's own glyph drawn with the icon

@@ -14,7 +14,7 @@ export const enteSessionSync = { verifiedAgainstEnte: false } as const;
 export interface EnteRestoration {
     status: "restored" | "expired" | "revoked" | "never-bound" | "error";
     syncEnabled?: boolean;
-    message?: string;
+    failure?: "decrypt" | "vault";
     syncResult?: Awaited<
         ReturnType<ReturnType<typeof createVaultEnteSync>["syncNow"]>
     >;
@@ -62,13 +62,18 @@ export function createEnteSessionStore(
             : readLocalEnteBox(vaultId, sourceId);
         const syncEnabled = state.enabled;
         if (!box) return { status: "never-bound", syncEnabled };
-        const binding = await decryptEnteBinding(box, vaultId, sourceId, key);
+        let binding: EnteBinding;
+        try {
+            binding = await decryptEnteBinding(box, vaultId, sourceId, key);
+        } catch {
+            check(sourceId);
+            return { status: "error", syncEnabled, failure: "decrypt" };
+        }
         check(sourceId);
         if (binding.expiresAt !== undefined && binding.expiresAt <= Date.now())
             return {
                 status: "expired",
                 syncEnabled,
-                message: "Ente 会话已过期，请重新绑定。",
             };
 
         const abort = new AbortController();
@@ -85,7 +90,6 @@ export function createEnteSessionStore(
                 states.set(sourceId, {
                     status: "revoked",
                     syncEnabled,
-                    message: "Ente 已拒绝此会话，请重新绑定。",
                 });
             },
         );
@@ -96,13 +100,6 @@ export function createEnteSessionStore(
         });
         check(sourceId);
         if (revoked) return states.get(sourceId)!;
-        if (!syncResult || syncResult.state === "error")
-            return {
-                status: "error",
-                syncEnabled,
-                message: "无法恢复 Ente 会话，请重试。",
-                syncResult,
-            };
         return { status: "restored", syncEnabled, syncResult };
     }
 
@@ -116,7 +113,7 @@ export function createEnteSessionStore(
                     check(id);
                     result = {
                         status: "error",
-                        message: "无法恢复 Ente 会话，请重试。",
+                        failure: "vault",
                     };
                 }
                 states.set(id, result);

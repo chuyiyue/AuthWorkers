@@ -1,3 +1,4 @@
+import { EnteReadError, type SyncFailure } from "./failure";
 import { formatOtpAuthUri, parseOtpAuthUri } from "../vault/otp";
 import {
     LOCAL_SOURCE_ID,
@@ -77,6 +78,8 @@ export interface SyncStatus {
     total: number;
 }
 export interface SyncResult extends SyncStatus {
+    failure?: SyncFailure;
+    counts: { added: number; updated: number; deleted: number; trashed: number };
     log: SyncLog[];
     conflictItems: SyncConflict[];
     detachConfirmations: string[];
@@ -149,6 +152,8 @@ export function createSyncEngine(
         ports.checkSession?.();
         status = { ...status, state: "running", processed: 0, total: 0 };
         const log: SyncLog[] = [];
+        const counts = { added: 0, updated: 0, deleted: 0, trashed: 0 };
+        let failure: SyncFailure | undefined;
         const conflictItems: SyncConflict[] = [];
         const detachConfirmations: string[] = [];
         const targetChangeConfirmations: SyncResult["targetChangeConfirmations"] =
@@ -231,6 +236,10 @@ export function createSyncEngine(
             const action = previous ? "pull" : "import";
             current = { id: entry.id, action };
             await acknowledge(entry, row?.revision ?? 0, remote);
+            if (remote.deleted) counts.deleted++;
+            else if (decoded?.trashed) counts.trashed++;
+            else if (previous) counts.updated++;
+            else counts.added++;
             record(entry.id, action, "applied");
         }
 
@@ -492,13 +501,19 @@ export function createSyncEngine(
                 status.processed++;
             }
             status = { ...status, state: "complete", lastSyncAt: Date.now() };
-        } catch {
+        } catch (error) {
+            failure =
+                error instanceof EnteReadError
+                    ? error.failure
+                    : { kind: "vault" };
             if (current) record(current.id, current.action, "failed");
             status = { ...status, state: "error" };
         }
         return {
             ...getSyncStatus(),
             log,
+            counts,
+            ...(failure && { failure }),
             conflictItems,
             detachConfirmations,
             targetChangeConfirmations,
