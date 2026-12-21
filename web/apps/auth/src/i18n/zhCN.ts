@@ -1,7 +1,6 @@
 /** `zh-CN` strings added by this project. @see ./index.ts */
 export const zhCN = {
     aw_title: "OnMe",
-    aw_welcome_to: "欢迎使用 {{brand}}",
     aw_app_description: "自托管验证码与数据源管理",
     aw_username: "用户名",
     aw_login_title: "登录",

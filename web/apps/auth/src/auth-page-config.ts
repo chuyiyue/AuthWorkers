@@ -1,3 +1,4 @@
+import { BrandWordmark } from "@/components/auth-workers/BrandWordmark";
 import { EntePasskeyUnavailable } from "@/components/auth-workers/EnteBindingParts";
 import { EnteStepSlot } from "@/components/auth-workers/EnteStepSlot";
 import type { AuthPageConfig } from "ente-accounts/components/auth/AuthPageProvider";
@@ -5,6 +6,7 @@ import { decryptBox } from "ente-auth-wasm";
 
 export const authPageConfig: AuthPageConfig = {
     decryptBox,
+    Wordmark: BrandWordmark,
     recoveryKeyMnemonic: async () => {
         const { recoveryKeyMnemonic } = await import("./services/recovery-key");
         return recoveryKeyMnemonic();

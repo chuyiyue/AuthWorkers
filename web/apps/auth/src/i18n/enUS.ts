@@ -1,7 +1,6 @@
 /** `en-US` strings added by this project. @see ./index.ts */
 export const enUS = {
     aw_title: "OnMe",
-    aw_welcome_to: "Welcome to {{brand}}",
     aw_app_description: "Self-hosted authenticator and data source manager",
     aw_username: "Username",
     aw_login_title: "Sign in",

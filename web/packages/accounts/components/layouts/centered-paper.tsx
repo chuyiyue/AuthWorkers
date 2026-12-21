@@ -1,3 +1,4 @@
+import { useOptionalAuthPageConfig } from "ente-accounts/components/auth/AuthPageProvider";
 import {
     Paper,
     Stack,
@@ -12,36 +13,39 @@ import { NavbarBase } from "ente-base/components/Navbar";
 
 export const AccountsPageContents: React.FC<
     React.PropsWithChildren<{ paperSx?: SxProps<Theme> }>
-> = ({ children, paperSx }) => (
-    <Stack
-        sx={[
-            { minHeight: "100svh", bgcolor: "secondary.main" },
-            (theme) =>
-                theme.applyStyles("dark", { bgcolor: "background.default" }),
-        ]}
-    >
-        <NavbarBase
-            sx={{
-                boxShadow: "none",
-                borderBottom: "none",
-                bgcolor: "transparent",
-            }}
-        >
-            <EnteLogo />
-        </NavbarBase>
-        <CenteredFill
+> = ({ children, paperSx }) => {
+    const Wordmark = useOptionalAuthPageConfig()?.Wordmark ?? EnteLogo;
+    return (
+        <Stack
             sx={[
-                { bgcolor: "secondary.main" },
+                { minHeight: "100svh", bgcolor: "secondary.main" },
                 (theme) =>
-                    theme.applyStyles("dark", {
-                        bgcolor: "background.default",
-                    }),
+                    theme.applyStyles("dark", { bgcolor: "background.default" }),
             ]}
         >
-            <AccountsPagePaper sx={paperSx}>{children}</AccountsPagePaper>
-        </CenteredFill>
-    </Stack>
-);
+            <NavbarBase
+                sx={{
+                    boxShadow: "none",
+                    borderBottom: "none",
+                    bgcolor: "transparent",
+                }}
+            >
+                <Wordmark />
+            </NavbarBase>
+            <CenteredFill
+                sx={[
+                    { bgcolor: "secondary.main" },
+                    (theme) =>
+                        theme.applyStyles("dark", {
+                            bgcolor: "background.default",
+                        }),
+                ]}
+            >
+                <AccountsPagePaper sx={paperSx}>{children}</AccountsPagePaper>
+            </CenteredFill>
+        </Stack>
+    );
+};
 
 const AccountsPagePaper = styled(Paper)(({ theme }) => ({
     marginBlock: theme.spacing(2),

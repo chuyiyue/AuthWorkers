@@ -1,7 +1,6 @@
 /** `zh-TW` strings added by this project. @see ./index.ts */
 export const zhTW = {
     aw_title: "OnMe",
-    aw_welcome_to: "歡迎使用 {{brand}}",
     aw_app_description: "自架驗證碼與資料來源管理",
     aw_username: "使用者名稱",
     aw_login_title: "登入",
