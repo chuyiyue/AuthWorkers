@@ -7,8 +7,8 @@
 | 页面或状态 | 归属 | 品牌处理 |
 | --- | --- | --- |
 | `/login-ente` | Ente Cloud 绑定入口 | Ente 字标、图标与原版鸭子 |
-| `/verify` | Ente 邮箱验证码和 Passkey 提示 | Ente 字标、图标与原版鸭子，长说明在 ⓘ 中 |
-| `/credentials` | Ente 密码及账号密钥验证 | Ente 字标、图标与原版鸭子 |
+| `/verify` | Ente 邮箱验证码 | Ente 字标、图标与原版鸭子 |
+| `/credentials` | Ente 密码、账号密钥验证及 Passkey 提示 | Ente 字标、图标与原版鸭子，长说明在 ⓘ 中 |
 | `/two-factor/verify` | Ente 二次验证 | Ente 字标、图标与原版鸭子 |
 | `/two-factor/recover` | Ente 二次验证恢复 | Ente 字标、图标与原版鸭子 |
 | `/passkeys/recover` | Ente Passkey 恢复 | 共享独立页面使用 Ente 字标、图标与原版鸭子 |
@@ -34,7 +34,7 @@
 ## 改动文件
 
 - `web/apps/auth/src/components/AuthShell.tsx` 和 `web/packages/accounts/components/auth/AuthPageShell.tsx` 按调用方选择字标与鸭子素材，沿用共享布局与动画
-- `web/apps/auth/src/components/auth-workers/EnteBindingShell.tsx` 选择 Ente，`EnteBindingParts.tsx` 将 Passkey 长说明移入 ⓘ
+- `web/apps/auth/src/components/auth-workers/EnteBindingShell.tsx` 选择 Ente，`EnteBindingParts.tsx` 将 Passkey 长说明移入 ⓘ，`credentials.tsx` 在需要 Passkey 时显示该提示
 - `web/apps/auth/src/auth-page-config.ts` 为独立共享账号页提供 Ente 外壳，让设置页面使用原有 Ente 字标，并移除旧的 `EnteStepSlot.tsx`
 - `web/apps/auth/src/pages/_app.tsx` 和 `web/packages/base/components/Head.tsx` 为 Ente 账号路由选用原版页面图标
 - `web/apps/auth/public/images/ente-auth-ducky.svg` 和 `ente-favicon.png` 从上游基线原样提取
