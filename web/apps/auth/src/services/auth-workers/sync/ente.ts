@@ -12,6 +12,9 @@ import {
 } from "../vault/vault-session";
 import { createSyncEngine, type EnteMutation, type EnteRecord } from "./engine";
 
+// All accounts share the unlocked vault's refresh and mutation session.
+let syncQueue = Promise.resolve();
+
 export interface VerifiedEnteSession {
     token: string;
     masterKey: string;
@@ -71,16 +74,23 @@ export function createVaultEnteSync(
     let syncing: ReturnType<typeof engine.syncNow> | undefined;
     function track(run: () => ReturnType<typeof engine.syncNow>) {
         checkSession();
-        const result = run();
-        updateProviderSyncStatus(
-            sourceId,
-            "running",
-            engine.getSyncStatus().lastSyncAt,
-        );
-        return result.then((status) => {
+        const lastSyncAt = engine.getSyncStatus().lastSyncAt;
+        updateProviderSyncStatus(sourceId, "running", lastSyncAt);
+        const result = syncQueue.then(async () => {
+            checkSession();
+            const status = await run();
             checkSession();
             updateProviderSyncStatus(sourceId, status.state, status.lastSyncAt);
             return status;
+        });
+        syncQueue = result.then(
+            () => undefined,
+            () => undefined,
+        );
+        return result.catch((error: unknown) => {
+            assertVault();
+            updateProviderSyncStatus(sourceId, "error", lastSyncAt);
+            throw error;
         });
     }
     return {

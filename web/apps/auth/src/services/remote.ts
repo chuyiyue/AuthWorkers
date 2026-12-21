@@ -134,7 +134,12 @@ export const authenticatorEntityDiff = async (
 
     const encryptedEntities = new Map<
         string,
-        { id: string; encryptedData: string; header: string; updatedAt: number }
+        {
+            id: string;
+            encryptedData: string | null;
+            header: string | null;
+            updatedAt: number;
+        }
     >();
     const deletedIDs = new Map<string, number>();
     let sinceTime = 0;
