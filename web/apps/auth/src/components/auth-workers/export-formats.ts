@@ -1,10 +1,10 @@
+import log from "ente-base/log";
 import type {
     ExportEntry,
     PlaintextFormat,
     ScopedBackupFormat,
 } from "../../services/auth-workers/export/types";
 import { localSourceId } from "../../services/auth-workers/export/types";
-import log from "ente-base/log";
 
 /**
  * Which export and import formats this build can actually produce or read.
@@ -56,7 +56,12 @@ const formatOptions: readonly FormatOption[] = [
         experimental: false,
         capability: "enteOfficialExport",
     },
-    { id: "authbackup", plaintext: false, portable: false, experimental: false },
+    {
+        id: "authbackup",
+        plaintext: false,
+        portable: false,
+        experimental: false,
+    },
 ];
 
 /** Everything the picker may show, in display order, gated or not. */
@@ -120,7 +125,11 @@ export const scopedFormat = (
         case "authbackup":
             return { format: "authbackup", password };
         case "ente-encrypted":
-            return { format: "ente-encrypted", password, ...acknowledgePartitionLoss };
+            return {
+                format: "ente-encrypted",
+                password,
+                ...acknowledgePartitionLoss,
+            };
         default:
             return {
                 format: id,
@@ -145,7 +154,8 @@ export const backupFilenameSuffix = (now = new Date()) =>
  * control whose core path is unverified.
  */
 export const exportCapabilitiesFrom = (
-    flags: Record<string, { enabled?: boolean; enableWhen?: string }> | undefined,
+    flags:
+        Record<string, { enabled?: boolean; enableWhen?: string }> | undefined,
 ): ExportCapabilities => {
     const flag = flags?.enteOfficialExport;
     return {
@@ -181,11 +191,42 @@ export const loadExportCapabilities = async (): Promise<ExportCapabilities> => {
         });
         if (!response.ok) return exportCapabilitiesFrom(undefined);
         const body = (await response.json()) as {
-            data?: { capabilities?: Record<string, { enabled?: boolean; enableWhen?: string }> };
+            data?: {
+                capabilities?: Record<
+                    string,
+                    { enabled?: boolean; enableWhen?: string }
+                >;
+            };
         };
         return exportCapabilitiesFrom(body.data?.capabilities);
     } catch {
         return exportCapabilitiesFrom(undefined);
+    }
+};
+
+/**
+ * The Worker's `enteCrossOriginPasskey` flag, read on its own because the email
+ * verification step needs it before any export screen exists.
+ *
+ * On: the passkey hand-off polls Ente Accounts rather than expecting a callback
+ * on this origin. Off, or unreadable: the hand-off screen explains that the
+ * callback is refused, which is where a deployment stands until the polling
+ * branch has been accepted on a real account.
+ */
+export const loadCrossOriginPasskeyEnabled = async (): Promise<boolean> => {
+    try {
+        const response = await fetch("/api/v1/config", {
+            credentials: "same-origin",
+            cache: "no-store",
+            headers: { Accept: "application/json" },
+        });
+        if (!response.ok) return false;
+        const body = (await response.json()) as {
+            data?: { capabilities?: Record<string, { enabled?: boolean }> };
+        };
+        return !!body.data?.capabilities?.enteCrossOriginPasskey?.enabled;
+    } catch {
+        return false;
     }
 };
 

@@ -11,6 +11,11 @@ import { backTargetFor } from "./navigation";
 import { AuthWorkersCard, InfoHint, SettingsRow } from "./primitives";
 import { useAdminSession } from "./session";
 import { SettingsShell } from "./SettingsShell";
+import {
+    LockPolicySettings,
+    VaultPasswordSettings,
+    VaultPinSettings,
+} from "./VaultSecuritySettings";
 
 /**
  * Settings, after the flattening.
@@ -36,6 +41,11 @@ const SettingsPage: React.FC = () => {
             title={t("settings")}
             backTo={backTargetFor("/settings")}
         >
+            {/* The vault's own settings sit first: they are what a signed-in
+                user looks for on this screen. */}
+            <LockPolicySettings />
+            <VaultPinSettings />
+            <VaultPasswordSettings />
             <AuthWorkersCard sx={{ p: 0, overflow: "hidden" }}>
                 <Stack
                     direction="row"

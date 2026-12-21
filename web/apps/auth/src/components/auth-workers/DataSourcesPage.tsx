@@ -36,6 +36,7 @@ import {
     SyncStatusBubble,
 } from "./SyncStatusBubble";
 import type { SyncSummary } from "./sync-badges";
+import { VaultSyncControls } from "./VaultSyncControls";
 
 /**
  * The data source list.
@@ -174,16 +175,23 @@ const DataSourcesPage: React.FC = () => {
             </AuthWorkersCard>
 
             {unlocked ? (
-                <FocusVisibleButton
-                    color="secondary"
-                    onClick={() => {
-                        requestEnteBinding();
-                        void router.push("/login-ente");
-                    }}
-                    sx={secondaryButtonSx}
-                >
-                    {t("aw_datasource_add_title")}
-                </FocusVisibleButton>
+                <>
+                    {/* The bound Ente sessions are the account-level half of a
+                        data source: which account, whether its sync runs, and
+                        what the last run did. The rows above edit what a source
+                        *is*; this card edits its connection. */}
+                    <VaultSyncControls onChange={refresh} />
+                    <FocusVisibleButton
+                        color="secondary"
+                        onClick={() => {
+                            requestEnteBinding();
+                            void router.push("/login-ente");
+                        }}
+                        sx={secondaryButtonSx}
+                    >
+                        {t("aw_datasource_add_title")}
+                    </FocusVisibleButton>
+                </>
             ) : (
                 <Stack direction="row" sx={{ gap: 1, alignItems: "center" }}>
                     <FocusVisibleButton

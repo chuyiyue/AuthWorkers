@@ -1,7 +1,7 @@
-import type { EntryRowModel } from "./ExportControls";
+import log from "ente-base/log";
 import type { ExportEntry } from "../../services/auth-workers/export/types";
 import { localSourceId } from "../../services/auth-workers/export/types";
-import log from "ente-base/log";
+import type { EntryRowModel } from "./ExportControls";
 
 /**
  * The data sources the export and backup screens can read from.
@@ -58,10 +58,7 @@ interface VaultEntryLike {
  * export core accepts any v4 UUID as a source partition, so nothing here
  * invents one.
  */
-export type EnteBindings = readonly {
-    sourceId: string;
-    label: string;
-}[];
+export type EnteBindings = readonly { sourceId: string; label: string }[];
 
 export const isSyncableVaultEntry = (entry: VaultEntryLike) =>
     !!entry.id && !!entry.secret;
@@ -228,19 +225,18 @@ export const selectEntries = (
 ) =>
     readings
         .filter(
-            (reading) =>
-                scope === "all" || scope.includes(reading.sourceId),
+            (reading) => scope === "all" || scope.includes(reading.sourceId),
         )
         .flatMap((reading) => reading.entries);
 
 /** Counts the page shows above the entry list: trashed entries included. */
 export const scopeSummary = (entries: readonly ExportEntry[]) => ({
     total: entries.length,
-    trashed: entries.filter((entry) => (entry.trashedAt ?? null) !== null).length,
+    trashed: entries.filter((entry) => (entry.trashedAt ?? null) !== null)
+        .length,
     notSynced: entries.filter((entry) => entry.syncWithEnte === false).length,
-    sources: new Set(
-        entries.map((entry) => entry.sourceId ?? localSourceId),
-    ).size,
+    sources: new Set(entries.map((entry) => entry.sourceId ?? localSourceId))
+        .size,
 });
 
 let demoReadings: (() => ExportSourceReading[]) | undefined;
@@ -257,13 +253,16 @@ export const setDemoSourceReadings = (
 };
 
 /** Reads the independent KV backup partitions available after unlock. */
-export const readSources = async (): Promise<readonly ExportSourceReading[]> => {
+export const readSources = async (): Promise<
+    readonly ExportSourceReading[]
+> => {
     if (demoReadings) return demoReadings();
-    const session = await import("../../services/auth-workers/vault/vault-session");
+    const session =
+        await import("../../services/auth-workers/vault/vault-session");
     if (!session.isUnlocked()) {
         return readExportSources({
             vaultUnlocked: false,
-            readVault: async () => [],
+            readVault: () => Promise.resolve([]),
             enteReadable: false,
             enteBindings: [],
         });

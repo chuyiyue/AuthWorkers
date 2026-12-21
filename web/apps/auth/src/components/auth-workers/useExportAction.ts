@@ -1,5 +1,13 @@
-import type { ExportSourceReading } from "./export-sources";
-import type { ActionStatus } from "./ExportControls";
+import { t } from "i18next";
+import { useCallback, useMemo, useState } from "react";
+import type {
+    ExportEntry,
+    ExportFile,
+} from "../../services/auth-workers/export/types";
+import {
+    createScopedBackup,
+    localSourceId,
+} from "../../services/auth-workers/export/types";
 import { downloadExportFile } from "./export-download";
 import {
     exportCapabilitiesFrom,
@@ -7,16 +15,16 @@ import {
     failureMessage,
     formatDisabledReason,
     formatLabelKey,
+    loadCrossOriginPasskeyEnabled,
     scopedFormat,
     type ExportCapabilities,
     type ExportFormatID,
     type FormatOption,
 } from "./export-formats";
-import type { ExportEntry, ExportFile } from "../../services/auth-workers/export/types";
-import { createScopedBackup, localSourceId } from "../../services/auth-workers/export/types";
+import type { ExportSourceReading } from "./export-sources";
+import type { ActionStatus } from "./ExportControls";
 import { minBackupPasswordLength } from "./password-strength";
-import { t } from "i18next";
-import { useCallback, useMemo, useState } from "react";
+import { useEffect } from "react";
 
 /**
  * Reader for the Worker's `/config` capability snapshot.
@@ -37,7 +45,12 @@ const loadCapabilities = async (): Promise<ExportCapabilities> => {
         if (!response.ok) return exportCapabilitiesFrom(undefined);
         const body: unknown = await response.json();
         const data = (body as { data?: unknown } | undefined)?.data as
-            | { capabilities?: Record<string, { enabled?: boolean; enableWhen?: string }> }
+            | {
+                  capabilities?: Record<
+                      string,
+                      { enabled?: boolean; enableWhen?: string }
+                  >;
+              }
             | undefined;
         return exportCapabilitiesFrom(data?.capabilities);
     } catch {
@@ -75,7 +88,8 @@ export const entriesForDraft = (
     readings: readonly ExportSourceReading[],
     draft: ExportDraft,
 ): ExportEntry[] => {
-    if (draft.scopeKind == "all") return readings.flatMap((r) => [...r.entries]);
+    if (draft.scopeKind == "all")
+        return readings.flatMap((r) => [...r.entries]);
     if (draft.scopeKind == "sources") {
         return readings
             .filter((reading) => draft.sourceIds.includes(reading.sourceId))
@@ -108,7 +122,9 @@ export const runExport = async ({
     entries,
     now,
 }: RunExportArgs): Promise<ExportFile> => {
-    const sourceIds = [...new Set(entries.map((e) => e.sourceId ?? localSourceId))];
+    const sourceIds = [
+        ...new Set(entries.map((e) => e.sourceId ?? localSourceId)),
+    ];
     const scope =
         draft.scopeKind == "all" && sourceIds.length == 1
             ? ({ kind: "all" } as const)
@@ -263,11 +279,25 @@ export const useFormatRows = (capabilities: ExportCapabilities) =>
             exportFormatOptions.map((option) => ({
                 option,
                 label: t(formatLabelKey(option.id)),
-                disabledReason: formatDisabledReason(option, capabilities)?.length
+                disabledReason: formatDisabledReason(option, capabilities)
+                    ?.length
                     ? t("aw_export_format_awaiting")
                     : undefined,
             })),
         [capabilities],
     );
+
+/**
+ * Whether the passkey second factor may use the polling hand-off. Starts at
+ * `false` until `/config` says otherwise, so the conservative screen paints
+ * first instead of being swapped in later.
+ */
+export const useExportCapabilities = () => {
+    const [enteCrossOriginPasskey, setEnteCrossOriginPasskey] = useState(false);
+    useEffect(() => {
+        void loadCrossOriginPasskeyEnabled().then(setEnteCrossOriginPasskey);
+    }, []);
+    return { enteCrossOriginPasskey };
+};
 
 export { loadCapabilities };

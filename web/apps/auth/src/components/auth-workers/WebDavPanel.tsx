@@ -1,6 +1,19 @@
 import { Box, Stack, TextField, Typography } from "@mui/material";
 import { t } from "i18next";
 import React, { useCallback, useMemo, useState } from "react";
+import type {
+    ExportEntry,
+    ExportFile,
+} from "../../services/auth-workers/export/types";
+import {
+    createScopedBackup,
+    downloadWebDavBackup,
+    folderWebDavUrl,
+    localSourceId,
+    previewRestore,
+    uploadWebDavBackup,
+    type WebDavTarget,
+} from "../../services/auth-workers/export/types";
 import {
     ActionButton,
     ActionStatusLine,
@@ -15,18 +28,8 @@ import {
     needsPassword,
     scopedFormat,
 } from "./export-formats";
-import type { ExportDraft } from "./useExportAction";
-import type { ExportEntry, ExportFile } from "../../services/auth-workers/export/types";
-import {
-    createScopedBackup,
-    downloadWebDavBackup,
-    folderWebDavUrl,
-    localSourceId,
-    previewRestore,
-    uploadWebDavBackup,
-    type WebDavTarget,
-} from "../../services/auth-workers/export/types";
 import { AuthWorkersCard, DisabledNote, SectionHeader } from "./primitives";
+import type { ExportDraft } from "./useExportAction";
 
 /**
  * Manual WebDAV backup and restore.
@@ -52,8 +55,12 @@ export const WebDavPanel: React.FC<{
     const [filename, setFilename] = useState(
         () => `auth-workers-webdav-${backupFilenameSuffix()}.authbackup`,
     );
-    const [uploadStatus, setUploadStatus] = useState<ActionStatus>({ state: "idle" });
-    const [downloadStatus, setDownloadStatus] = useState<ActionStatus>({ state: "idle" });
+    const [uploadStatus, setUploadStatus] = useState<ActionStatus>({
+        state: "idle",
+    });
+    const [downloadStatus, setDownloadStatus] = useState<ActionStatus>({
+        state: "idle",
+    });
     const [restorePassword, setRestorePassword] = useState("");
 
     /**
@@ -130,7 +137,10 @@ export const WebDavPanel: React.FC<{
         setDownloadStatus({ state: "working" });
         void (async () => {
             try {
-                const content = await downloadWebDavBackup(target, filename.trim());
+                const content = await downloadWebDavBackup(
+                    target,
+                    filename.trim(),
+                );
                 const plan = await previewRestore(content, entries, {
                     password: restorePassword || undefined,
                 });
@@ -157,7 +167,10 @@ export const WebDavPanel: React.FC<{
     return (
         <AuthWorkersCard>
             <Stack sx={{ gap: 1.5 }}>
-                <SectionHeader title={t("aw_webdav_title")} hint={t("aw_webdav_hint")} />
+                <SectionHeader
+                    title={t("aw_webdav_title")}
+                    hint={t("aw_webdav_hint")}
+                />
                 <Stack sx={{ gap: 1 }}>
                     <TextField
                         value={url}
@@ -169,11 +182,17 @@ export const WebDavPanel: React.FC<{
                         fullWidth
                         slotProps={{
                             inputLabel: { shrink: true },
-                            htmlInput: { spellCheck: false, autoComplete: "off" },
+                            htmlInput: {
+                                spellCheck: false,
+                                autoComplete: "off",
+                            },
                         }}
                         sx={fieldSx}
                     />
-                    <Stack direction={{ xs: "column", sm: "row" }} sx={{ gap: 1 }}>
+                    <Stack
+                        direction={{ xs: "column", sm: "row" }}
+                        sx={{ gap: 1 }}
+                    >
                         <TextField
                             value={username}
                             onChange={(e) => setUsername(e.target.value)}
@@ -183,7 +202,10 @@ export const WebDavPanel: React.FC<{
                             fullWidth
                             slotProps={{
                                 inputLabel: { shrink: true },
-                                htmlInput: { autoComplete: "username", spellCheck: false },
+                                htmlInput: {
+                                    autoComplete: "username",
+                                    spellCheck: false,
+                                },
                             }}
                             sx={fieldSx}
                         />
@@ -205,13 +227,20 @@ export const WebDavPanel: React.FC<{
                         {t("aw_webdav_upload")}
                     </Typography>
                     <Typography
-                        sx={{ fontSize: 11.5, color: "text.muted", overflowWrap: "anywhere" }}
+                        sx={{
+                            fontSize: 11.5,
+                            color: "text.muted",
+                            overflowWrap: "anywhere",
+                        }}
                     >
                         {lastFile
                             ? lastFile.filename
                             : t("aw_webdav_upload_needs_backup")}
                     </Typography>
-                    <Stack direction="row" sx={{ gap: 1, alignItems: "center", flexWrap: "wrap" }}>
+                    <Stack
+                        direction="row"
+                        sx={{ gap: 1, alignItems: "center", flexWrap: "wrap" }}
+                    >
                         <ActionButton
                             label={t("aw_webdav_upload")}
                             workingLabel={t("aw_webdav_uploading")}
@@ -237,7 +266,10 @@ export const WebDavPanel: React.FC<{
                     <Typography sx={{ fontSize: 13, fontWeight: 700 }}>
                         {t("aw_webdav_download")}
                     </Typography>
-                    <Stack direction={{ xs: "column", sm: "row" }} sx={{ gap: 1 }}>
+                    <Stack
+                        direction={{ xs: "column", sm: "row" }}
+                        sx={{ gap: 1 }}
+                    >
                         <TextField
                             value={filename}
                             onChange={(e) => setFilename(e.target.value)}
@@ -247,7 +279,10 @@ export const WebDavPanel: React.FC<{
                             fullWidth
                             slotProps={{
                                 inputLabel: { shrink: true },
-                                htmlInput: { spellCheck: false, autoComplete: "off" },
+                                htmlInput: {
+                                    spellCheck: false,
+                                    autoComplete: "off",
+                                },
                             }}
                             sx={fieldSx}
                         />
@@ -259,7 +294,10 @@ export const WebDavPanel: React.FC<{
                             autoComplete="off"
                         />
                     </Stack>
-                    <Stack direction="row" sx={{ gap: 1, alignItems: "center", flexWrap: "wrap" }}>
+                    <Stack
+                        direction="row"
+                        sx={{ gap: 1, alignItems: "center", flexWrap: "wrap" }}
+                    >
                         <ActionButton
                             label={t("aw_webdav_download")}
                             workingLabel={t("aw_webdav_downloading")}

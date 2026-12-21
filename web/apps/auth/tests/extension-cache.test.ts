@@ -74,6 +74,20 @@ let memory: ReturnType<typeof storage>;
 beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(now);
+    // The cache serializes refreshes through Web Locks. Neither the node nor
+    // the jsdom environment provides navigator.locks, so stand one in that runs
+    // the callback immediately: the suite is testing the cache, not the lock.
+    Object.defineProperty(globalThis, "navigator", {
+        configurable: true,
+        value: {
+            locks: {
+                request: <T>(
+                    _name: string,
+                    callback: () => Promise<T>,
+                ): Promise<T> => callback(),
+            },
+        },
+    });
     session = {
         id: "session",
         owner,

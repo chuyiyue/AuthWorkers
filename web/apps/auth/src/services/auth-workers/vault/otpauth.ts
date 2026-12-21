@@ -1,7 +1,7 @@
 import type { Code } from "@/services/code";
 import { normalizeSecret as normalizeCoreSecret, parseOtpAuthUri } from "./otp";
-import type { VaultEntryFields, VaultEntryInput } from "./ui-session";
 import type { VaultEntry, VaultOtp } from "./types";
+import type { VaultEntryFields, VaultEntryInput } from "./ui-session";
 
 /**
  * Translation-free helpers shared by the vault screens: what a secret looks

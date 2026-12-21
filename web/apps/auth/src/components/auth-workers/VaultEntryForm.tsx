@@ -1,4 +1,3 @@
-import { getProviders } from "@/services/auth-workers/vault/vault-session";
 import {
     entryInputFrom,
     normalizeSecret,
@@ -13,6 +12,7 @@ import {
     type VaultEntryType,
     type VaultOTPAlgorithm,
 } from "@/services/auth-workers/vault/ui-session";
+import { getProviders } from "@/services/auth-workers/vault/vault-session";
 import {
     ArrowDown01Icon,
     InformationCircleIcon,
@@ -22,8 +22,8 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import {
     Box,
     Checkbox,
-    MenuItem,
     Divider,
+    MenuItem,
     Stack,
     TextField,
     Typography,
@@ -73,6 +73,7 @@ interface VaultEntryFormProps {
     /** Existing entries, for the duplicate question when adding. */
     entries: VaultEntry[];
     submission: VaultFormSubmission;
+    /** The ticked sources; the entry's own source is never one of them. */
     onSubmit: (input: VaultEntryInput, syncTargetSourceIds: string[]) => void;
     onCancel: () => void;
 }

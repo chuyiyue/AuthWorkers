@@ -60,3 +60,30 @@ export async function decryptEnteBinding(
         bytes.fill(0);
     }
 }
+
+const localPrefix = "auth-workers:ente-session:";
+const localKey = (vaultId: string, sourceId: string) =>
+    `${localPrefix}${vaultId}:${sourceId}`;
+
+export function readLocalEnteBox(vaultId: string, sourceId: string) {
+    const raw = localStorage.getItem(localKey(vaultId, sourceId));
+    return raw === null ? null : (JSON.parse(raw) as CipherBox);
+}
+
+export function writeLocalEnteBox(
+    vaultId: string,
+    sourceId: string,
+    box: CipherBox | null,
+) {
+    const key = localKey(vaultId, sourceId);
+    if (box) localStorage.setItem(key, JSON.stringify(box));
+    else localStorage.removeItem(key);
+}
+
+/** Sign-out: drop every session box this browser cached. */
+export function clearLocalEnteBoxes() {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+        const key = localStorage.key(i);
+        if (key?.startsWith(localPrefix)) localStorage.removeItem(key);
+    }
+}

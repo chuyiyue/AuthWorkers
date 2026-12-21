@@ -3,10 +3,17 @@ import type {
     EnteProvider,
     VaultBatch,
     VaultEnvelope,
+    VaultKeepState,
+    VaultLockPolicy,
     VaultMetadata,
     VaultMutation,
+    VaultPinBox,
+    VaultPinStatus,
+    VaultPinWriteResult,
+    VaultRuntimeState,
     VaultSnapshot,
     VaultStatus,
+    VaultUnlockContext,
 } from "./types";
 
 export class VaultApiError extends Error {
@@ -25,6 +32,7 @@ async function request<T>(
     path: string,
     method = "GET",
     data?: object,
+    headers?: Record<string, string>,
 ): Promise<T> {
     // A relative path, not an absolute one: on a static export served from a
     // sub-directory the app still talks to the same origin, and this is the
@@ -34,7 +42,7 @@ async function request<T>(
         credentials: "same-origin",
         cache: "no-store",
         ...(data && {
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", ...headers },
             body: JSON.stringify(data),
         }),
     });
@@ -97,6 +105,107 @@ export const vaultApi = {
             note,
             icon,
             mode,
+        }),
+    /**
+     * Saves a re-wrapped envelope. `baseVaultId` is the id the client read, so
+     * a rewrap that raced another one is refused instead of overwriting it.
+     */
+    replaceEnvelope: (envelope: VaultEnvelope, baseVaultId: string) =>
+        request<{ vaultId: string }>("/envelope", "PATCH", {
+            envelope,
+            baseVaultId,
+        }),
+    /**
+     * Lock timing, kept in KV so it follows the account. GET answers the
+     * policy; PATCH replaces it and returns the stored value.
+     */
+    lockPolicy: () => request<{ policy: VaultLockPolicy }>("/lock-policy"),
+    saveLockPolicy: (policy: VaultLockPolicy) =>
+        request<{ policy: VaultLockPolicy }>("/lock-policy", "PATCH", {
+            policy,
+        }),
+    /**
+     * What this browser is told while the vault is locked and it has no
+     * account key: whether a PIN exists for this browser and where the
+     * attempt budget stands. No ciphertext.
+     */
+    securityState: (device: string) =>
+        request<{
+            pin: Omit<VaultPinStatus, "device"> & {
+                configured: boolean;
+                /** The name of this browser's record, so it can be replaced or
+                 * deleted; it is a tag of the PIN, useless without it. */
+                pinName?: string;
+            };
+            runtime: VaultRuntimeState;
+        }>(
+            `/security?device=${encodeURIComponent(device)}`,
+        ),
+    /**
+     * Files this browser, with the administrator session as the proof. Sent with
+     * the session header, so the Worker knows the caller really signed in and
+     * does not have to trust the name alone.
+     */
+    registerDevice: (identity: {
+        device: string;
+        marker: string;
+        torig: CipherBox;
+    }) =>
+        request<{ device: unknown; runtime: VaultRuntimeState }>(
+            "/unlock",
+            "POST",
+            { account: identity.device, ...identity },
+            { "x-auth-workers-session": "admin" },
+        ),
+    /**
+     * Reads a PIN record by its tag. The record's `gen` is rotated on every
+     * call, so one record is one guess: the next guess needs the next answer.
+     */
+    readPin: (device: string, tag: string) =>
+        request<VaultPinBox>("/pin", "POST", { device, tag }),
+    /**
+     * Writes the PIN record. Without a session this costs one value check on
+     * the device record before the box is accepted.
+     */
+    writePin: (
+        device: string,
+        name: string,
+        torig: { ciphertext: string; nonce: string },
+        kdf: { salt: string; iterations: number },
+        box: VaultPinBox,
+    ) =>
+        request<VaultPinWriteResult>("/pin", "PUT", {
+            device,
+            name,
+            torig,
+            kdf,
+            pin: box,
+        }),
+    /** Turns PIN unlock off for this browser. */
+    deletePin: (device: string, name: string) =>
+        request<{ configured: false }>("/pin", "DELETE", { device, name }),
+    /**
+     * Everything a locked browser needs after proving the account password in
+     * the session endpoint: the envelope, the PIN box and the runtime state.
+     */
+    unlockContext: (device: string, account: string) =>
+        request<VaultUnlockContext>("/unlock", "POST", { device, account }),
+    /**
+     * Records that this browser unlocked, or locked by hand. The Worker stores
+     * `masterOnly` and derives `lockAt` from the policy, so the deadline is not
+     * something a tab can forget or extend.
+     */
+    setUnlockState: (device: string, state: Partial<VaultKeepState>) =>
+        request<VaultRuntimeState>("/unlock", "PUT", { device, ...state }),
+    /**
+     * Proactive lock: KV marks this browser `masterOnly`, so the PIN is refused
+     * until the master password has been used again — even after a reload.
+     */
+    lockNow: (device: string) =>
+        request<VaultRuntimeState>("/unlock", "PUT", {
+            device,
+            unlocked: false,
+            masterOnly: true,
         }),
     updateMetadata: (patch: VaultMetadata) =>
         request<VaultMetadata>("/meta", "PATCH", patch),

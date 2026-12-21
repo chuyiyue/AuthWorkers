@@ -71,6 +71,11 @@ interface VaultCodeCardProps {
     isAdvancing: boolean;
 }
 
+/**
+ * The source marks for one code. One source draws one mark exactly where it used
+ * to be; two or more draw them together, so a merged card shows that both
+ * sources hold this code without hiding which one is being edited.
+ */
 const progressColor = "#722ed1";
 const progressWarningColor = "#ffa500";
 
@@ -82,7 +87,7 @@ type CopyStatus = "copied" | "failed";
 export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
     entry,
     sourceIds,
-    sharedCount = 1,
+    sharedCount = 0,
     timeOffset,
     onEdit,
     onDelete,

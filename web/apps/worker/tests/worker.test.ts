@@ -45,6 +45,13 @@ const fetchWorker = async (
 
 const readonlyCapabilities = capabilities;
 
+/**
+ * Flags that ship enabled. Each one is a reviewed change with its acceptance
+ * evidence recorded in `enableWhen` and in `docs/upstream-audit.md`; the
+ * environment must never add to this list, so every other flag stays `false`.
+ */
+const onByDefault = ["kvVault", "enteCrossOriginPasskey"];
+
 describe("GET /api/v1/health", () => {
     it("returns the success envelope with no sensitive information", async () => {
         const response = await fetchWorker("/api/v1/health");
@@ -100,15 +107,18 @@ describe("GET /api/v1/config", () => {
         expect(body.data.allowRegistration).toBe(false);
     });
 
-    it("enables only the KV vault and documents every enableWhen condition", async () => {
+    it("enables only the reviewed flags and documents every enableWhen condition", async () => {
         const response = await fetchWorker("/api/v1/config");
         const body = (await response.json()) as { data: ConfigData };
 
         const entries = Object.entries(body.data.capabilities);
         expect(entries.length).toBeGreaterThan(0);
 
+        // The vault is on by default and the passkey hand-off is on because its
+        // upstream support was verified in source; everything else stays behind
+        // its documented evidence gate.
         for (const [name, flag] of entries) {
-            expect(flag.enabled, name).toBe(name === "kvVault");
+            expect(flag.enabled, name).toBe(onByDefault.includes(name));
             expect(
                 typeof flag.enableWhen,
                 `${name} must document enableWhen`,
@@ -135,8 +145,11 @@ describe("GET /api/v1/config", () => {
         });
         const body = (await response.json()) as { data: ConfigData };
 
+        // Setting an environment variable never turns a flag on: the answer is
+        // exactly what the capability module declares.
         for (const [name, flag] of Object.entries(body.data.capabilities)) {
-            expect(flag.enabled).toBe(name === "kvVault");
+            expect(flag.enabled).toBe(readonlyCapabilities[name]?.enabled ?? false);
+            expect(flag.enabled, name).toBe(onByDefault.includes(name));
         }
         expect(body.data.allowRegistration).toBe(true);
     });

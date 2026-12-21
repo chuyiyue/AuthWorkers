@@ -1,9 +1,9 @@
 import {
-    ViewOffIcon,
-    ViewIcon,
-    Tick02Icon,
     Alert02Icon,
     InformationCircleIcon,
+    Tick02Icon,
+    ViewIcon,
+    ViewOffIcon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -23,10 +23,14 @@ import {
     islandControlLight,
     islandSurfaceLight,
 } from "../AuthLayout";
-import { InfoHint } from "./primitives";
 import type { ExportFormatID, FormatOption } from "./export-formats";
 import { formatLabelKey } from "./export-formats";
-import { minBackupPasswordLength, passwordScore, strengthLabels } from "./password-strength";
+import {
+    minBackupPasswordLength,
+    passwordScore,
+    strengthLabels,
+} from "./password-strength";
+import { InfoHint } from "./primitives";
 
 /**
  * The pieces the export, backup and restore panels share.
@@ -72,14 +76,27 @@ export const ActionStatusLine: React.FC<{ status: ActionStatus }> = ({
         >
             <Box
                 aria-hidden
-                sx={{ display: "flex", mt: "1px", color: palette, flexShrink: 0 }}
+                sx={{
+                    display: "flex",
+                    mt: "1px",
+                    color: palette,
+                    flexShrink: 0,
+                }}
             >
                 {status.state == "working" ? (
                     <CircularProgress size={12} color="inherit" />
                 ) : status.state == "success" ? (
-                    <HugeiconsIcon icon={Tick02Icon} size={14} strokeWidth={2.2} />
+                    <HugeiconsIcon
+                        icon={Tick02Icon}
+                        size={14}
+                        strokeWidth={2.2}
+                    />
                 ) : status.state == "failed" ? (
-                    <HugeiconsIcon icon={Alert02Icon} size={14} strokeWidth={2} />
+                    <HugeiconsIcon
+                        icon={Alert02Icon}
+                        size={14}
+                        strokeWidth={2}
+                    />
                 ) : (
                     <HugeiconsIcon
                         icon={InformationCircleIcon}
@@ -153,10 +170,10 @@ export const ActionButton: React.FC<ActionButtonProps> = ({
 
 // ---------------------------------------------------------------- headings
 
-export const GroupLabel: React.FC<{
-    title: string;
-    hint?: string;
-}> = ({ title, hint }) => (
+export const GroupLabel: React.FC<{ title: string; hint?: string }> = ({
+    title,
+    hint,
+}) => (
     <Stack direction="row" sx={{ gap: 0.5, alignItems: "center" }}>
         <Typography sx={{ fontSize: 13, fontWeight: 700, lineHeight: "20px" }}>
             {title}
@@ -264,7 +281,9 @@ export const FormatRow: React.FC<FormatRowProps> = ({
             borderRadius: "10px",
             border: "1px solid",
             borderColor: checked ? "accent.main" : "stroke.faint",
-            backgroundColor: checked ? "rgba(150, 16, 214, 0.05)" : "transparent",
+            backgroundColor: checked
+                ? "rgba(150, 16, 214, 0.05)"
+                : "transparent",
             cursor: disabled ? "not-allowed" : "pointer",
             opacity: disabled ? 0.75 : 1,
             ...theme.applyStyles("dark", {
@@ -293,7 +312,10 @@ export const FormatRow: React.FC<FormatRowProps> = ({
                     {label}
                 </Typography>
                 {tag && (
-                    <Box component="span" sx={plaintext ? plaintextTagSx : tagSx}>
+                    <Box
+                        component="span"
+                        sx={plaintext ? plaintextTagSx : tagSx}
+                    >
                         {tag}
                     </Box>
                 )}
@@ -312,7 +334,10 @@ export const FormatRow: React.FC<FormatRowProps> = ({
                 </Typography>
             )}
             {disabledReason && (
-                <Stack direction="row" sx={{ gap: 0.5, alignItems: "flex-start" }}>
+                <Stack
+                    direction="row"
+                    sx={{ gap: 0.5, alignItems: "flex-start" }}
+                >
                     <Box
                         aria-hidden
                         sx={{ display: "flex", mt: "1px", color: "text.faint" }}
@@ -436,7 +461,10 @@ export const PasswordField: React.FC<PasswordFieldProps> = ({
                 },
                 input: {
                     endAdornment: (
-                        <Stack direction="row" sx={{ gap: 0.25, alignItems: "center" }}>
+                        <Stack
+                            direction="row"
+                            sx={{ gap: 0.25, alignItems: "center" }}
+                        >
                             {endAdornment}
                             <FocusVisibleButton
                                 color="secondary"
@@ -667,17 +695,27 @@ export const EntrySelectionList: React.FC<EntrySelectionListProps> = ({
                                 </Typography>
                                 <Stack
                                     direction="row"
-                                    sx={{ gap: 0.5, alignItems: "center", flexWrap: "wrap" }}
+                                    sx={{
+                                        gap: 0.5,
+                                        alignItems: "center",
+                                        flexWrap: "wrap",
+                                    }}
                                 >
                                     <Typography
                                         component="span"
-                                        sx={{ fontSize: 11, color: "text.faint" }}
+                                        sx={{
+                                            fontSize: 11,
+                                            color: "text.faint",
+                                        }}
                                     >
                                         {entry.sourceLabel} ·{" "}
                                         {entry.type.toUpperCase()}
                                     </Typography>
                                     {entry.trashed && (
-                                        <Box component="span" sx={plaintextTagSx}>
+                                        <Box
+                                            component="span"
+                                            sx={plaintextTagSx}
+                                        >
                                             {t("aw_export_entry_trashed")}
                                         </Box>
                                     )}
@@ -763,9 +801,7 @@ const strengthBarSx = (score: number) => (theme: Theme) => ({
         borderRadius: 3,
         backgroundColor: ["#dc2626", "#f79009", "#9610d6", "#039855"][score],
     },
-    ...theme.applyStyles("dark", {
-        backgroundColor: islandControlDark,
-    }),
+    ...theme.applyStyles("dark", { backgroundColor: islandControlDark }),
 });
 
 export const secondaryButtonSx = (theme: Theme) => ({
@@ -826,4 +862,4 @@ const smallButtonSx = (theme: Theme) => ({
     }),
 });
 
-export { smallButtonSx, fieldSx, tagSx, plaintextTagSx, visuallyHidden };
+export { fieldSx, plaintextTagSx, smallButtonSx, tagSx, visuallyHidden };

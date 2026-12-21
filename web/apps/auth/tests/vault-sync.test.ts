@@ -279,3 +279,54 @@ test("a single legacy target still syncs when the list is absent", async () => {
     });
     expect((await f.syncNow()).log[0]?.action).toBe("create");
 });
+
+test("counts only applied Ente changes in the four result categories", async () => {
+    const f = fixture(false);
+    f.remote("updated", "Before");
+    f.remote("deleted", "Before");
+    f.remote("trashed", "Before");
+    expect((await f.syncNow()).counts).toEqual({
+        added: 3,
+        updated: 0,
+        deleted: 0,
+        trashed: 0,
+    });
+    f.remote("added", "New");
+    f.remote("updated", "After");
+    f.remote("trashed", "In trash", true);
+    f.ente.set("deleted", { id: "deleted", version: 10, deleted: true });
+    f.ente.set("unmapped", { id: "unmapped", version: 11, deleted: true });
+    expect((await f.syncNow()).counts).toEqual({
+        added: 1,
+        updated: 1,
+        deleted: 1,
+        trashed: 1,
+    });
+    expect((await f.syncNow()).counts).toEqual({
+        added: 0,
+        updated: 0,
+        deleted: 0,
+        trashed: 0,
+    });
+});
+
+test("does not import a row that a local entry already sends to this source", async () => {
+    // The entry targets this account, so the account's copy of the same row is
+    // the destination of that entry. Importing it again would create a second
+    // row pointing back at the first: a nested copy.
+    const f = fixture();
+    f.add();
+    f.edit({ syncDestinationIds: ["fixture-source"] });
+    const result = await f.syncNow();
+    expect(f.write).toHaveBeenCalledTimes(1);
+    const created = f.write.mock.lastCall?.[0];
+    expect(created?.kind).toBe("create");
+    const mapped = [...f.kv.values()].filter(
+        ({ entry }) => entry.enteEntityId === "exported",
+    );
+    expect(mapped).toHaveLength(1);
+    expect(result.counts.added).toBe(0);
+    // A second run must not add a copy either.
+    await f.syncNow();
+    expect(f.kv.size).toBe(1);
+});

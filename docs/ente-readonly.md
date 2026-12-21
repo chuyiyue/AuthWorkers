@@ -28,10 +28,10 @@ flowchart TD
 | 会话有效性与 401 | 已接通（代码层），待真实账号验收 | 共享 `services/session.ts` 经 WASM 查询 `/users/session-validity/v2`，识别失效或密码变化。原 Auth 页对 401 提示过期。新读服务对密钥及 diff 的 401 返回 `session-expired`。上游无独立 refresh 契约，`enteSessionRefresh` 禁用。 |
 | 退出 | 已接通（上游代码层），待真实账号验收 | Auth `account-keys.ts` 从标签页会话解封主密钥，`authenticated-session.ts` 缓存 WASM 会话。 `authLogout` 清除它并调用 `accountLogout`，后者尝试 POST `/users/logout`，清理会话、本地和 KVDB。集成层须在退出时同时中止读取并丢弃内存凭据及视图。 |
 | 自定义域/API origin | 被 flag 禁用，待生产边缘验收 | `ente-base/origins.ts` 默认 `https://api.ente.com`，上游支持 KV 的 `apiOrigin` 和构建环境 `NEXT_PUBLIC_ENTE_ENDPOINT`。新 Cloud reader 校验请求目标为官方 API origin，禁止重定向。Museum 源码处理预检并回显 Origin，生产边缘尚未验证。浏览器 fetch 对预检失败和常见网络错误都可能报告 TypeError，界面提示两种可能。 |
-| Accounts Passkey 跳转 | 被 flag 禁用 | 上游使用服务返回的 `accountsUrl` 生成 `/passkeys/verify` 跳转，带当前页面的 `/passkeys/finish` 回调。官方 Accounts 校验回调协议和主机，`auth.oonn.me` 不在生产允许范围。集成 UI 须隐藏入口，服务端要求 Passkey 时应停止该登录并显示域名限制。共享上游页面仍含原有跳转，不能直接用作已禁用 Passkey 的 Workers 登录入口。 |
+| Accounts Passkey 交接 | 已启用（轮询交接） | 上游默认跳转 `accountsUrl/passkeys/verify` 并带 `/passkeys/finish` 回调，官方 Accounts 的主机白名单不含 `auth.oonn.me`，所以本站改走官方 `pollOnly` 分支：在 `accounts.ente.io` 完成 assertion 后，用 `GET /users/two-factor/passkeys/get-token` 取回结果，令牌不进 URL。实现见 `apps/auth/src/services/auth-workers/ente-passkey-handoff.ts` 与 `EntePasskeyHandoff.tsx`。真实账号验收待补。 |
 | Workers 内存登录 | 待集成及真实账号验收 | 现有共享页面调用 `saveAuthToken` 写浏览器 KV，部分路径还保存本地账户信息。集成应复用共享验证服务或 WASM，将已完成全部验证的凭据交给内存登录控制器，避免进入上游持久化路径。 |
 
-Worker 配置中的 `enteCloudCustomOrigin`、`enteCloudRead`、`enteIncrementalSync`、`enteSessionRefresh`、`enteWrite`、`enteDelete`、`enteCrossOriginPasskey` 均为 `false`。
+Worker 配置中的 `enteCloudCustomOrigin`、`enteCloudRead`、`enteIncrementalSync`、`enteSessionRefresh`、`enteWrite`、`enteDelete` 均为 `false`；`enteCrossOriginPasskey` 已开启，只走官方轮询交接，真实账号验收待补（见 `upstream-audit.md` 的「Passkey 二次验证」）。
 
 ## 集成接口
 

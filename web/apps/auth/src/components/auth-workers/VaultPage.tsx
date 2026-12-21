@@ -6,13 +6,17 @@ import {
 import type { VaultEntry } from "@/services/auth-workers/vault/types";
 import {
     advanceHotpCounter,
+    applyLockPolicy,
     deleteVaultEntry,
     getUiSettings,
     getVaultStatusIfAvailable,
     isUnlocked,
     lock,
+    lockForReason,
+    pinAvailableNow,
     prepareVault,
     updateVaultEntry,
+    whyLocked,
     type VaultEntryInput,
     type VaultStatus,
 } from "@/services/auth-workers/vault/ui-session";
@@ -74,6 +78,8 @@ const VaultPage: React.FC = () => {
     const [view, setView] = useState<View>("loading");
     const [, setStatus] = useState<VaultStatus | undefined>();
     const [unlockFailed, setUnlockFailed] = useState(false);
+    const [pinAvailable, setPinAvailable] = useState(false);
+    const [masterOnly, setMasterOnly] = useState(false);
     const [entries, setEntries] = useState<VaultEntry[]>([]);
     const [loadError, setLoadError] = useState(false);
     const [section, setSection] = useState<"codes" | "trash" | "sync">("codes");
@@ -116,6 +122,8 @@ const VaultPage: React.FC = () => {
                 if (cancelled) return;
                 setStatus(prepared.status);
                 setUnlockFailed(prepared.unlockFailed);
+                setPinAvailable(prepared.pinAvailable);
+                setMasterOnly(prepared.masterOnly);
                 if (!prepared.status?.initialized) {
                     setView("uninitialized");
                     return;
@@ -146,8 +154,7 @@ const VaultPage: React.FC = () => {
 
     const submitEntry = useCallback(
         async (input: VaultEntryInput, targets: string[]) => {
-            const password = isUnlocked();
-            if (!password) {
+            if (!isUnlocked()) {
                 setSubmission({
                     status: "failed",
                     message: t("aw_vault_error_locked"),
@@ -277,6 +284,25 @@ const VaultPage: React.FC = () => {
         }
     }, []);
 
+    // The hidden-tab rule is a page-level event: the session module exposes the
+    // decision so the rule and its storage stay in one place.
+    useEffect(() => {
+        if (!isUnlocked()) return;
+        const onVisibility = () => {
+            if (document.visibilityState != "hidden") return;
+            void applyLockPolicy().then(async () => {
+                if (isUnlocked()) return;
+                setMasterOnly(whyLocked() == "manual");
+                setPinAvailable(await pinAvailableNow());
+                setMasterOnly(whyLocked() == "manual");
+                setView("locked");
+            });
+        };
+        document.addEventListener("visibilitychange", onVisibility);
+        return () =>
+            document.removeEventListener("visibilitychange", onVisibility);
+    }, [view]);
+
     useEffect(() => {
         if (!banner) return;
         const timeout = setTimeout(() => setBanner(undefined), 3000);
@@ -366,6 +392,12 @@ const VaultPage: React.FC = () => {
                         setForm({ mode: "add" });
                     }}
                     onSettings={() => void router.push("/settings")}
+                    onLock={() => {
+                        void lockForReason("manual");
+                        setMasterOnly(true);
+                        setPinAvailable(false);
+                        setView("locked");
+                    }}
                     onLogout={() => {
                         lock();
                         void logout();
@@ -396,6 +428,8 @@ const VaultPage: React.FC = () => {
                     ) : view == "locked" ? (
                         <VaultLocked
                             warnVaultPasswordDiffers={unlockFailed}
+                            pinAvailable={pinAvailable}
+                            masterOnly={masterOnly}
                             onUnlocked={() => {
                                 setUnlockFailed(false);
                                 setView("list");
@@ -599,8 +633,9 @@ const VaultToolbar: React.FC<{
     section: "codes" | "trash" | "sync";
     onSection: (section: "codes" | "trash" | "sync") => void;
     onSettings: () => void;
+    onLock: () => void;
     onLogout: () => void;
-}> = ({ onAdd, section, onSection, onSettings, onLogout }) => {
+}> = ({ onAdd, section, onSection, onSettings, onLock, onLogout }) => {
     const [adding, setAdding] = useState(false);
     return (
         <Stack
@@ -677,6 +712,7 @@ const VaultToolbar: React.FC<{
                 section={section}
                 onSection={onSection}
                 onSettings={onSettings}
+                onLock={onLock}
                 onLogout={onLogout}
             />
         </Stack>
@@ -705,12 +741,14 @@ const VaultSectionMenu: React.FC<{
     section: "codes" | "trash" | "sync";
     onSection: (section: "codes" | "trash" | "sync") => void;
     onSettings: () => void;
+    onLock: () => void;
     onLogout: () => void;
-}> = ({ section, onSection, onSettings, onLogout }) => (
+}> = ({ section, onSection, onSettings, onLock, onLogout }) => (
     <AppMenu
         onDataSources={onSettings}
         onExport={onSettings}
         onAbout={onSettings}
+        onLock={onLock}
         onLogout={onLogout}
         extra={[
             // Selecting the active section returns to the list, so the menu is

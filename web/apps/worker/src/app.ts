@@ -1,8 +1,13 @@
 import { createVaultHandler, type VaultKV } from "./vault";
 import { Hono } from "hono";
 import { createLogin, sameOrigin, unauthorized } from "./login";
-import { parsePasswordHash } from "./password";
+import { PASSWORD_ITERATIONS, base64, parsePasswordHash } from "./password";
 import { readSession, sessionCookie } from "./session";
+import {
+    forgetPassword,
+    provesPassword,
+    rememberPassword,
+} from "./auth-session";
 import { snapshotCapabilities } from "./capabilities";
 import {
     API_VERSION,
@@ -134,11 +139,44 @@ const handleApi = async (
         if (loginRequest && !sameOrigin(request)) {
             return jsonResponse(failure("FORBIDDEN", "Same-origin request required"), 403);
         }
-        if (loginRequest && hash && secret) return login(request, username, hash, secret);
+        if (loginRequest && hash && secret) {
+            const response = await login(request, username, hash, secret);
+            // Only after a proven password: the record that lets the session
+            // endpoint hand it back later cannot be created by guessing.
+            if (response.ok && env.AUTH_KV)
+                await rememberLogin(request, env.AUTH_KV).catch(
+                    () => undefined,
+                );
+            return response;
+        }
 
         const session = hash && secret && await readSession(request, username, secret);
         if (!session) return jsonResponse(unauthorized(), 401);
-        if (path === "/auth/session" && method === "GET") return jsonResponse(success(session), 200);
+        if (path === "/auth/session" && method === "GET") {
+            // The vault keeps nothing in the browser, so a reload has to be able
+            // to re-derive the account key again, and that key comes from the
+            // administrator password. The session is allowed to hand it back
+            // exactly when the caller can prove it already knows it; a stolen or
+            // replayed cookie alone proves nothing. The response is `no-store`
+            // and the value never reaches a log.
+            const proof = request.headers.get("x-auth-workers-proof");
+            const account =
+                proof === null
+                    ? undefined
+                    : await provesPassword(env.AUTH_KV, proof).catch(
+                          () => undefined,
+                      );
+            return jsonResponse(
+                success({
+                    ...session,
+                    ...(account && {
+                        password: proof,
+                        kdf: account.kdf,
+                    }),
+                }),
+                200,
+            );
+        }
         if (logoutRequest) {
             if (!sameOrigin(request)) {
                 return jsonResponse(failure("FORBIDDEN", "Same-origin request required"), 403);
@@ -154,6 +192,9 @@ const handleApi = async (
                 );
                 if (!cleanup.ok) return cleanup;
             }
+            // The password record goes with the session: a replayed cookie must
+            // not be able to talk a reload back into the vault.
+            await forgetPassword(env.AUTH_KV).catch(() => undefined);
             const response = jsonResponse(success({}), 200);
             response.headers.set("Set-Cookie", sessionCookie("", 0));
             return response;
@@ -176,6 +217,25 @@ const handleApi = async (
 
     return app.fetch(request, env, ctx);
 };
+
+/**
+ * Stores the password that just signed in, so a reload can ask the session
+ * endpoint for it. The body was already validated by `login`, so the parse here
+ * only has to agree with it.
+ */
+async function rememberLogin(
+    request: Request,
+    kv: NonNullable<WorkerEnv["AUTH_KV"]>,
+) {
+    const raw = await request.clone().text();
+    const body = JSON.parse(raw) as { password?: unknown };
+    if (typeof body.password !== "string" || body.password.length > 1024)
+        return;
+    return await rememberPassword(kv, body.password, {
+        salt: base64(crypto.getRandomValues(new Uint8Array(16))),
+        iterations: PASSWORD_ITERATIONS,
+    });
+}
 
 const jsonResponse = (body: unknown, status: number): Response =>
     new Response(JSON.stringify(body), {

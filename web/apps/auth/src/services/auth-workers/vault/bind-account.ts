@@ -1,5 +1,6 @@
 import { updateSavedLocalUser } from "ente-accounts/services/accounts-db";
 import { removeAuthToken } from "ente-base/token";
+import type { SourceMode } from "./types";
 import {
     getProviders,
     isUnlocked,
@@ -9,11 +10,21 @@ import {
 } from "./vault-session";
 
 let bindingRequested = false;
-export const requestEnteBinding = () => {
+let bindingMode: SourceMode = "display";
+export const requestEnteBinding = (mode: SourceMode = "display") => {
     bindingRequested = true;
+    bindingMode = mode;
 };
 export const isEnteBindingRequested = () => bindingRequested;
 
+/**
+ * Link the just-signed-in Ente account to the vault.
+ *
+ * The caller picks the mode before signing in, because the choice decides
+ * whether this account's codes are copied into the vault at all. `display`
+ * shows them straight from Ente and never writes a KV copy; `mirror` copies
+ * them into this account's own KV partition on each sync.
+ */
 export async function bindVerifiedEnteAccount(
     accountId: number,
     email: string,
@@ -37,7 +48,12 @@ export async function bindVerifiedEnteAccount(
     ).join("");
     const id = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
     if (!getProviders().some((provider) => provider.id === id)) {
-        await saveEnteProvider({ id, displayName: email });
+        await saveEnteProvider({
+            id,
+            displayName: email,
+            disconnected: false,
+            mode: bindingMode,
+        });
     }
     await saveEnteSession(id, { token, masterKey });
     await removeAuthToken();

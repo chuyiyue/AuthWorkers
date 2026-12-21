@@ -12,6 +12,7 @@ export const enteSessionSync = { verifiedAgainstEnte: false } as const;
 export interface EnteRestoration {
     status: "restored" | "expired" | "revoked" | "never-bound" | "error";
     syncEnabled?: boolean;
+    failure?: "decrypt" | "vault";
     message?: string;
     syncResult?: Awaited<
         ReturnType<ReturnType<typeof createVaultEnteSync>["syncNow"]>
@@ -60,13 +61,19 @@ export function createEnteSessionStore(
         const box = state.enabled ? state.box : null;
         const syncEnabled = state.enabled;
         if (!box) return { status: "never-bound", syncEnabled };
-        const binding = await decryptEnteBinding(box, vaultId, sourceId, key);
+        let binding: EnteBinding;
+        try {
+            binding = await decryptEnteBinding(box, vaultId, sourceId, key);
+        } catch {
+            check(sourceId);
+            return { status: "error", syncEnabled, failure: "decrypt" };
+        }
         check(sourceId);
         if (binding.expiresAt !== undefined && binding.expiresAt <= Date.now())
             return {
                 status: "expired",
+                message: "Ente Auth 会话已过期，请重新绑定",
                 syncEnabled,
-                message: "Ente 会话已过期，请重新绑定。",
             };
 
         const abort = new AbortController();
@@ -80,11 +87,7 @@ export function createEnteSessionStore(
                 if (combined.aborted || !isHTTP401Error(error)) return;
                 revoked = true;
                 stop(sourceId);
-                states.set(sourceId, {
-                    status: "revoked",
-                    syncEnabled,
-                    message: "Ente 已拒绝此会话，请重新绑定。",
-                });
+                states.set(sourceId, { status: "revoked", syncEnabled });
             },
         );
         engines.set(sourceId, { abort, engine });
@@ -92,15 +95,8 @@ export function createEnteSessionStore(
             if (!revoked) throw error;
             return undefined;
         });
-        check(sourceId);
-        if (revoked) return states.get(sourceId)!;
-        if (!syncResult || syncResult.state === "error")
-            return {
-                status: "error",
-                syncEnabled,
-                message: "无法恢复 Ente 会话，请重试。",
-                syncResult,
-            };
+        const restored = states.get(sourceId);
+        if (restored) return restored;
         return { status: "restored", syncEnabled, syncResult };
     }
 
@@ -112,10 +108,7 @@ export function createEnteSessionStore(
                     result = await restore(id);
                 } catch {
                     check(id);
-                    result = {
-                        status: "error",
-                        message: "无法恢复 Ente 会话，请重试。",
-                    };
+                    result = { status: "error", failure: "vault" };
                 }
                 states.set(id, result);
                 return result;

@@ -10,6 +10,7 @@ import { apiURL } from "ente-base/origins";
 import { ensureString } from "ente-utils/ensure";
 import { nullToUndefined } from "ente-utils/transform";
 import { z } from "zod";
+import { EnteReadError } from "./auth-workers/sync/failure";
 
 export interface AuthCodesAndTimeOffset {
     codes: Code[];
@@ -26,17 +27,30 @@ const requestAuthenticator = async (
     options?: AuthenticatorReadOptions,
     query?: Record<string, number>,
 ) => {
-    const url = await apiURL(path, query);
-    if (options && new URL(url).origin !== "https://api.ente.com")
-        throw new Error("Ente Cloud read requires the official API origin");
-    return options
-        ? fetch(url, {
-              headers: options.headers,
-              signal: options.signal,
-              cache: "no-store",
-              redirect: "error",
-          })
-        : fetch(url, { headers: await authenticatedRequestHeaders() });
+    if (!options)
+        return fetch(await apiURL(path, query), {
+            headers: await authenticatedRequestHeaders(),
+        });
+
+    // A Workers Ente Auth binding always belongs to the official API.
+    const url = new URL(path, "https://api.ente.com");
+    for (const [name, value] of Object.entries(query ?? {}))
+        url.searchParams.set(name, String(value));
+    try {
+        return await fetch(url, {
+            headers: options.headers,
+            signal: options.signal,
+            cache: "no-store",
+            redirect: "error",
+            credentials: "omit",
+            mode: "cors",
+        });
+    } catch (error) {
+        options.signal.throwIfAborted();
+        if (error instanceof TypeError)
+            throw new EnteReadError({ kind: "network" });
+        throw error;
+    }
 };
 
 export const getAuthenticatorKey = async (
@@ -44,7 +58,13 @@ export const getAuthenticatorKey = async (
     options?: AuthenticatorReadOptions,
 ) => {
     const remote = await getAuthenticatorEntityKey(options);
-    return remote ? decryptAuthenticatorKey(remote, masterKey) : null;
+    if (!remote) return null;
+    if (!options) return decryptAuthenticatorKey(remote, masterKey);
+    try {
+        return await decryptAuthenticatorKey(remote, masterKey);
+    } catch {
+        throw new EnteReadError({ kind: "decrypt" });
+    }
 };
 
 export const getAuthCodesAndTimeOffset = async (
@@ -122,6 +142,34 @@ interface AuthenticatorEntityDiffResult {
     tombstones: { id: string; updatedAt: number }[];
 }
 
+/**
+ * One page of the diff, for callers that own the cursor loop.
+ *
+ * The blocking variant below walks every page before returning; a caller that
+ * needs the whole account plus a per-page count (the vault sync) pages itself
+ * through this instead.
+ */
+export interface AuthenticatorEntityDiffPage {
+    diff: z.infer<typeof RemoteAuthenticatorEntityChange>[];
+    timestamp: number | undefined;
+}
+
+export const authenticatorEntityDiffPage = async (
+    options: AuthenticatorReadOptions,
+    cursor: { sinceTime: number; limit: number },
+): Promise<AuthenticatorEntityDiffPage> => {
+    const res = await requestAuthenticator(
+        "/authenticator/entity/diff",
+        options,
+        cursor,
+    );
+    if (!res.ok) throw new HTTPError(res);
+    const { diff, timestamp } = AuthenticatorEntityDiffResponse.parse(
+        await res.json(),
+    );
+    return { diff, timestamp };
+};
+
 export const authenticatorEntityDiff = async (
     authenticatorKey: string,
     options?: AuthenticatorReadOptions,
@@ -143,6 +191,7 @@ export const authenticatorEntityDiff = async (
     >();
     const deletedIDs = new Map<string, number>();
     let sinceTime = 0;
+    let limit = authenticatorEntityDiffBatchSize;
 
     let timeOffset: number | undefined = undefined;
 
@@ -150,7 +199,7 @@ export const authenticatorEntityDiff = async (
         const res = await requestAuthenticator(
             "/authenticator/entity/diff",
             options,
-            { sinceTime, limit: authenticatorEntityDiffBatchSize },
+            { sinceTime, limit },
         );
         if (options) {
             if (!res.ok) throw new HTTPError(res);
@@ -186,6 +235,10 @@ export const authenticatorEntityDiff = async (
                 });
             }
         }
+        // A short page is the last page with rows, so the next read only needs
+        // to confirm the tail: ask for exactly that many rows. The cursor never
+        // moves backwards, which is what the guard below enforces.
+        if (diff.length < limit) limit = diff.length;
         if (sinceTime <= previousSinceTime)
             throw new Error("Auth sync cursor did not advance");
     }

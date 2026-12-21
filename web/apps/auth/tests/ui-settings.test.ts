@@ -1,4 +1,4 @@
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createVaultEnvelope } from "../src/services/auth-workers/vault/crypto";
 import type { CipherBox } from "../src/services/auth-workers/vault/types";
 import {
@@ -13,6 +13,20 @@ import {
     setPendingPassword,
     unlock,
 } from "../src/services/auth-workers/vault/vault-session";
+
+/**
+ * The unlock installs the idle-lock watcher, which touches `window` and
+ * `document`; this suite only exercises the settings round-trip, so the two are
+ * stubbed per test rather than mounted. `afterEach` unstubs everything, so the
+ * stub has to be reinstalled for each test.
+ */
+beforeEach(() => {
+    vi.stubGlobal("window", {
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+    });
+    vi.stubGlobal("document", { visibilityState: "visible" });
+});
 
 const password = "synthetic settings password";
 const key = new Uint8Array(32);
