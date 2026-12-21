@@ -1,5 +1,7 @@
 # Auth Workers v0.1 构建基线
 
+> 历史说明：Auth Workers 已更名为 OnMe。
+
 上游基线为 `d4ebed04f433f44f32a8825531ff7078f348a455`。GitHub Actions 使用完整工作树和浅克隆，在 Ubuntu runner 上生成 Web Auth 静态导出。
 
 ## 复现构建

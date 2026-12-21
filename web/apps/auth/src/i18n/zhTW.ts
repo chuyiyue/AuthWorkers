@@ -1,6 +1,7 @@
 /** `zh-TW` strings added by this project. @see ./index.ts */
 export const zhTW = {
-    aw_title: "Auth Workers",
+    aw_title: "OnMe",
+    aw_welcome_to: "歡迎使用 {{brand}}",
     aw_app_description: "自架驗證碼與資料來源管理",
     aw_username: "使用者名稱",
     aw_login_title: "登入",
@@ -40,9 +41,9 @@ export const zhTW = {
     aw_about_version: "版本 {{version}}",
     aw_about_identity_title: "關於本應用程式",
     aw_about_identity_hint:
-        "Auth Workers 使用自己的品牌，不會與 Ente 官方應用程式混淆",
+        "OnMe 使用自己的品牌，不會與 Ente 官方應用程式混淆",
     aw_about_identity_body:
-        "Auth Workers 是獨立用戶端，從已綁定的 Ente 帳號讀取驗證碼並在此顯示。它並非 Ente 產品，也不由 Ente 營運",
+        "OnMe 是獨立用戶端，從已綁定的 Ente 帳號讀取驗證碼並在此顯示。它並非 Ente 產品，也不由 Ente 營運",
     aw_about_links_title: "相關連結",
     aw_about_source_code: "原始碼儲存庫",
     aw_about_upstream_project: "上游專案",

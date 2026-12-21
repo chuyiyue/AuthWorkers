@@ -13,6 +13,7 @@ import {
     upstreamProjectURL,
 } from "./brand";
 import { AuthWorkersCard, InfoHint, SectionHeader } from "./primitives";
+import { BrandLogo } from "./BrandLogo";
 import { SettingsShell } from "./SettingsShell";
 
 /**
@@ -25,13 +26,7 @@ const AboutPage: React.FC = () => (
     <SettingsShell title={t("aw_about_title")} backTo="/settings">
         <AuthWorkersCard>
             <Stack direction="row" sx={{ gap: 1.5, alignItems: "center" }}>
-                <Box
-                    component="img"
-                    src="/images/app-icons/auth-workers.svg"
-                    alt=""
-                    draggable={false}
-                    sx={{ width: 48, height: 48 }}
-                />
+                <BrandLogo size={48} />
                 <Stack sx={{ gap: 0.25 }}>
                     <Typography
                         component="h2"

@@ -1,5 +1,5 @@
 /**
- * Wrangler configuration for the Auth Workers API scaffold.
+ * Wrangler configuration for the OnMe API scaffold.
  *
  * No `routes` entry on purpose: the worker is deployed without claiming a
  * hostname, so `wrangler deploy` never detaches an existing custom domain from
@@ -30,7 +30,7 @@
     // ],
     // Worker secrets ADMIN_PASSWORD_HASH and SESSION_SECRET are injected at deployment.
     "vars": {
-        "APP_NAME": "Auth Workers",
+        "APP_NAME": "OnMe",
         "ALLOW_REGISTRATION": "false",
         "ADMIN_USERNAME": "alone"
     },

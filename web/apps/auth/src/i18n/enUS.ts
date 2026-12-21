@@ -1,6 +1,7 @@
 /** `en-US` strings added by this project. @see ./index.ts */
 export const enUS = {
-    aw_title: "Auth Workers",
+    aw_title: "OnMe",
+    aw_welcome_to: "Welcome to {{brand}}",
     aw_app_description: "Self-hosted authenticator and data source manager",
     aw_username: "Username",
     aw_login_title: "Sign in",
@@ -43,9 +44,9 @@ export const enUS = {
     aw_about_version: "Version {{version}}",
     aw_about_identity_title: "About this app",
     aw_about_identity_hint:
-        "Auth Workers keeps its own brand so it is never mistaken for the official Ente app",
+        "OnMe keeps its own brand so it is never mistaken for the official Ente app",
     aw_about_identity_body:
-        "Auth Workers is an independent client that reads OTP codes from a bound Ente account and shows them here. It is not an Ente product and is not operated by Ente",
+        "OnMe is an independent client that reads OTP codes from a bound Ente account and shows them here. It is not an Ente product and is not operated by Ente",
     aw_about_links_title: "Links",
     aw_about_source_code: "Source code",
     aw_about_upstream_project: "Upstream project",

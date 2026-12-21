@@ -1,5 +1,7 @@
 # Ente Auth 上游审查
 
+> 历史说明：Auth Workers 已更名为 OnMe。
+
 审查日期为 2026 年 12 月 21 日，时间均为新加坡时间。以下源码路径均相对于 `/data/workspace/auth-workers/upstream`。`git rev-parse HEAD` 返回 `d4ebed04f433f44f32a8825531ff7078f348a455`，分支为 `main`。[固定版本](https://github.com/ente-io/ente/tree/d4ebed04f433f44f32a8825531ff7078f348a455)
 
 ## 取样与许可证
@@ -82,13 +84,13 @@ Workers Static Assets 可根据文件布局匹配无扩展名的 HTML 路径。�
 
 ## 登录、会话与解锁
 
-| 环节 | 源码证据和行为 |
-| --- | --- |
-| 登录和邮箱 | `web/apps/auth/src/pages/login.tsx` 和 `verify.tsx` 使用共享 Accounts 页。查看 `web/packages/accounts/pages/login.tsx`、`components/auth/LoginForm.tsx` 及 `pages/verify.tsx` 的 `verifyEmail`。Museum 在 `server/cmd/museum/main.go` 注册 POST `/users/ott` 和 POST `/users/verify-email`。 |
-| 密码 | `web/packages/accounts/pages/credentials.tsx` 和 `services/srp.ts` 的 `getSRPAttributes`、`verifySRP` 通过 prelogin WASM 处理 SRP。Museum 注册 GET `/users/srp/attributes`、POST `/users/srp/create-session` 和 POST `/users/srp/verify-session`。`rust/crates/accounts/src/auth/api.rs` 的 `derive_kek` 使用服务返回的盐及成本参数派生 KEK，再派生 SRP 登录子密钥；底层 Argon2id 见 `rust/crates/core/src/crypto/argon.rs`。密码解锁账户主密钥的行为亦见 [Ente Auth FAQ](https://help-content.ente.io/help/auth/faq/)。 |
-| 二次验证 | `web/packages/accounts/pages/two-factor/verify.tsx` 调用共享验证界面，Museum 注册 POST `/users/two-factor/verify`。Passkey 使用 Accounts 页及 Museum 的 `/users/two-factor/passkeys/` 下的 POST `begin`、POST `finish` 和 GET `get-token`。邮箱或密码响应按服务端要求进入二次验证，详见共享 `verify.tsx`、`credentials.tsx` 和 `services/passkey.ts`。 |
-| 会话有效性 | `web/packages/accounts/services/session.ts` 通过 WASM 检查保存的 token，Museum 注册 GET `/users/session-validity/v2`。共享检查区分有效、无效和密码变化，部分情况更新本地 SRP 属性。Auth 的 `web/apps/auth/src/pages/auth.tsx` 遇到 401 提示会话过期。未找到独立 refresh-token 续期契约。会话列表及撤销接口见 `web/packages/accounts/services/sessions.ts`。 |
-| 密钥生命周期和退出 | `web/apps/auth/src/services/account-keys.ts` 通过 `web/packages/base/session-storage.ts` 调用 WASM `decryptBox` 读取标签页的密钥封装。Auth 的 `services/authenticated-session.ts` 建立 WASM 会话缓存，`services/logout.ts` 先清除该缓存，再通过 `web/packages/accounts/services/logout.ts` 清理账户状态。远程退出为 POST `/users/logout`。扩展还有缓存和解锁状态清理。移植时应单独核对上游会话持久化行为与项目默认仅内存保存 token 的要求。 |
+| 环节               | 源码证据和行为                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 登录和邮箱         | `web/apps/auth/src/pages/login.tsx` 和 `verify.tsx` 使用共享 Accounts 页。查看 `web/packages/accounts/pages/login.tsx`、`components/auth/LoginForm.tsx` 及 `pages/verify.tsx` 的 `verifyEmail`。Museum 在 `server/cmd/museum/main.go` 注册 POST `/users/ott` 和 POST `/users/verify-email`。                                                                                                                                                                                                                             |
+| 密码               | `web/packages/accounts/pages/credentials.tsx` 和 `services/srp.ts` 的 `getSRPAttributes`、`verifySRP` 通过 prelogin WASM 处理 SRP。Museum 注册 GET `/users/srp/attributes`、POST `/users/srp/create-session` 和 POST `/users/srp/verify-session`。`rust/crates/accounts/src/auth/api.rs` 的 `derive_kek` 使用服务返回的盐及成本参数派生 KEK，再派生 SRP 登录子密钥；底层 Argon2id 见 `rust/crates/core/src/crypto/argon.rs`。密码解锁账户主密钥的行为亦见 [Ente Auth FAQ](https://help-content.ente.io/help/auth/faq/)。 |
+| 二次验证           | `web/packages/accounts/pages/two-factor/verify.tsx` 调用共享验证界面，Museum 注册 POST `/users/two-factor/verify`。Passkey 使用 Accounts 页及 Museum 的 `/users/two-factor/passkeys/` 下的 POST `begin`、POST `finish` 和 GET `get-token`。邮箱或密码响应按服务端要求进入二次验证，详见共享 `verify.tsx`、`credentials.tsx` 和 `services/passkey.ts`。                                                                                                                                                                   |
+| 会话有效性         | `web/packages/accounts/services/session.ts` 通过 WASM 检查保存的 token，Museum 注册 GET `/users/session-validity/v2`。共享检查区分有效、无效和密码变化，部分情况更新本地 SRP 属性。Auth 的 `web/apps/auth/src/pages/auth.tsx` 遇到 401 提示会话过期。未找到独立 refresh-token 续期契约。会话列表及撤销接口见 `web/packages/accounts/services/sessions.ts`。                                                                                                                                                              |
+| 密钥生命周期和退出 | `web/apps/auth/src/services/account-keys.ts` 通过 `web/packages/base/session-storage.ts` 调用 WASM `decryptBox` 读取标签页的密钥封装。Auth 的 `services/authenticated-session.ts` 建立 WASM 会话缓存，`services/logout.ts` 先清除该缓存，再通过 `web/packages/accounts/services/logout.ts` 清理账户状态。远程退出为 POST `/users/logout`。扩展还有缓存和解锁状态清理。移植时应单独核对上游会话持久化行为与项目默认仅内存保存 token 的要求。                                                                              |
 
 ## 读取、增量与官方导出
 
@@ -116,11 +118,11 @@ Roye 于 2026 年 12 月 21 日确定仓库为 `chuyiyue/AuthWorkers`，部署�
 
 免费额度按 OnSaas 账号共享，每日读 100,000 个键、写 1,000 个键、list 1,000 次，08:00 SGT 重置。Folder 和 Inkstone 已使用账号的 list/write 额度。协调员记录 Folder auth 的空 list 轮询于 12 月 19 日修复，`folder-kv` list 已降为 0，Inkstone 仍约 200 次/日；这是 12 月 20 日 50% 告警的溯源背景。该快照未提供完整账号读写总量或其他命名空间的 list 总量。[Cloudflare KV Pricing](https://developers.cloudflare.com/kv/platform/pricing/)
 
-| 操作 | Auth Workers 日估算示例 | OnSaas 叠加后及余量 |
-| --- | --- | --- |
-| 读 | 3 台设备 × 10 次同步 ×（2 个清单或检查点键 + 平均 20 个增量键）+ 40 次配置、认证及重试读取 = 700。 | 总量为现有账户读量 + 700。若预留 20% 额度，现有读量须 ≤79,300。 |
-| 写 | 30 个操作记录 + 10 个批次索引或检查点 + 20 个配置、备份及重试写入 = 60。 | 总量为现有账户写量 + 60。若预留 20%，现有写量须 ≤740。 |
-| List | 常规路径 0，显式修复或对账最多 2 次任务 × 5 页 = 10 次。 | 已知 Folder/Inkstone 基线约 200，叠加后约 210，加上其他负载才是账户总量。距硬上限约余 790，预留 20% 后其他负载预算约为 590。 |
+| 操作 | Auth Workers 日估算示例                                                                            | OnSaas 叠加后及余量                                                                                                          |
+| ---- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| 读   | 3 台设备 × 10 次同步 ×（2 个清单或检查点键 + 平均 20 个增量键）+ 40 次配置、认证及重试读取 = 700。 | 总量为现有账户读量 + 700。若预留 20% 额度，现有读量须 ≤79,300。                                                              |
+| 写   | 30 个操作记录 + 10 个批次索引或检查点 + 20 个配置、备份及重试写入 = 60。                           | 总量为现有账户写量 + 60。若预留 20%，现有写量须 ≤740。                                                                       |
+| List | 常规路径 0，显式修复或对账最多 2 次任务 × 5 页 = 10 次。                                           | 已知 Folder/Inkstone 基线约 200，叠加后约 210，加上其他负载才是账户总量。距硬上限约余 790，预留 20% 后其他负载预算约为 590。 |
 
 这些是后续启用 KV 的规划示例和建议阈值。v0.1 的静态前端及 Ente 只读路径设计为零 KV 操作；启用 KV 前应从账号指标核实峰值、重试及其他应用用量，读写余量目前未验证。常规同步按已知键读取版本化清单及有限增量，客户端保存游标、重叠补拉和按操作 ID 去重，兼顾 KV 最终一致性。禁止在启动、定时器或无新增数据时空跑 list，禁止每次同步全量扫描。异常对账和修复限于指定前缀，设置分页、每日预算和退避，达到预算时保留本地待同步操作。
 
@@ -128,19 +130,18 @@ Roye 于 2026 年 12 月 21 日确定仓库为 `chuyiyue/AuthWorkers`，部署�
 
 Roye 于 23:00 SGT 将专用 Ente 测试账号留待 v0.1 确定。真实账号解密与官方客户端对照、导出及官方往返导入验证均为 v0.1 的前置待办，须在通过相关能力验收前完成。Phase 0 未注册或登录任何 Ente 账号。证据见 `BRIEF-PHASE0.md` 补充决定三。
 
-
 下表是拟议的项目 capability flags。每项保持 `false`，待对应验收完成后再启用。
 
-| Flag | 启用条件 |
-| --- | --- |
-| `workersStaticAssetsVerified` | 完成原版构建并验证本地 Workers 的静态路由和 WASM。 |
-| `enteCloudCustomOrigin` | 用 `https://auth.oonn.me`验证浏览器 CORS 和官方的认证回调。 |
-| `enteCloudRead`、`enteIncrementalSync` | 使用专用测试账号验证官方二次验证、解密一致性、多页、删除及增量重试。 |
-| `enteSessionRefresh` | 确认上游提供续期契约并验证失效行为。 |
-| `enteWrite`、`enteDelete` | 完成双向互操作和删除验收。 |
-| `enteCrossOriginPasskey` | 确认官方支持回调与 RP 配置，并完成真实浏览器二次验证。 |
-| `enteSelfHosted` | 验证指定 Museum/Accounts 版本、端点、CORS、回调和解密。 |
-| `steamOtp` | 使用官方客户端与合成测试条目验证参数及验证码一致。 |
-| `enteOfficialExport`、`enteCompleteExport` | 验证明文及加密导出往返，并核对回收站、损坏条目及全量覆盖。 |
+| Flag                                       | 启用条件                                                             |
+| ------------------------------------------ | -------------------------------------------------------------------- |
+| `workersStaticAssetsVerified`              | 完成原版构建并验证本地 Workers 的静态路由和 WASM。                   |
+| `enteCloudCustomOrigin`                    | 用 `https://auth.oonn.me`验证浏览器 CORS 和官方的认证回调。          |
+| `enteCloudRead`、`enteIncrementalSync`     | 使用专用测试账号验证官方二次验证、解密一致性、多页、删除及增量重试。 |
+| `enteSessionRefresh`                       | 确认上游提供续期契约并验证失效行为。                                 |
+| `enteWrite`、`enteDelete`                  | 完成双向互操作和删除验收。                                           |
+| `enteCrossOriginPasskey`                   | 确认官方支持回调与 RP 配置，并完成真实浏览器二次验证。               |
+| `enteSelfHosted`                           | 验证指定 Museum/Accounts 版本、端点、CORS、回调和解密。              |
+| `steamOtp`                                 | 使用官方客户端与合成测试条目验证参数及验证码一致。                   |
+| `enteOfficialExport`、`enteCompleteExport` | 验证明文及加密导出往返，并核对回收站、损坏条目及全量覆盖。           |
 
 本阶段完成了源码审查及原版构建尝试。构建产物与部署验收仍待完成。没有创建 GitHub 仓库、部署 Cloudflare 或登录 Ente 账号。

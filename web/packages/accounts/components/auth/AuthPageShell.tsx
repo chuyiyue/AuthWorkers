@@ -13,6 +13,7 @@ import {
 } from "./styles";
 
 interface AuthBrandCopy {
+    logo?: React.ReactNode;
     headline: string;
     subtitle: string;
     bullets: readonly [string, string, string];
@@ -172,7 +173,7 @@ function BrandPanel({
             $wideGamutPrimary={presentationConfig.wideGamutPrimary}
         >
             <Wordmark size={size}>
-                <EnteLogo />
+                {brand.logo ?? <EnteLogo />}
             </Wordmark>
             <PanelCopy size={size}>
                 <PanelHeadline size={size}>{brand.headline}</PanelHeadline>

@@ -1,7 +1,8 @@
+import { appBrandName } from "@/components/auth-workers/brand";
+import { BrandLogo } from "@/components/auth-workers/BrandLogo";
 import { prettyFormatCode } from "@/utils/format";
 import { Box, Button, Stack, Typography, useTheme } from "@mui/material";
 import { decryptMetadataJSONBytes } from "ente-auth-wasm";
-import { EnteLogo } from "ente-base/components/EnteLogo";
 import React, { useEffect, useMemo, useState } from "react";
 
 interface SharedCode {
@@ -120,7 +121,7 @@ const Page: React.FC = () => {
                 padding: "20px",
             }}
         >
-            <EnteLogo />
+            <BrandLogo size={40} alt={appBrandName} />
 
             <Box sx={{ width: "min(100%, 300px)" }}>
                 {error && (
