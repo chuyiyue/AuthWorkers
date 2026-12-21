@@ -1,3 +1,7 @@
+import {
+    destinationsBlockedReason,
+    syncTargetsFor,
+} from "@/services/auth-workers/vault/destinations";
 import { getProviders } from "@/services/auth-workers/vault/vault-session";
 import {
     entryInputFrom,
@@ -26,6 +30,7 @@ import {
     Divider,
     Stack,
     TextField,
+    Tooltip,
     Typography,
     type Theme,
 } from "@mui/material";
@@ -71,7 +76,11 @@ interface VaultEntryFormProps {
     /** Existing entries, for the duplicate question when adding. */
     entries: VaultEntry[];
     submission: VaultFormSubmission;
-    onSubmit: (input: VaultEntryInput, sync: boolean, target?: string) => void;
+    /** Destinations are the multi-select answer; the entry's own source is never in it. */
+    onSubmit: (
+        input: VaultEntryInput,
+        destinations: string[],
+    ) => void;
     onCancel: () => void;
 }
 
@@ -86,8 +95,9 @@ export const VaultEntryForm: React.FC<VaultEntryFormProps> = ({
     const [fields, setFields] = useState<VaultEntryFields>(() =>
         seedFields(entry),
     );
-    const [sync, setSync] = useState(entry?.syncWithEnte ?? false);
-    const [target, setTarget] = useState(entry?.syncTargetSourceId ?? "");
+    const [selected, setSelected] = useState<string[]>(
+        entry?.syncDestinationIds ?? [],
+    );
     const [secret, setSecret] = useState(entry?.secret ?? "");
     const [secretVisible, setSecretVisible] = useState(false);
     const [secretTouched, setSecretTouched] = useState(false);
@@ -112,6 +122,16 @@ export const VaultEntryForm: React.FC<VaultEntryFormProps> = ({
     const accountError = !fields.account.trim()
         ? t("aw_vault_field_required")
         : "";
+
+    // Only sources this entry may actually write to are offered, so the picker
+    // cannot propose the entry's own source or a show-only account.
+    const providers = getProviders();
+    const destinations = entry
+        ? syncTargetsFor(entry, providers)
+        : syncTargetsFor({ sourceId: "kv" }, providers);
+    const blocked = entry
+        ? destinationsBlockedReason(entry)
+        : undefined;
 
     const isSubmitting = submission.status == "submitting";
     const canSubmit =
@@ -160,11 +180,7 @@ export const VaultEntryForm: React.FC<VaultEntryFormProps> = ({
                 return;
             }
         }
-        onSubmit(
-            entryInputFrom(fields, secretCheck.secret),
-            sync,
-            target || undefined,
-        );
+        onSubmit(entryInputFrom(fields, secretCheck.secret), selected);
     }, [
         canSubmit,
         duplicateOverride,
@@ -172,8 +188,7 @@ export const VaultEntryForm: React.FC<VaultEntryFormProps> = ({
         fields,
         mode,
         onSubmit,
-        sync,
-        target,
+        selected,
         secretCheck.secret,
         setAccountTouched,
         setIssuerTouched,
@@ -596,8 +611,7 @@ export const VaultEntryForm: React.FC<VaultEntryFormProps> = ({
                         setDuplicate(undefined);
                         onSubmit(
                             entryInputFrom(fields, secretCheck.secret),
-                            sync,
-                            target || undefined,
+                            selected,
                         );
                     }}
                     onCancel={() => setDuplicate(undefined)}
@@ -625,35 +639,79 @@ export const VaultEntryForm: React.FC<VaultEntryFormProps> = ({
             )}
 
             <Stack sx={{ px: 2, pb: 2, gap: 1 }}>
-                <FormControlLabel
-                    label={t("aw_vault_sync_entry")}
-                    control={
-                        <Checkbox
-                            disabled={isSubmitting}
-                            checked={sync}
-                            onChange={(_, checked) => setSync(checked)}
-                        />
-                    }
-                />
-                {sync && (
-                    <TextField
-                        select
-                        label={t("aw_vault_sync_target")}
-                        disabled={isSubmitting}
-                        value={target}
-                        onChange={(event) => setTarget(event.target.value)}
+                <Stack
+                    direction="row"
+                    sx={{ gap: 0.5, alignItems: "center" }}
+                >
+                    <Typography sx={{ fontSize: 13.5, fontWeight: 700 }}>
+                        {t("aw_vault_sync_destinations")}
+                    </Typography>
+                    <Tooltip title={t("aw_vault_sync_destinations_hint")}>
+                        <Box
+                            component="span"
+                            tabIndex={0}
+                            aria-label={t("aw_vault_sync_destinations_hint")}
+                            sx={{
+                                display: "flex",
+                                color: "text.faint",
+                                cursor: "help",
+                            }}
+                        >
+                            <HugeiconsIcon
+                                icon={InformationCircleIcon}
+                                size={15}
+                                strokeWidth={1.8}
+                            />
+                        </Box>
+                    </Tooltip>
+                </Stack>
+                {blocked ? (
+                    <Typography
+                        sx={{
+                            fontSize: 12.5,
+                            fontWeight: 500,
+                            color: "text.muted",
+                        }}
                     >
-                        <MenuItem value="">
-                            {t("aw_vault_sync_choose")}
-                        </MenuItem>
-                        {getProviders()
-                            .filter((provider) => provider.type === "ente")
-                            .map((provider) => (
-                                <MenuItem key={provider.id} value={provider.id}>
-                                    {provider.displayName}
-                                </MenuItem>
-                            ))}
-                    </TextField>
+                        {blocked === "copy"
+                            ? t("aw_vault_sync_blocked_copy")
+                            : t("aw_vault_sync_blocked_synced")}
+                    </Typography>
+                ) : destinations.length === 0 ? (
+                    <Typography
+                        sx={{
+                            fontSize: 12.5,
+                            fontWeight: 500,
+                            color: "text.muted",
+                        }}
+                    >
+                        {t("aw_vault_sync_no_destinations")}
+                    </Typography>
+                ) : (
+                    <Stack sx={{ gap: 0.25 }}>
+                        {destinations.map((option) => (
+                            <FormControlLabel
+                                key={option.id}
+                                label={option.displayName}
+                                control={
+                                    <Checkbox
+                                        disabled={isSubmitting}
+                                        checked={selected.includes(option.id)}
+                                        onChange={(_, checked) =>
+                                            setSelected(
+                                                checked
+                                                    ? [...selected, option.id]
+                                                    : selected.filter(
+                                                          (id) =>
+                                                              id !== option.id,
+                                                      ),
+                                            )
+                                        }
+                                    />
+                                }
+                            />
+                        ))}
+                    </Stack>
                 )}
             </Stack>
             <Divider />

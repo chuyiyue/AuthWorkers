@@ -1,4 +1,5 @@
 import { EnteReadError, type SyncFailure } from "./failure";
+import type { PullCounts } from "./pull";
 import { formatOtpAuthUri, parseOtpAuthUri } from "../vault/otp";
 import {
     LOCAL_SOURCE_ID,
@@ -32,6 +33,7 @@ export interface SyncPorts {
     /** Fixture or future authenticated transport. Acks must carry the resulting diff version. */
     writeEnte?: (action: EnteMutation) => Promise<EnteRecord>;
     checkSession?(): void;
+    mayWrite?(entry: VaultEntry): boolean;
 }
 
 export const enteCapabilities = Object.freeze({
@@ -80,13 +82,14 @@ export interface SyncStatus {
 export interface SyncResult extends SyncStatus {
     failure?: SyncFailure;
     counts: { added: number; updated: number; deleted: number; trashed: number };
+    pullCounts?: PullCounts;
     log: SyncLog[];
     conflictItems: SyncConflict[];
     detachConfirmations: string[];
     targetChangeConfirmations: { id: string; sourceId: string }[];
 }
 
-function decode(remote: Extract<EnteRecord, { uri: string }>) {
+export function decode(remote: Extract<EnteRecord, { uri: string }>) {
     const otp = parseOtpAuthUri(remote.uri);
     const display = (otp.extra?.codeDisplay ?? {}) as Record<string, unknown>;
     const { trashed, ...rest } = display;
@@ -100,7 +103,7 @@ function decode(remote: Extract<EnteRecord, { uri: string }>) {
     return { otp, trashed: trashed === true };
 }
 
-function encode(entry: VaultOtp, trashed: boolean) {
+export function encode(entry: VaultOtp, trashed: boolean) {
     return formatOtpAuthUri({
         ...entry,
         extra: {
@@ -256,6 +259,7 @@ export function createSyncEngine(
             current = { id: entry.id, action: kind };
             const write = ports.writeEnte;
             if (
+                ports.mayWrite?.(entry) === false ||
                 !capabilities.enteWrite ||
                 (trashed && !capabilities.enteDelete) ||
                 !write
@@ -374,8 +378,27 @@ export function createSyncEngine(
                         .map((link) => link.entityId),
                 ]),
             );
+            // An entity already owed to this source by a local entry is not
+            // imported a second time. That covers `enteEntityId` (the entry owns
+            // the row) and `syncDestinationIds` (the entry is a multi-select
+            // copy target), so a synced copy never grows a nested duplicate of
+            // the row it was created from. It also keeps the relation graph a
+            // tree: a copy can never point at a copy.
+            const owed = new Set(
+                allRows.flatMap(({ entry }) => [
+                    ...(entry.enteEntityId && entry.syncTargetSourceId === sourceId
+                        ? [entry.enteEntityId]
+                        : []),
+                    ...(entry.syncDestinationIds?.includes(sourceId)
+                        ? (entry.enteEntityId ? [entry.enteEntityId] : [])
+                        : []),
+                ]),
+            );
             const imports = [...remotes.values()].filter(
-                (remote) => !remote.deleted && !mapped.has(remote.id),
+                (remote) =>
+                    !remote.deleted &&
+                    !mapped.has(remote.id) &&
+                    !owed.has(remote.id),
             );
             status.total = rows.length + imports.length + retiring.length;
             for (const { entry, revision } of retiring) {
@@ -386,6 +409,7 @@ export function createSyncEngine(
                 const remote = remotes.get(link.entityId);
                 const write = ports.writeEnte;
                 if (
+                    ports.mayWrite?.(entry) === false ||
                     !link.choice ||
                     !remote ||
                     (!remote.deleted &&

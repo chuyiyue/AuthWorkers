@@ -142,6 +142,34 @@ interface AuthenticatorEntityDiffResult {
     tombstones: { id: string; updatedAt: number }[];
 }
 
+/**
+ * One page of the diff, for callers that own the cursor loop.
+ *
+ * The blocking variant below walks every page before returning; a caller that
+ * needs the whole account plus a per-page count (the vault sync) pages itself
+ * through this instead.
+ */
+export interface AuthenticatorEntityDiffPage {
+    diff: z.infer<typeof RemoteAuthenticatorEntityChange>[];
+    timestamp: number | undefined;
+}
+
+export const authenticatorEntityDiffPage = async (
+    options: AuthenticatorReadOptions,
+    cursor: { sinceTime: number; limit: number },
+): Promise<AuthenticatorEntityDiffPage> => {
+    const res = await requestAuthenticator(
+        "/authenticator/entity/diff",
+        options,
+        cursor,
+    );
+    if (!res.ok) throw new HTTPError(res);
+    const { diff, timestamp } = AuthenticatorEntityDiffResponse.parse(
+        await res.json(),
+    );
+    return { diff, timestamp };
+};
+
 export const authenticatorEntityDiff = async (
     authenticatorKey: string,
     options?: AuthenticatorReadOptions,
@@ -163,6 +191,7 @@ export const authenticatorEntityDiff = async (
     >();
     const deletedIDs = new Map<string, number>();
     let sinceTime = 0;
+    let limit = authenticatorEntityDiffBatchSize;
 
     let timeOffset: number | undefined = undefined;
 
@@ -170,7 +199,7 @@ export const authenticatorEntityDiff = async (
         const res = await requestAuthenticator(
             "/authenticator/entity/diff",
             options,
-            { sinceTime, limit: authenticatorEntityDiffBatchSize },
+            { sinceTime, limit },
         );
         if (options) {
             if (!res.ok) throw new HTTPError(res);
@@ -206,6 +235,10 @@ export const authenticatorEntityDiff = async (
                 });
             }
         }
+        // A short page is the last page with rows, so the next read only needs
+        // to confirm the tail: ask for exactly that many rows. The cursor never
+        // moves backwards, which is what the guard below enforces.
+        if (diff.length < limit) limit = diff.length;
         if (sinceTime <= previousSinceTime)
             throw new Error("Auth sync cursor did not advance");
     }

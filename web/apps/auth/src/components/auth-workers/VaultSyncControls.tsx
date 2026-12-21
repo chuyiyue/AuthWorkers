@@ -1,3 +1,6 @@
+import type { SyncResult } from "@/services/auth-workers/sync/engine";
+import type { EnteRestoration } from "@/services/auth-workers/vault/ente-sessions";
+import type { EnteSourceMode } from "@/services/auth-workers/vault/types";
 import {
     getEnteRestoration,
     getProviders,
@@ -8,8 +11,6 @@ import {
     setEnteSessionSyncEnabled,
     waitForEnteRestoration,
 } from "@/services/auth-workers/vault/vault-session";
-import type { EnteRestoration } from "@/services/auth-workers/vault/ente-sessions";
-import type { SyncResult } from "@/services/auth-workers/sync/engine";
 import {
     Button,
     Checkbox,
@@ -21,10 +22,13 @@ import {
 import { DataSourceIcon } from "./DataSourceIdentity";
 import { t } from "i18next";
 import React, { useEffect, useState } from "react";
+import { SourceModeControl } from "./SourceModeControl";
 
-export const VaultSyncControls: React.FC<{ onChange: () => void }> = ({
-    onChange,
-}) => (
+export const VaultSyncControls: React.FC<{
+    onChange: () => void;
+    onModeChange?: (sourceId: string, mode: EnteSourceMode) => void;
+    modes?: Record<string, EnteSourceMode | undefined>;
+}> = ({ onChange, onModeChange, modes }) => (
     <Stack sx={{ gap: 1 }}>
         {getProviders()
             .filter((provider) => provider.type === "ente")
@@ -34,6 +38,11 @@ export const VaultSyncControls: React.FC<{ onChange: () => void }> = ({
                     id={provider.id}
                     name={provider.displayName}
                     note={provider.note ?? ""}
+                    mode={modes?.[provider.id] ?? provider.mode ?? "display"}
+                    {...(onModeChange && {
+                        onMode: (next: EnteSourceMode) =>
+                            onModeChange(provider.id, next),
+                    })}
                     onChange={onChange}
                 />
             ))}
@@ -44,8 +53,10 @@ const EnteSource: React.FC<{
     id: string;
     name: string;
     note: string;
+    mode: EnteSourceMode;
+    onMode?: (mode: EnteSourceMode) => void;
     onChange: () => void;
-}> = ({ id, name, note, onChange }) => {
+}> = ({ id, name, note, mode, onMode, onChange }) => {
     const [state, setState] = useState<EnteRestoration>();
     const [result, setResult] = useState<SyncResult>();
     const [restoring, setRestoring] = useState(true);
@@ -54,6 +65,8 @@ const EnteSource: React.FC<{
     const [editing, setEditing] = useState(false);
     const [draftName, setName] = useState(name);
     const [draftNote, setNote] = useState(note);
+    const [modeError, setModeError] = useState<string>();
+    const [unbound, setUnbound] = useState(false);
 
     useEffect(() => {
         let alive = true;
@@ -114,6 +127,10 @@ const EnteSource: React.FC<{
                         : state?.status === "restored"
                           ? t("aw_vault_session_restored")
                           : t("aw_vault_rebind");
+    // The provider row can outlive a broken session (expired, revoked, never
+    // restored). Unbinding must stay available in exactly that state, otherwise
+    // the only way out is a working connection.
+    const disconnected = state?.status === "never-bound";
 
     return (
         <Stack
@@ -135,6 +152,36 @@ const EnteSource: React.FC<{
                 {!working && result?.lastSyncAt &&
                     ` · ${new Date(result.lastSyncAt).toLocaleString()}`}
             </Typography>
+            {result?.pullCounts && (
+                <Typography
+                    role="status"
+                    sx={{
+                        fontSize: 12.5,
+                        fontWeight: 500,
+                        color: "text.muted",
+                        overflowWrap: "anywhere",
+                    }}
+                >
+                    {t("aw_vault_pull_counts", { ...result.pullCounts })}
+                </Typography>
+            )}
+            {onMode && (
+                <SourceModeControl
+                    sourceId={id}
+                    mode={mode ?? "display"}
+                    disabled={working}
+                    onChanged={(next) => {
+                        onMode(next);
+                        onChange();
+                    }}
+                    onError={setModeError}
+                />
+            )}
+            {modeError && (
+                <Typography role="alert" sx={{ color: "critical.main" }}>
+                    {modeError}
+                </Typography>
+            )}
             <FormControlLabel
                 label={t("aw_vault_session_sync")}
                 control={
@@ -178,18 +225,31 @@ const EnteSource: React.FC<{
                     {t("aw_datasource_edit_title")}
                 </Button>
                 <Button
-                    disabled={working || state?.status !== "restored"}
+                    // Deliberately never disabled by connection state: unbinding
+                    // is how a broken or expired source is removed.
+                    disabled={busy}
+                    sx={{ color: disconnected ? "text.muted" : "inherit" }}
                     onClick={() => {
-                        if (window.confirm(t("aw_vault_unbind")))
+                        if (window.confirm(t("aw_vault_unbind_confirm"))) {
                             void run(async () => {
                                 await removeEnteSession(id);
                                 setResult(undefined);
+                                setUnbound(true);
                             });
+                        }
                     }}
                 >
                     {t("aw_vault_unbind")}
                 </Button>
             </Stack>
+            {unbound && (
+                <Typography
+                    role="status"
+                    sx={{ fontSize: 12.5, fontWeight: 600, color: "#027a48" }}
+                >
+                    {t("aw_vault_unbind_done")}
+                </Typography>
+            )}
             {editing && (
                 <>
                     <TextField

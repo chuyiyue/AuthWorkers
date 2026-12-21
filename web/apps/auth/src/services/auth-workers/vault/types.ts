@@ -28,7 +28,11 @@ export const LOCAL_SOURCE_ID = "kv";
 export const isSourceId = (value: unknown): value is string =>
     value === LOCAL_SOURCE_ID || isVaultId(value);
 
+export type EnteSourceMode = "display" | "backup";
+
 export interface VaultProvider {
+    mode?: EnteSourceMode;
+    disconnected?: boolean;
     id: string;
     type: "kv" | "ente";
     displayName: string;
@@ -65,6 +69,9 @@ export interface VaultEntry extends VaultOtp {
     enteDetach?: EnteDetachChoice;
     enteTombstone?: boolean;
     syncCopyOf?: string;
+    syncSourceEntry?: string;
+    syncDestinationIds?: string[];
+    displayOnly?: boolean;
     createdAt: number;
     updatedAt: number;
 }

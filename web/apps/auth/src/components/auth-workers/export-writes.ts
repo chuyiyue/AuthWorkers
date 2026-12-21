@@ -42,7 +42,7 @@ export const writeImportPlan = async (
         const input = toVaultInput(write.entry);
         try {
             if (write.action == "create") {
-                await addEntry(input, false);
+                await addEntry(input);
                 created += 1;
             } else {
                 await updateEntry(write.targetId, input);

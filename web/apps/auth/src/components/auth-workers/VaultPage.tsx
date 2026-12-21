@@ -1,14 +1,10 @@
+import { groupDuplicateCodes } from "@/services/auth-workers/vault/dedupe";
 import {
-    addEntry,
-    confirmEnteTargetChange,
-    getProviders,
     getTrashedEntries,
     hasPendingPassword,
     purgeEntry,
     restoreEntry,
     getEntries,
-    setSyncTargetSourceId,
-    setSyncWithEnte,
     waitForEnteRestoration,
 } from "@/services/auth-workers/vault/vault-session";
 import {
@@ -30,6 +26,11 @@ import {
     prepareVault,
     isUnlocked,
 } from "@/services/auth-workers/vault/ui-session";
+import {
+    addEntry,
+    getProviders,
+    setEntryDestinations,
+} from "@/services/auth-workers/vault/vault-session";
 import { Add01Icon, Search01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -137,9 +138,8 @@ const VaultPage: React.FC = () => {
     }, [loadEntries]);
 
     const submitEntry = useCallback(
-        async (input: VaultEntryInput, sync: boolean, target?: string) => {
-            const password = isUnlocked();
-            if (!password) {
+        async (input: VaultEntryInput, destinations: string[]) => {
+            if (!isUnlocked()) {
                 setSubmission({
                     status: "failed",
                     message: t("aw_vault_error_locked"),
@@ -149,47 +149,21 @@ const VaultPage: React.FC = () => {
             setSubmission({ status: "submitting" });
             try {
                 if (form.mode == "edit") {
-                    let saved = await updateVaultEntry(form.entry.id, input);
-                    const oldTarget = saved.syncTargetSourceId;
-                    const changedTarget = oldTarget !== target;
-                    const needsChoice =
-                        saved.enteEntityId &&
-                        (changedTarget || (saved.syncWithEnte && !sync));
-                    const choice =
-                        needsChoice && window.confirm(t("aw_vault_sync_detach"))
-                            ? "trash"
-                            : "keep";
-                    if (changedTarget && sync) {
-                        saved = await setSyncTargetSourceId(saved.id, target);
-                        if (
-                            oldTarget &&
-                            saved.retiredEnteLinks?.some(
-                                (link) => link.sourceId === oldTarget,
-                            )
-                        ) {
-                            saved = await confirmEnteTargetChange(
-                                saved.id,
-                                oldTarget,
-                                choice,
-                            );
-                        }
-                    }
-                    if (saved.syncWithEnte !== sync) {
-                        saved = await setSyncWithEnte(
-                            saved.id,
-                            sync,
-                            !sync && saved.enteEntityId ? choice : undefined,
-                        );
-                    }
-                    setEntries((current) =>
-                        current.map((entry) =>
-                            entry.id == saved.id ? saved : entry,
-                        ),
-                    );
+                    // One save for the fields, one for the destination list. The
+                    // entry keeps its own source: the picker only adds or drops
+                    // copies, it never re-points the entry at another account.
+                    await updateVaultEntry(form.entry.id, input);
+                    const before = form.entry.syncDestinationIds ?? [];
+                    const changed =
+                        before.length !== destinations.length ||
+                        destinations.some((id) => !before.includes(id));
+                    if (changed)
+                        await setEntryDestinations(form.entry.id, destinations);
+                    setEntries(getEntries());
                     setBanner({ tone: "ok", text: t("aw_vault_edit_success") });
                 } else {
-                    const saved = await addEntry(input, sync, target);
-                    setEntries((current) => [...current, saved]);
+                    await addEntry(input, destinations);
+                    setEntries(getEntries());
                     setBanner({ tone: "ok", text: t("aw_vault_add_success") });
                 }
                 setSubmission({ status: "success" });
@@ -274,15 +248,20 @@ const VaultPage: React.FC = () => {
     }, [banner]);
 
     const tags = useMemo(() => allTags(entries), [entries]);
+    // One card per distinct code: two sources holding the same issuer, account,
+    // secret and parameters show once, with both marks. Each card still edits
+    // and deletes exactly one stored entry, so the sources stay separate.
     const visible = useMemo(
         () =>
-            sortVaultEntries(
-                entries.filter(
-                    (entry) =>
-                        (sourceFilter === "all" ||
-                            entry.sourceId === sourceFilter) &&
-                        entryMatchesQuery(entry, query) &&
-                        (!selectedTag || entry.tags?.includes(selectedTag)),
+            groupDuplicateCodes(
+                sortVaultEntries(
+                    entries.filter(
+                        (entry) =>
+                            (sourceFilter === "all" ||
+                                entry.sourceId === sourceFilter) &&
+                            entryMatchesQuery(entry, query) &&
+                            (!selectedTag || entry.tags?.includes(selectedTag)),
+                    ),
                 ),
             ),
         [entries, query, selectedTag, sourceFilter],
@@ -361,8 +340,8 @@ const VaultPage: React.FC = () => {
                                 : {})}
                             entries={entries}
                             submission={submission}
-                            onSubmit={(input, sync, target) =>
-                                void submitEntry(input, sync, target)
+                            onSubmit={(input, destinations) =>
+                                void submitEntry(input, destinations)
                             }
                             onCancel={() => {
                                 setForm({ mode: "closed" });
@@ -508,13 +487,15 @@ const VaultPage: React.FC = () => {
                                                 gap: { xs: 1.5, sm: 2 },
                                             }}
                                         >
-                                            {visible.map((entry) => (
+                                            {visible.map((group) => (
                                                 <VaultCodeCard
-                                                    key={entry.id}
-                                                    entry={entry}
+                                                    key={group.entry.id}
+                                                    entry={group.entry}
+                                                    sourceIds={group.sourceIds}
                                                     timeOffset={timeOffset}
                                                     isAdvancing={
-                                                        advancingId == entry.id
+                                                        advancingId ==
+                                                        group.entry.id
                                                     }
                                                     onEdit={(value) => {
                                                         setSubmission({

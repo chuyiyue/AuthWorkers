@@ -59,7 +59,51 @@ interface VaultCodeCardProps {
     onAdvanceCounter: (entry: VaultEntry) => Promise<void>;
     /** True while a counter advance is in flight, so the button cannot double-spend. */
     isAdvancing: boolean;
+    /**
+     * Every source holding this same code, when the list collapsed duplicates.
+     * Their marks sit side by side so one card can honestly represent two
+     * sources without merging the two stored rows.
+     */
+    sourceIds?: string[];
 }
+
+/**
+ * The source marks for one code. One source draws one mark exactly where it used
+ * to be; two or more draw them together, so a merged card shows that both
+ * sources hold this code without hiding which one is being edited.
+ */
+const SourceMarks: React.FC<{ sourceIds: string[]; primary: string }> = ({
+    sourceIds,
+    primary,
+}) => {
+    const ordered = [primary, ...sourceIds.filter((id) => id !== primary)];
+    return (
+        <Stack
+            component="span"
+            direction="row"
+            sx={{ alignItems: "center", flexShrink: 0 }}
+        >
+            {ordered.map((id, index) => (
+                <Box
+                    key={id}
+                    component="span"
+                    sx={{
+                        display: "flex",
+                        marginLeft: index === 0 ? 0 : "-5px",
+                        borderRadius: "6px",
+                        outline: index === 0 ? "none" : "1.5px solid",
+                        outlineColor: "background.paper",
+                    }}
+                >
+                    <DataSourceIcon
+                        source={id === "kv" ? "kv" : "ente"}
+                        size="inline"
+                    />
+                </Box>
+            ))}
+        </Stack>
+    );
+};
 
 const progressColor = "#722ed1";
 const progressWarningColor = "#ffa500";
@@ -77,6 +121,7 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
     onTogglePin,
     onAdvanceCounter,
     isAdvancing,
+    sourceIds,
 }) => {
     const [otp, setOtp] = useState("");
     const [nextOTP, setNextOTP] = useState("");
@@ -200,11 +245,9 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
                                     minWidth: 0,
                                 }}
                             >
-                                <DataSourceIcon
-                                    source={
-                                        entry.sourceId === "kv" ? "kv" : "ente"
-                                    }
-                                    size="inline"
+                                <SourceMarks
+                                    sourceIds={sourceIds ?? [entry.sourceId]}
+                                    primary={entry.sourceId}
                                 />
                                 <Box
                                     component="span"

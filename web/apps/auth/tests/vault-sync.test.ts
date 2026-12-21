@@ -274,3 +274,24 @@ test("counts only applied Ente changes in the four result categories", async () 
         trashed: 0,
     });
 });
+
+test("does not import a row that a local entry already sends to this source", async () => {
+    // The entry targets this account, so the account's copy of the same row is
+    // the destination of that entry. Importing it again would create a second
+    // row pointing back at the first: a nested copy.
+    const f = fixture();
+    f.add();
+    f.edit({ syncDestinationIds: ["fixture-source"] });
+    const result = await f.syncNow();
+    expect(f.write).toHaveBeenCalledTimes(1);
+    const created = f.write.mock.lastCall?.[0];
+    expect(created?.kind).toBe("create");
+    const mapped = [...f.kv.values()].filter(
+        ({ entry }) => entry.enteEntityId === "exported",
+    );
+    expect(mapped).toHaveLength(1);
+    expect(result.counts.added).toBe(0);
+    // A second run must not add a copy either.
+    await f.syncNow();
+    expect(f.kv.size).toBe(1);
+});

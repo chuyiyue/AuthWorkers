@@ -7,10 +7,17 @@
  * anything longer than a sentence lives in an ⓘ tooltip, not under a control.
  */
 export const vaultEnUS = {
-    aw_vault_sync_entry: "Sync with Ente",
-    aw_vault_sync_target: "Ente account",
-    aw_vault_sync_choose: "Choose an account",
+    aw_vault_sync_destinations: "Sync to data sources",
+    aw_vault_sync_destinations_hint:
+        "Pick where a copy should live. Each copy keeps a link to this entry and is not forwarded again, so a copy never points at a copy",
+    aw_vault_sync_no_destinations:
+        "No other source can take a copy yet, link an account first",
+    aw_vault_sync_blocked_copy:
+        "This is a synced copy, so it does not forward to other sources",
+    aw_vault_sync_blocked_synced:
+        "This entry already belongs to a synced copy",
     aw_vault_sync_detach: "Move the old Ente copy to trash? Cancel keeps it",
+    aw_vault_codes_tab: "Codes",
     aw_vault_trash: "Trash",
     aw_vault_restore: "Restore",
     aw_vault_purge: "Delete permanently",
@@ -28,11 +35,29 @@ export const vaultEnUS = {
     aw_vault_session_restored: "Ente session restored",
     aw_vault_session_sync: "Sync Ente session",
     aw_vault_unbind: "Unbind Ente",
-    aw_vault_keep_kv: "Keep KV",
+    aw_vault_unbind_confirm:
+        "Unbind this account? Its codes stop showing here, and nothing is deleted from Ente or from the KV backup. Codes already backed up stay visible",
+    aw_vault_unbind_done: "Unbound · Codes already backed up stay under their own source",
+    aw_vault_pull_counts:
+        "Pulled {{pulled}} · Shown {{shown}} · Trashed {{trash}} · Failed {{failed}}",
+    aw_source_mode_display: "Show only",
+    aw_source_mode_display_hint: "Read from Ente each time, never write a KV copy",
+    aw_source_mode_backup: "Back up to KV",
+    aw_source_mode_backup_hint: "Keep an encrypted copy in KV, split by source",
+    aw_source_mode_display_status:
+        "Show only · Nothing from this account is written to KV",
+    aw_source_mode_backup_status: "Backing up · {{count}} codes in KV from this account",
+    aw_source_mode_switch_title: "Keep the KV backup?",
+    aw_source_mode_switch_body:
+        "This account has {{count}} codes backed up in KV. Keep them shown and stored, or delete the KV copies. Ente itself is not touched either way",
+    aw_source_mode_keep: "Keep backup",
+    aw_source_mode_delete: "Delete KV backup",
+    aw_source_mode_failed: "Couldn’t change the mode, try again",
+    aw_vault_keep_kv: "Keep vault copy",
     aw_vault_keep_ente: "Keep Ente",
     aw_vault_keep_both: "Keep both",
     // Sources
-    aw_source_kv: "KV vault",
+    aw_source_kv: "Vault",
     aw_source_kv_kind: "This deployment",
     aw_source_ente_kind: "Optional, read-only",
     aw_source_ente_unbound:
@@ -59,7 +84,7 @@ export const vaultEnUS = {
 
     // Form
     aw_vault_add_title: "Add code",
-    aw_vault_add_subtitle: "Stored encrypted in this deployment’s KV",
+    aw_vault_add_subtitle: "Stored encrypted in this deployment’s vault",
     aw_vault_edit_title: "Edit code",
     aw_vault_edit_subtitle: "Changes are saved to the same entry",
     aw_vault_issuer: "Issuer",
@@ -134,7 +159,7 @@ export const vaultEnUS = {
     aw_vault_empty_body:
         "Add the first one with its secret key or an otpauth:// link",
     aw_vault_empty_footnote:
-        "Codes are encrypted before they leave this browser and stored in this deployment’s KV",
+        "Codes are encrypted before they leave this browser and stored in this deployment’s vault",
 
     // Locked and first run
     aw_vault_locked_title: "Vault locked",
@@ -165,16 +190,16 @@ export const vaultEnUS = {
 
     // Welcome, data sources and export, reframed around the vault
     aw_welcome_title: "Settings",
-    aw_welcome_vault_title: "KV vault",
+    aw_welcome_vault_title: "Vault",
     aw_welcome_vault_body:
         "Your codes, encrypted and stored in this deployment",
     aw_welcome_vault_action: "Open",
     aw_entry_ente_advanced: "Advanced",
     aw_datasource_subtitle: "Where the codes on the vault screen come from",
-    aw_datasource_kv_name: "KV vault",
+    aw_datasource_kv_name: "Vault",
     aw_datasource_kv_kind: "This deployment, editable",
     aw_datasource_kv_hint:
-        "Codes added here are encrypted in the browser and stored in this deployment’s KV",
+        "Codes added here are encrypted in the browser and stored in this deployment’s vault",
     aw_datasource_ente_advanced_body:
         "Optional, read-only. Requires an Ente account",
     aw_datasource_edit_title: "Edit data source",
@@ -185,7 +210,7 @@ export const vaultEnUS = {
     aw_datasource_edit_saved: "Saved",
     aw_datasource_edit_failed: "Couldn’t save, try again",
     aw_datasource_edit_local_only:
-        "Ente Cloud’s name is stored in this browser only, the account itself is untouched",
+        "Ente Auth’s name is stored in this browser only, the account itself is untouched",
     aw_datasource_edit_locked:
         "Unlock the vault on the vault screen before renaming it",
     aw_source_kv_uncreated: "Not created yet",
@@ -205,10 +230,14 @@ export const vaultEnUS = {
 };
 
 export const vaultZhCN: typeof vaultEnUS = {
-    aw_vault_sync_entry: "与 Ente 同步",
-    aw_vault_sync_target: "Ente 账户",
-    aw_vault_sync_choose: "选择账户",
+    aw_vault_sync_destinations: "同步到数据源",
+    aw_vault_sync_destinations_hint:
+        "选择副本要放在哪里。每个副本都会记录与本条目的来源关系，且不会再次转发，副本不会指向副本",
+    aw_vault_sync_no_destinations: "还没有其他数据源可以接收副本，请先绑定账户",
+    aw_vault_sync_blocked_copy: "这是同步副本，不会再转发到其他数据源",
+    aw_vault_sync_blocked_synced: "这个条目已属于一个同步副本",
     aw_vault_sync_detach: "将旧 Ente 副本移入回收站？取消则保留",
+    aw_vault_codes_tab: "验证码",
     aw_vault_trash: "回收站",
     aw_vault_restore: "恢复",
     aw_vault_purge: "彻底删除",
@@ -226,10 +255,27 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_vault_session_restored: "Ente 会话已恢复",
     aw_vault_session_sync: "同步 Ente 会话",
     aw_vault_unbind: "解绑 Ente",
-    aw_vault_keep_kv: "保留 KV",
+    aw_vault_unbind_confirm:
+        "解绑这个账户？它的验证码不再显示在这里，Ente 与 KV 备份都不会删除任何内容，已备份的验证码继续显示",
+    aw_vault_unbind_done: "已解绑 · 已备份的验证码仍留在各自来源下",
+    aw_vault_pull_counts:
+        "拉取 {{pulled}} · 展示 {{shown}} · 回收站 {{trash}} · 失败 {{failed}}",
+    aw_source_mode_display: "只展示",
+    aw_source_mode_display_hint: "每次都从 Ente 读取，不写入 KV 副本",
+    aw_source_mode_backup: "同步给 KV",
+    aw_source_mode_backup_hint: "在 KV 保留加密副本，按来源分区",
+    aw_source_mode_display_status: "只展示 · 这个账户的内容不会写入 KV",
+    aw_source_mode_backup_status: "已备份 · 这个账户有 {{count}} 个验证码在 KV",
+    aw_source_mode_switch_title: "保留 KV 备份吗？",
+    aw_source_mode_switch_body:
+        "这个账户已有 {{count}} 个验证码备份在 KV。可以保留显示与存储，也可以删除 KV 副本。两种情况都不会改动 Ente 本身",
+    aw_source_mode_keep: "保留备份",
+    aw_source_mode_delete: "删除 KV 备份",
+    aw_source_mode_failed: "没能切换模式，请重试",
+    aw_vault_keep_kv: "保留本地保险库",
     aw_vault_keep_ente: "保留 Ente",
     aw_vault_keep_both: "两份都留",
-    aw_source_kv: "KV 保险库",
+    aw_source_kv: "保险库",
     aw_source_kv_kind: "本部署自有",
     aw_source_ente_kind: "高级功能，只读",
     aw_source_ente_unbound: "尚未绑定，绑定后才会出现在这里",
@@ -252,7 +298,7 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_vault_load_error: "无法读取保险库，请重试",
 
     aw_vault_add_title: "添加验证码",
-    aw_vault_add_subtitle: "加密后存放在本部署的 KV 中",
+    aw_vault_add_subtitle: "加密后存放在本部署的保险库中",
     aw_vault_edit_title: "编辑验证码",
     aw_vault_edit_subtitle: "保存后覆盖同一条目",
     aw_vault_issuer: "发行方",
@@ -318,7 +364,8 @@ export const vaultZhCN: typeof vaultEnUS = {
 
     aw_vault_empty_title: "还没有验证码",
     aw_vault_empty_body: "用密钥或 otpauth:// 链接添加第一个",
-    aw_vault_empty_footnote: "验证码在离开浏览器前已加密，存放在本部署的 KV 中",
+    aw_vault_empty_footnote:
+        "验证码在离开浏览器前已加密，存放在本部署的保险库中",
 
     aw_vault_locked_title: "保险库已锁定",
     aw_vault_locked_body: "输入管理员密码以再次读取验证码",
@@ -340,15 +387,15 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_vault_init_submitting: "正在创建",
 
     aw_welcome_title: "设置",
-    aw_welcome_vault_title: "KV 保险库",
+    aw_welcome_vault_title: "保险库",
     aw_welcome_vault_body: "验证码加密后存放在本部署",
     aw_welcome_vault_action: "打开",
     aw_entry_ente_advanced: "高级",
     aw_datasource_subtitle: "保险库页面上的验证码来自这里",
-    aw_datasource_kv_name: "KV 保险库",
+    aw_datasource_kv_name: "保险库",
     aw_datasource_kv_kind: "本部署自有，可编辑",
     aw_datasource_kv_hint:
-        "在这里添加的验证码会在浏览器内加密，存放在本部署的 KV 中",
+        "在这里添加的验证码会在浏览器内加密，存放在本部署的保险库中",
     aw_datasource_ente_advanced_body: "高级功能，只读，需要 Ente 账号",
     aw_datasource_edit_title: "编辑数据源",
     aw_datasource_edit_name: "名称",
@@ -358,7 +405,7 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_datasource_edit_saved: "已保存",
     aw_datasource_edit_failed: "保存失败，请重试",
     aw_datasource_edit_local_only:
-        "Ente Cloud 的名称只保存在本浏览器，不影响 Ente 账号本身",
+        "Ente Auth 的名称只保存在本浏览器，不影响 Ente 账号本身",
     aw_datasource_edit_locked: "请先在保险库页面解锁，再修改名称",
     aw_source_kv_uncreated: "尚未创建",
     aw_datasource_kv_locked: "已锁定，请在保险库页面解锁",
@@ -372,10 +419,14 @@ export const vaultZhCN: typeof vaultEnUS = {
 };
 
 export const vaultZhTW: typeof vaultEnUS = {
-    aw_vault_sync_entry: "與 Ente 同步",
-    aw_vault_sync_target: "Ente 帳戶",
-    aw_vault_sync_choose: "選擇帳戶",
+    aw_vault_sync_destinations: "同步到資料來源",
+    aw_vault_sync_destinations_hint:
+        "選擇副本要放在哪裡。每個副本都會記錄與本條目的來源關係，且不會再次轉發，副本不會指向副本",
+    aw_vault_sync_no_destinations: "還沒有其他資料來源可以接收副本，請先連結帳戶",
+    aw_vault_sync_blocked_copy: "這是同步副本，不會再轉發到其他資料來源",
+    aw_vault_sync_blocked_synced: "這個條目已屬於一個同步副本",
     aw_vault_sync_detach: "將舊 Ente 副本移到回收筒？取消則保留",
+    aw_vault_codes_tab: "驗證碼",
     aw_vault_trash: "回收筒",
     aw_vault_restore: "還原",
     aw_vault_purge: "永久刪除",
@@ -393,10 +444,27 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_vault_session_restored: "Ente 工作階段已還原",
     aw_vault_session_sync: "同步 Ente 工作階段",
     aw_vault_unbind: "解除 Ente 連結",
-    aw_vault_keep_kv: "保留 KV",
+    aw_vault_unbind_confirm:
+        "解除這個帳戶的連結？它的驗證碼不再顯示在這裡，Ente 與 KV 備份都不會刪除任何內容，已備份的驗證碼繼續顯示",
+    aw_vault_unbind_done: "已解除連結 · 已備份的驗證碼仍留在各自來源下",
+    aw_vault_pull_counts:
+        "拉取 {{pulled}} · 顯示 {{shown}} · 回收桶 {{trash}} · 失敗 {{failed}}",
+    aw_source_mode_display: "只顯示",
+    aw_source_mode_display_hint: "每次都從 Ente 讀取，不寫入 KV 副本",
+    aw_source_mode_backup: "同步至 KV",
+    aw_source_mode_backup_hint: "在 KV 保留加密副本，依來源分區",
+    aw_source_mode_display_status: "只顯示 · 這個帳戶的內容不會寫入 KV",
+    aw_source_mode_backup_status: "已備份 · 這個帳戶有 {{count}} 個驗證碼在 KV",
+    aw_source_mode_switch_title: "保留 KV 備份嗎？",
+    aw_source_mode_switch_body:
+        "這個帳戶已有 {{count}} 個驗證碼備份在 KV。可以保留顯示與儲存，也可以刪除 KV 副本。兩種情況都不會更動 Ente 本身",
+    aw_source_mode_keep: "保留備份",
+    aw_source_mode_delete: "刪除 KV 備份",
+    aw_source_mode_failed: "沒能切換模式，請重試",
+    aw_vault_keep_kv: "保留本地保險庫",
     aw_vault_keep_ente: "保留 Ente",
     aw_vault_keep_both: "兩份都保留",
-    aw_source_kv: "KV 保險庫",
+    aw_source_kv: "保險庫",
     aw_source_kv_kind: "本部署自有",
     aw_source_ente_kind: "進階功能，唯讀",
     aw_source_ente_unbound: "尚未綁定，綁定後才會出現在這裡",
@@ -419,7 +487,7 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_vault_load_error: "無法讀取保險庫，請重試",
 
     aw_vault_add_title: "新增驗證碼",
-    aw_vault_add_subtitle: "加密後存放於本部署的 KV",
+    aw_vault_add_subtitle: "加密後存放於本部署的保險庫",
     aw_vault_edit_title: "編輯驗證碼",
     aw_vault_edit_subtitle: "儲存後覆蓋同一項目",
     aw_vault_issuer: "發行方",
@@ -485,7 +553,7 @@ export const vaultZhTW: typeof vaultEnUS = {
 
     aw_vault_empty_title: "還沒有驗證碼",
     aw_vault_empty_body: "用金鑰或 otpauth:// 連結新增第一組",
-    aw_vault_empty_footnote: "驗證碼在離開瀏覽器前已加密，存放於本部署的 KV",
+    aw_vault_empty_footnote: "驗證碼在離開瀏覽器前已加密，存放於本部署的保險庫",
 
     aw_vault_locked_title: "保險庫已鎖定",
     aw_vault_locked_body: "輸入管理員密碼以再次讀取驗證碼",
@@ -507,15 +575,15 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_vault_init_submitting: "正在建立",
 
     aw_welcome_title: "設定",
-    aw_welcome_vault_title: "KV 保險庫",
+    aw_welcome_vault_title: "保險庫",
     aw_welcome_vault_body: "驗證碼加密後存放於本部署",
     aw_welcome_vault_action: "開啟",
     aw_entry_ente_advanced: "進階",
     aw_datasource_subtitle: "保險庫頁面上的驗證碼來自這裡",
-    aw_datasource_kv_name: "KV 保險庫",
+    aw_datasource_kv_name: "保險庫",
     aw_datasource_kv_kind: "本部署自有，可編輯",
     aw_datasource_kv_hint:
-        "在這裡新增的驗證碼會在瀏覽器內加密，存放於本部署的 KV",
+        "在這裡新增的驗證碼會在瀏覽器內加密，存放於本部署的保險庫",
     aw_datasource_ente_advanced_body: "進階功能，唯讀，需要 Ente 帳號",
     aw_datasource_edit_title: "編輯資料來源",
     aw_datasource_edit_name: "名稱",
@@ -525,7 +593,7 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_datasource_edit_saved: "已儲存",
     aw_datasource_edit_failed: "儲存失敗，請重試",
     aw_datasource_edit_local_only:
-        "Ente Cloud 的名稱只保存在本瀏覽器，不影響 Ente 帳號本身",
+        "Ente Auth 的名稱只保存在本瀏覽器，不影響 Ente 帳號本身",
     aw_datasource_edit_locked: "請先在保險庫頁面解鎖，再修改名稱",
     aw_source_kv_uncreated: "尚未建立",
     aw_datasource_kv_locked: "已鎖定，請在保險庫頁面解鎖",
