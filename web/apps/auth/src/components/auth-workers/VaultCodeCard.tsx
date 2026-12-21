@@ -146,9 +146,12 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
 
     if (errorMessage) {
         return (
-            <Box sx={cardSurfaceSx(entry.pinned)}>
+            <Box sx={cardSurfaceSx(!!entry.pinned)}>
                 <Typography sx={{ fontSize: 15, fontWeight: 600 }}>
-                    <DataSourceIcon source={entry.sourceId === "kv" ? "kv" : "ente"} />{entry.issuer}
+                    <DataSourceIcon
+                        source={entry.sourceId === "kv" ? "kv" : "ente"}
+                    />
+                    {entry.issuer}
                 </Typography>
                 <Typography
                     role="alert"
@@ -161,7 +164,7 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
     }
 
     return (
-        <Box sx={cardSurfaceSx(entry.pinned)}>
+        <Box sx={cardSurfaceSx(!!entry.pinned)}>
             {entry.pinned && <PinnedRibbon />}
             <Box
                 sx={{

@@ -1,4 +1,16 @@
-import { addEntry, confirmEnteTargetChange, getProviders, getTrashedEntries, hasPendingPassword, purgeEntry, restoreEntry, getEntries, setSyncTargetSourceId, setSyncWithEnte } from "@/services/auth-workers/vault/vault-session";
+import {
+    addEntry,
+    confirmEnteTargetChange,
+    getProviders,
+    getTrashedEntries,
+    hasPendingPassword,
+    purgeEntry,
+    restoreEntry,
+    getEntries,
+    setSyncTargetSourceId,
+    setSyncWithEnte,
+    waitForEnteRestoration,
+} from "@/services/auth-workers/vault/vault-session";
 import {
     advanceHotpCounter,
     deleteVaultEntry,
@@ -10,20 +22,24 @@ import {
     entryMatchesQuery,
     sortVaultEntries,
 } from "@/services/auth-workers/vault/otpauth";
-import type {
-    VaultEntry,
-} from "@/services/auth-workers/vault/types";
+import type { VaultEntry } from "@/services/auth-workers/vault/types";
 import {
     lock,
     type VaultEntryInput,
     type VaultStatus,
     prepareVault,
-    readVaultEntries,
     isUnlocked,
 } from "@/services/auth-workers/vault/ui-session";
 import { Add01Icon, Search01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Box, Button, InputBase, Stack, Typography, type Theme } from "@mui/material";
+import {
+    Box,
+    Button,
+    InputBase,
+    Stack,
+    Typography,
+    type Theme,
+} from "@mui/material";
 import { FocusVisibleButton } from "ente-base/components/mui/FocusVisibleButton";
 import log from "ente-base/log";
 import { t } from "i18next";
@@ -41,30 +57,11 @@ import { VaultEntryForm, type VaultFormSubmission } from "./VaultEntryForm";
 import { VaultSyncControls } from "./VaultSyncControls";
 import { VaultLocked, VaultNotInitialized } from "./VaultUnlock";
 
-/**
- * The vault: the first screen after signing in, and the app's primary source.
- *
- * Reading order of the states, which is also the order a new deployment walks
- * through them:
- *
- *   uninitialized -> create with the admin password -> empty -> add entries
- *   locked        -> enter the admin password again      -> the list
- *   unlocked      -> the list
- *
- * Every write goes through the Worker and then re-reads the entry the Worker
- * returned. Nothing is optimistically rendered from local state: a row that the
- * server refused must not appear on screen.
- */
-
 type View = "loading" | "uninitialized" | "locked" | "list";
 
 const VaultPage: React.FC = () => {
     const router = useRouter();
     const { logout } = useAdminLogout();
-    // The password lives for as long as this screen is mounted. Any way out of
-    // the vault — settings, the login screen, a closed tab — drops it, so no
-    // other screen and no later visitor to this tab inherits an open vault.
-
     const [view, setView] = useState<View>("loading");
     const [, setStatus] = useState<VaultStatus | undefined>();
     const [unlockFailed, setUnlockFailed] = useState(false);
@@ -91,8 +88,9 @@ const VaultPage: React.FC = () => {
     const loadEntries = useCallback(async () => {
         setLoadError(false);
         try {
-            const loaded = await readVaultEntries();
-            setEntries(loaded);
+            setEntries(getEntries());
+            await waitForEnteRestoration();
+            setEntries(getEntries());
         } catch (e) {
             log.error("Failed to read vault entries", e);
             setLoadError(true);
@@ -150,22 +148,37 @@ const VaultPage: React.FC = () => {
             setSubmission({ status: "submitting" });
             try {
                 if (form.mode == "edit") {
-                    let saved = await updateVaultEntry(
-                        form.entry.id,
-                        input,
-                    );
+                    let saved = await updateVaultEntry(form.entry.id, input);
                     const oldTarget = saved.syncTargetSourceId;
                     const changedTarget = oldTarget !== target;
-                    const needsChoice = saved.enteEntityId && (changedTarget || (saved.syncWithEnte && !sync));
-                    const choice = needsChoice && window.confirm(t("aw_vault_sync_detach")) ? "trash" : "keep";
+                    const needsChoice =
+                        saved.enteEntityId &&
+                        (changedTarget || (saved.syncWithEnte && !sync));
+                    const choice =
+                        needsChoice && window.confirm(t("aw_vault_sync_detach"))
+                            ? "trash"
+                            : "keep";
                     if (changedTarget && sync) {
                         saved = await setSyncTargetSourceId(saved.id, target);
-                        if (oldTarget && saved.retiredEnteLinks?.some((link) => link.sourceId === oldTarget)) {
-                            saved = await confirmEnteTargetChange(saved.id, oldTarget, choice);
+                        if (
+                            oldTarget &&
+                            saved.retiredEnteLinks?.some(
+                                (link) => link.sourceId === oldTarget,
+                            )
+                        ) {
+                            saved = await confirmEnteTargetChange(
+                                saved.id,
+                                oldTarget,
+                                choice,
+                            );
                         }
                     }
                     if (saved.syncWithEnte !== sync) {
-                        saved = await setSyncWithEnte(saved.id, sync, !sync && saved.enteEntityId ? choice : undefined);
+                        saved = await setSyncWithEnte(
+                            saved.id,
+                            sync,
+                            !sync && saved.enteEntityId ? choice : undefined,
+                        );
                     }
                     setEntries((current) =>
                         current.map((entry) =>
@@ -218,10 +231,10 @@ const VaultPage: React.FC = () => {
             return;
         }
         try {
-            const saved = await updateVaultEntry(
-                entry.id,
-                { ...entry, pinned: !entry.pinned },
-            );
+            const saved = await updateVaultEntry(entry.id, {
+                ...entry,
+                pinned: !entry.pinned,
+            });
             setEntries((current) =>
                 current.map((row) => (row.id == saved.id ? saved : row)),
             );
@@ -265,7 +278,8 @@ const VaultPage: React.FC = () => {
             sortVaultEntries(
                 entries.filter(
                     (entry) =>
-                        (sourceFilter === "all" || entry.sourceId === sourceFilter) &&
+                        (sourceFilter === "all" ||
+                            entry.sourceId === sourceFilter) &&
                         entryMatchesQuery(entry, query) &&
                         (!selectedTag || entry.tags?.includes(selectedTag)),
                 ),
@@ -298,7 +312,10 @@ const VaultPage: React.FC = () => {
                 })}
             >
                 <VaultToolbar
-                    onAdd={() => { setSection("codes"); setForm({ mode: "add" }); }}
+                    onAdd={() => {
+                        setSection("codes");
+                        setForm({ mode: "add" });
+                    }}
                     onSettings={() => void router.push("/settings")}
                     onLogout={() => {
                         lock();
@@ -343,7 +360,9 @@ const VaultPage: React.FC = () => {
                                 : {})}
                             entries={entries}
                             submission={submission}
-                            onSubmit={(input, sync, target) => void submitEntry(input, sync, target)}
+                            onSubmit={(input, sync, target) =>
+                                void submitEntry(input, sync, target)
+                            }
                             onCancel={() => {
                                 setForm({ mode: "closed" });
                                 setSubmission({ status: "idle" });
@@ -372,23 +391,83 @@ const VaultPage: React.FC = () => {
                                     {t("aw_vault_load_error")}
                                 </Box>
                             )}
-                            <Stack direction="row" gap={1}>
-                                <Button onClick={() => setSection("codes")}>{t("aw_source_all")}</Button>
-                                <Button onClick={() => setSection("trash")}>{t("aw_vault_trash")}</Button>
-                                <Button onClick={() => setSection("sync")}>{t("aw_vault_sync_now")}</Button>
+                            <Stack direction="row" sx={{ gap: 1 }}>
+                                <Button onClick={() => setSection("codes")}>
+                                    {t("aw_source_all")}
+                                </Button>
+                                <Button onClick={() => setSection("trash")}>
+                                    {t("aw_vault_trash")}
+                                </Button>
+                                <Button onClick={() => setSection("sync")}>
+                                    {t("aw_vault_sync_now")}
+                                </Button>
                             </Stack>
-                            {section === "sync" ? <VaultSyncControls onChange={() => void loadEntries()} />
-                            : section === "trash" ? (
-                                <Stack gap={1}>
+                            {section === "sync" ? (
+                                <VaultSyncControls
+                                    onChange={() => void loadEntries()}
+                                />
+                            ) : section === "trash" ? (
+                                <Stack sx={{ gap: 1 }}>
                                     {getTrashedEntries().map((entry) => (
-                                        <Stack key={entry.id} direction="row" flexWrap="wrap" alignItems="center">
-                                            <Typography sx={{ flex: 1 }}>{entry.issuer} · {entry.account}</Typography>
-                                            <Button onClick={() => void restoreEntry(entry.id).then(loadEntries).catch((error: unknown) =>
-                                                setBanner({ tone: "error", text: conflictMessage(error, t) }))}>{t("aw_vault_restore")}</Button>
-                                            <Button color="error" onClick={() => {
-                                                if (window.confirm(t("aw_vault_purge_confirm"))) void purgeEntry(entry.id).then(loadEntries).catch((error: unknown) =>
-                                                    setBanner({ tone: "error", text: conflictMessage(error, t) }));
-                                            }}>{t("aw_vault_purge")}</Button>
+                                        <Stack
+                                            key={entry.id}
+                                            direction="row"
+                                            sx={{
+                                                flexWrap: "wrap",
+                                                alignItems: "center",
+                                            }}
+                                        >
+                                            <Typography sx={{ flex: 1 }}>
+                                                {entry.issuer} · {entry.account}
+                                            </Typography>
+                                            <Button
+                                                onClick={() =>
+                                                    void restoreEntry(entry.id)
+                                                        .then(loadEntries)
+                                                        .catch(
+                                                            (error: unknown) =>
+                                                                setBanner({
+                                                                    tone: "error",
+                                                                    text: conflictMessage(
+                                                                        error,
+                                                                        t,
+                                                                    ),
+                                                                }),
+                                                        )
+                                                }
+                                            >
+                                                {t("aw_vault_restore")}
+                                            </Button>
+                                            <Button
+                                                sx={{ color: "critical.main" }}
+                                                onClick={() => {
+                                                    if (
+                                                        window.confirm(
+                                                            t(
+                                                                "aw_vault_purge_confirm",
+                                                            ),
+                                                        )
+                                                    )
+                                                        void purgeEntry(
+                                                            entry.id,
+                                                        )
+                                                            .then(loadEntries)
+                                                            .catch(
+                                                                (
+                                                                    error: unknown,
+                                                                ) =>
+                                                                    setBanner({
+                                                                        tone: "error",
+                                                                        text: conflictMessage(
+                                                                            error,
+                                                                            t,
+                                                                        ),
+                                                                    }),
+                                                            );
+                                                }}
+                                            >
+                                                {t("aw_vault_purge")}
+                                            </Button>
                                         </Stack>
                                     ))}
                                 </Stack>

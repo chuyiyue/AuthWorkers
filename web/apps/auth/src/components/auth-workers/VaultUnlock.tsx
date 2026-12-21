@@ -126,6 +126,7 @@ export const VaultNotInitialized: React.FC<{
                     : t("aw_vault_init_forget_warning")
             }
             {...{ password, setPassword, busy, failure }}
+            allowEmpty={adminPasswordAvailable}
             submitLabel={t("aw_vault_init_submit")}
             submittingLabel={t("aw_vault_init_submitting")}
             onSubmit={() => void submit()}
@@ -145,6 +146,7 @@ interface UnlockCardProps {
     busy: boolean;
     failure: VaultFailure | undefined;
     submitLabel: string;
+    allowEmpty?: boolean;
     submittingLabel: string;
     onSubmit: () => void;
 }
@@ -161,6 +163,7 @@ const UnlockCard: React.FC<UnlockCardProps> = ({
     busy,
     failure,
     submitLabel,
+    allowEmpty = false,
     submittingLabel,
     onSubmit,
 }) => (
@@ -269,7 +272,7 @@ const UnlockCard: React.FC<UnlockCardProps> = ({
         <FocusVisibleButton
             color="primary"
             type="submit"
-            disabled={!password || busy}
+            disabled={(!password && !allowEmpty) || busy}
             sx={primaryButtonSx}
         >
             {busy ? submittingLabel : submitLabel}

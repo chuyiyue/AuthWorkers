@@ -1,5 +1,7 @@
-import { bindVerifiedEnteAccount } from "@/services/auth-workers/vault/bind-account";
-import { isUnlocked } from "@/services/auth-workers/vault/vault-session";
+import {
+    bindVerifiedEnteAccount,
+    isEnteBindingRequested,
+} from "@/services/auth-workers/vault/bind-account";
 import { EnteBindingShell } from "@/components/auth-workers/EnteBindingShell";
 import {
     CredentialsForm,
@@ -152,8 +154,13 @@ const Page: React.FC = () => {
                 log.error("SRP migration failed", e);
             }
             const accountId = savedPartialLocalUser()?.id;
-            if (isUnlocked() && accountId !== undefined) {
-                await bindVerifiedEnteAccount(accountId, userEmail, await ensureAuthToken(), masterKey);
+            if (isEnteBindingRequested() && accountId !== undefined) {
+                await bindVerifiedEnteAccount(
+                    accountId,
+                    userEmail,
+                    await ensureAuthToken(),
+                    masterKey,
+                );
                 await router.replace("/data-sources");
                 return;
             }

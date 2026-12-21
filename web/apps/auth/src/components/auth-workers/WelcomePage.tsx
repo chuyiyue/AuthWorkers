@@ -14,8 +14,6 @@ import { useRouter } from "next/router";
 import React from "react";
 import { appBrandName, appVersion } from "./brand";
 import { DataSourceIcon } from "./DataSourceIdentity";
-import { ReadonlyStatusChip } from "./DataSourcePieces";
-import { demoReadonlyStatus } from "./demo";
 import { AuthWorkersCard, DisabledNote, InfoHint } from "./primitives";
 import { useAdminSession } from "./session";
 import { BrandLogo } from "./BrandLogo";
@@ -75,13 +73,10 @@ const WelcomePage: React.FC = () => {
 
             <EntryCard
                 source="ente"
-                badge={t("aw_entry_ente_advanced")}
                 title={t("aw_entry_ente_title")}
                 body={t("aw_entry_ente_body")}
-                bodyHint={t("aw_datasource_ente_hint")}
-                onClick={() => void router.push("/login-ente")}
+                onClick={() => void router.push("/data-sources")}
                 action={t("aw_entry_ente_action")}
-                status={<ReadonlyStatusChip state={demoReadonlyStatus.state} />}
             />
 
             <EntryCard

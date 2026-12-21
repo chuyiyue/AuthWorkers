@@ -13,24 +13,22 @@ export const enUS = {
     aw_login_throttled: "Too many attempts, wait a moment and try again",
     aw_login_network:
         "Cannot reach the server, check the connection and try again",
-    aw_login_no_ente_hint:
-        "After signing in you can bind Ente as an optional advanced data source",
+    aw_login_no_ente_hint: "Link Ente Cloud from Data sources",
     aw_login_independent_notice: "Independent project, not operated by Ente",
-    aw_ente_optional_title: "Optional advanced source",
+    aw_ente_optional_title: "Ente Cloud",
     aw_ente_optional_hint:
-        "Ente Cloud is an optional advanced feature; codes are stored in this deployment's own KV vault, and adding them by hand never depends on Ente",
+        "KV and Ente Cloud work independently. KV keeps a complete backup of synced codes by account",
     aw_ente_back: "Back",
     aw_ente_passkey_title: "This account requires a passkey",
     aw_ente_passkey_body:
         "Passkey verification hands off to Ente Accounts and calls back to this domain, which is not on its allowed callback list, so it is not supported here",
     aw_ente_passkey_reason:
         "To continue, turn off passkeys for this account in the Ente app and try again",
-    aw_welcome_title: "Welcome",
     aw_welcome_signed_in_as: "Signed in as {{username}}",
     aw_welcome_version: "Version {{version}}",
-    aw_entry_ente_title: "Bind Ente data source (optional)",
+    aw_entry_ente_title: "Link Ente Cloud",
     aw_entry_ente_body:
-        "Reads codes from an existing Ente account, while codes are still added in this deployment's vault",
+        "Save codes to KV and choose which account to sync with",
     aw_entry_ente_action: "Bind",
     aw_entry_kv_title: "Create KV vault",
     aw_entry_kv_body:
@@ -81,7 +79,7 @@ export const enUS = {
     aw_datasource_unbind_body: "Remove this binding and its local snapshot",
     aw_datasource_unbind_reason:
         "Unbinding needs the vault and sync paths from v0.2, so it is disabled in v0.1",
-    aw_datasource_add_title: "Add another source",
+    aw_datasource_add_title: "Link another account",
     aw_datasource_add_body: "A second Ente account or a KV vault",
     aw_datasource_add_reason: "v0.1 supports exactly one read-only source",
     aw_export_title: "Export and backup",

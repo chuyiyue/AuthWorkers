@@ -12,23 +12,21 @@ export const zhTW = {
     aw_login_invalid: "使用者名稱或密碼錯誤",
     aw_login_throttled: "嘗試次數過多，請稍後再試",
     aw_login_network: "無法連線至伺服器，請檢查網路後重試",
-    aw_login_no_ente_hint: "登入後可綁定 Ente，作為可選的高階資料來源",
+    aw_login_no_ente_hint: "在資料來源中連結 Ente Cloud",
     aw_login_independent_notice: "獨立專案，非 Ente 官方營運",
-    aw_ente_optional_title: "可選高階資料來源",
+    aw_ente_optional_title: "Ente Cloud",
     aw_ente_optional_hint:
-        "Ente Cloud 為高階可選功能，驗證碼主儲存是本部署自己的 KV 保險庫，手動新增驗證碼不依賴 Ente",
+        "KV 與 Ente Cloud 對等獨立，KV 按帳戶保存已同步驗證碼的完整備份",
     aw_ente_back: "返回",
     aw_ente_passkey_title: "此帳號要求 Passkey",
     aw_ente_passkey_body:
         "Passkey 驗證需跳轉官方 Ente Accounts 並回呼本網域，本部署不在其允許的回呼名單內，因此暫不支援",
     aw_ente_passkey_reason:
         "如要繼續，請在 Ente 應用中關閉該帳號的 Passkey 後重試",
-    aw_welcome_title: "歡迎",
     aw_welcome_signed_in_as: "已登入為 {{username}}",
     aw_welcome_version: "版本 {{version}}",
-    aw_entry_ente_title: "綁定 Ente 資料來源（可選）",
-    aw_entry_ente_body:
-        "唯讀讀取既有的 Ente 帳號，驗證碼仍在本部署的保險庫中新增",
+    aw_entry_ente_title: "連結 Ente Cloud",
+    aw_entry_ente_body: "儲存到 KV，可選擇同步到哪個帳戶",
     aw_entry_ente_action: "綁定",
     aw_entry_kv_title: "建立 KV 保險庫",
     aw_entry_kv_body: "驗證碼存放在本部署自己的保險庫中，不依賴 Ente",
@@ -41,8 +39,7 @@ export const zhTW = {
     aw_about_title: "關於",
     aw_about_version: "版本 {{version}}",
     aw_about_identity_title: "關於本應用程式",
-    aw_about_identity_hint:
-        "OnMe 使用自己的品牌，不會與 Ente 官方應用程式混淆",
+    aw_about_identity_hint: "OnMe 使用自己的品牌，不會與 Ente 官方應用程式混淆",
     aw_about_identity_body:
         "OnMe 是獨立用戶端，從已綁定的 Ente 帳號讀取驗證碼並在此顯示。它並非 Ente 產品，也不由 Ente 營運",
     aw_about_links_title: "相關連結",
@@ -73,7 +70,7 @@ export const zhTW = {
     aw_datasource_unbind_body: "移除此綁定及其本機快照",
     aw_datasource_unbind_reason:
         "解除綁定依賴 v0.2 的保險庫與同步鏈路，v0.1 暫不可用",
-    aw_datasource_add_title: "新增資料來源",
+    aw_datasource_add_title: "連結另一個帳戶",
     aw_datasource_add_body: "第二個 Ente 帳號或一個 KV 保險庫",
     aw_datasource_add_reason: "v0.1 僅支援一個唯讀資料來源",
     aw_export_title: "匯出與備份",

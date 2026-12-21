@@ -118,8 +118,7 @@ export const vaultEnUS = {
     // Delete
     aw_vault_delete_entry: "Delete",
     aw_vault_delete_title: "Delete this code",
-    aw_vault_delete_body:
-        "{{issuer}} · {{account}} will be removed from the vault and cannot be recovered",
+    aw_vault_delete_body: "{{issuer}} · {{account}} will move to the trash",
     aw_vault_delete_confirm: "Delete",
     aw_vault_delete_success: "Deleted",
 
@@ -203,10 +202,6 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_vault_sync_target: "Ente 账户",
     aw_vault_sync_choose: "选择账户",
     aw_vault_sync_detach: "将旧 Ente 副本移入回收站？取消则保留",
-    aw_vault_sync_entry: "Sync with Ente",
-    aw_vault_sync_target: "Ente account",
-    aw_vault_sync_choose: "Choose an account",
-    aw_vault_sync_detach: "Move the old Ente copy to trash? Cancel keeps it",
     aw_vault_trash: "回收站",
     aw_vault_restore: "恢复",
     aw_vault_purge: "彻底删除",
@@ -303,7 +298,7 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_vault_unpin_entry: "取消置顶",
     aw_vault_delete_entry: "删除",
     aw_vault_delete_title: "删除该验证码",
-    aw_vault_delete_body: "{{issuer}} · {{account}} 将从保险库移除，且无法恢复",
+    aw_vault_delete_body: "{{issuer}} · {{account}} 将移入回收站",
     aw_vault_delete_confirm: "删除",
     aw_vault_delete_success: "已删除",
 
@@ -367,10 +362,6 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_vault_sync_target: "Ente 帳戶",
     aw_vault_sync_choose: "選擇帳戶",
     aw_vault_sync_detach: "將舊 Ente 副本移到回收筒？取消則保留",
-    aw_vault_sync_entry: "Sync with Ente",
-    aw_vault_sync_target: "Ente account",
-    aw_vault_sync_choose: "Choose an account",
-    aw_vault_sync_detach: "Move the old Ente copy to trash? Cancel keeps it",
     aw_vault_trash: "回收筒",
     aw_vault_restore: "還原",
     aw_vault_purge: "永久刪除",
@@ -467,7 +458,7 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_vault_unpin_entry: "取消置頂",
     aw_vault_delete_entry: "刪除",
     aw_vault_delete_title: "刪除此驗證碼",
-    aw_vault_delete_body: "{{issuer}} · {{account}} 將從保險庫移除，且無法復原",
+    aw_vault_delete_body: "{{issuer}} · {{account}} 將移到回收筒",
     aw_vault_delete_confirm: "刪除",
     aw_vault_delete_success: "已刪除",
 
