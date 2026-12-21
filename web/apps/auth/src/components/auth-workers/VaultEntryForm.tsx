@@ -426,25 +426,26 @@ export const VaultEntryForm: React.FC<VaultEntryFormProps> = ({
                             sx={{ gap: 1.5 }}
                         >
                             <TextField
-                                value={String(fields.digits)}
-                                onChange={(e) => {
-                                    const digits = Number(e.target.value);
+                                select
+                                value={fields.digits}
+                                onChange={(event) =>
                                     patch({
-                                        digits: Number.isInteger(digits)
-                                            ? Math.min(10, Math.max(4, digits))
-                                            : 6,
-                                    });
-                                }}
+                                        digits: Number(event.target.value),
+                                    })
+                                }
                                 label={t("aw_vault_digits")}
-                                type="number"
                                 size="small"
                                 fullWidth
-                                slotProps={{
-                                    inputLabel: { shrink: true },
-                                    htmlInput: { min: 4, max: 10, step: 1 },
-                                }}
                                 sx={fieldSx}
-                            />
+                            >
+                                {(fields.type === "steam" ? [5] : [6, 8]).map(
+                                    (digits) => (
+                                        <MenuItem key={digits} value={digits}>
+                                            {digits}
+                                        </MenuItem>
+                                    ),
+                                )}
+                            </TextField>
                             {fields.type == "totp" ? (
                                 <TextField
                                     value={String(fields.period)}

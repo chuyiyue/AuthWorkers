@@ -1,10 +1,6 @@
 import type { Code } from "@/services/code";
-import { codeFromURIString } from "@/services/code";
-import type {
-    VaultEntryFields,
-    VaultEntryInput,
-    VaultEntryType,
-} from "./ui-session";
+import { normalizeSecret as normalizeCoreSecret, parseOtpAuthUri } from "./otp";
+import type { VaultEntryFields, VaultEntryInput } from "./ui-session";
 import type { VaultEntry, VaultOtp } from "./types";
 
 /**
@@ -17,33 +13,12 @@ import type { VaultEntry, VaultOtp } from "./types";
  * without dragging i18next in.
  */
 
-/** RFC 4648 base32, the only encoding otpauth secrets use in practice. */
-const base32Pattern = /^[A-Z2-7]+=*$/;
-
-/** Steam's alphabet, which some exports ship instead of base32. */
-const steamAlphabetPattern = /^[23456789BCDFGHJKMNPQRTVWXY]+$/;
-
-export interface VaultSecretCheck {
-    /** Secret with spaces and padding removed, upper-cased, ready to store. */
-    secret: string;
-    valid: boolean;
-}
-
-/**
- * Normalizes a pasted secret the way every authenticator does: people paste it
- * in groups, lower case, with padding, or with the trailing `=` of a padded
- * base32 block.
- */
-export const normalizeSecret = (raw: string): VaultSecretCheck => {
-    const secret = raw.replace(/\s+/g, "").replace(/=+$/, "").toUpperCase();
-    const isBase32 =
-        secret.length >= 8 &&
-        secret.length % 8 != 1 &&
-        base32Pattern.test(secret);
-    // Steam entries are exported as 5-character codes with their own alphabet;
-    // accept them so a Steam URI pasted here imports instead of failing.
-    const isSteam = secret.length >= 5 && steamAlphabetPattern.test(secret);
-    return { secret, valid: isBase32 || isSteam };
+export const normalizeSecret = (input: string) => {
+    try {
+        return { secret: normalizeCoreSecret(input), valid: true };
+    } catch {
+        return { secret: input, valid: false };
+    }
 };
 
 export const defaultVaultEntryFields = (): VaultEntryFields => ({
@@ -73,85 +48,17 @@ export type VaultParseResult =
     | { ok: true; fields: VaultEntryFields; secret: string }
     | { ok: false; failure: VaultParseFailure };
 
-const param = (url: URL, name: string) => url.searchParams.get(name)?.trim();
-
-/**
- * Reads an `otpauth://` URI into entry fields. Browsers disagree about where a
- * non-http scheme puts its host (`new URL` puts "totp" in `host` in Chromium but
- * the existing `codeFromURIString` handles both shapes), so the type is read
- * from that helper's own parsing via a throwaway `Code` rather than re-deriving
- * it here.
- */
 export const parseOtpAuthURI = (raw: string): VaultParseResult => {
     const text = raw.trim();
     if (!text) return { ok: false, failure: "empty" };
     if (!/^otpauth:\/\//i.test(text))
         return { ok: false, failure: "not_otpauth" };
-
-    let code: Code;
     try {
-        code = codeFromURIString("parse", text);
+        const { secret, tags = [], note = "", ...otp } = parseOtpAuthUri(text);
+        return { ok: true, fields: { ...otp, tags, note }, secret };
     } catch {
         return { ok: false, failure: "malformed" };
     }
-
-    const type: VaultEntryType | undefined =
-        code.type == "totp" || code.type == "hotp" ? code.type : undefined;
-    if (!type) return { ok: false, failure: "invalid_type" };
-
-    const secret = normalizeSecret(code.secret);
-    if (!code.secret) return { ok: false, failure: "missing_secret" };
-    if (!secret.valid) return { ok: false, failure: "invalid_secret" };
-
-    const url = new URL(
-        text.includes("#") ? text.replaceAll("#", "%23") : text,
-    );
-
-    const digits = Number(param(url, "digits") ?? code.length);
-    if (!Number.isInteger(digits) || digits < 4 || digits > 10)
-        return { ok: false, failure: "invalid_digits" };
-
-    const period = Number(param(url, "period") ?? code.period);
-    if (
-        type == "totp" &&
-        (!Number.isInteger(period) || period < 5 || period > 600)
-    )
-        return { ok: false, failure: "invalid_period" };
-
-    const rawCounter = param(url, "counter");
-    const counter = rawCounter === undefined ? undefined : Number(rawCounter);
-    if (type == "hotp") {
-        if (counter === undefined || !Number.isInteger(counter) || counter < 0)
-            return { ok: false, failure: "invalid_counter" };
-    }
-
-    const algorithm = code.algorithm.toUpperCase();
-    const tagParam = param(url, "tags") ?? "";
-
-    return {
-        ok: true,
-        secret: secret.secret,
-        fields: {
-            issuer: code.issuer.trim(),
-            account: (code.account ?? "").trim(),
-            type,
-            digits,
-            algorithm:
-                algorithm == "SHA256" || algorithm == "SHA512"
-                    ? algorithm
-                    : "SHA1",
-            period: type == "totp" ? period : 30,
-            ...(type == "hotp" && counter !== undefined ? { counter } : {}),
-            tags: tagParam
-                ? tagParam
-                      .split(",")
-                      .map((tag) => tag.trim())
-                      .filter((tag) => !!tag)
-                : [],
-            note: param(url, "note") ?? "",
-            pinned: param(url, "pinned") == "1",
-        },
-    };
 };
 
 /**

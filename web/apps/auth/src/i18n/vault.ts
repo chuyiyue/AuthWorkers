@@ -148,7 +148,7 @@ export const vaultEnUS = {
     aw_vault_init_body:
         "One password protects every code. It is the administrator password unless you changed it",
     aw_vault_init_hint:
-        "The key is derived from the password on the server and never stored, so there is nothing to reset",
+        "Your browser derives the unlock key from the password and keeps it in memory",
     aw_vault_init_forget_warning:
         "If this password is lost, the codes cannot be recovered. There is no reset",
     aw_vault_init_same_password:
@@ -319,7 +319,7 @@ export const vaultZhCN: typeof vaultEnUS = {
         "保险库创建时用的密码与当前管理员账号不同，请在此解锁",
     aw_vault_init_title: "创建保险库",
     aw_vault_init_body: "一个密码保护全部验证码，默认就是管理员密码",
-    aw_vault_init_hint: "密钥由密码在服务端派生，不保存副本，因此没有重置入口",
+    aw_vault_init_hint: "浏览器从密码派生解锁密钥，并仅存于内存",
     aw_vault_init_forget_warning: "密码一旦忘记，验证码无法恢复，没有重置",
     aw_vault_init_same_password: "将用刚输入的管理员密码创建保险库",
     aw_vault_init_submit: "创建保险库",
@@ -479,8 +479,7 @@ export const vaultZhTW: typeof vaultEnUS = {
         "保險庫建立時的密碼與目前管理員帳號不同，請在此解鎖",
     aw_vault_init_title: "建立保險庫",
     aw_vault_init_body: "一組密碼保護全部驗證碼，預設就是管理員密碼",
-    aw_vault_init_hint:
-        "金鑰由密碼在伺服器端衍生，不保存副本，因此沒有重設入口",
+    aw_vault_init_hint: "瀏覽器從密碼衍生解鎖金鑰，並僅存於記憶體",
     aw_vault_init_forget_warning: "密碼一旦忘記，驗證碼無法復原，沒有重設",
     aw_vault_init_same_password: "將以剛才輸入的管理員密碼建立保險庫",
     aw_vault_init_submit: "建立保險庫",
