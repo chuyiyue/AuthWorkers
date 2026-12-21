@@ -49,21 +49,8 @@ const AboutPage: React.FC = () => (
             <Stack sx={{ gap: 1 }}>
                 <Stack direction="row" sx={{ gap: 0.5, alignItems: "center" }}>
                     <SectionHeader title={t("aw_about_identity_title")} />
-                    <InfoHint text={t("aw_about_identity_hint")} />
+                    <InfoHint text={t("aw_about_identity_body")} />
                 </Stack>
-                <Typography
-                    component="p"
-                    sx={{
-                        m: 0,
-                        fontSize: 13,
-                        fontWeight: 500,
-                        lineHeight: "20px",
-                        color: "text.muted",
-                        textWrap: "pretty",
-                    }}
-                >
-                    {t("aw_about_identity_body")}
-                </Typography>
             </Stack>
         </AuthWorkersCard>
 

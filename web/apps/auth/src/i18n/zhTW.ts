@@ -39,8 +39,6 @@ export const zhTW = {
     aw_about_title: "關於",
     aw_about_version: "版本 {{version}}",
     aw_about_identity_title: "關於本應用程式",
-    aw_about_identity_hint:
-        "OnMe 使用自己的品牌，不會與 Ente 官方應用程式混淆",
     aw_about_identity_body:
         "OnMe 是獨立用戶端，從已綁定的 Ente 帳號讀取驗證碼並在此顯示。它並非 Ente 產品，也不由 Ente 營運",
     aw_about_links_title: "相關連結",
