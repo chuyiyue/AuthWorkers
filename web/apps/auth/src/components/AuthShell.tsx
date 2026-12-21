@@ -6,6 +6,7 @@ import type React from "react";
 import { BrandWordmark } from "./auth-workers/BrandWordmark";
 
 interface AuthShellProps extends React.PropsWithChildren {
+    brand?: "onme" | "ente";
     contentWidth?: 400 | 420;
     viewportHeight?: string;
     contentLayout?: "fill" | "page-scroll" | "content-scroll";
@@ -30,6 +31,7 @@ const authenticatorAuthTheme: AuthPresentationConfig = {
 
 export function AuthShell({
     children,
+    brand = "onme",
     contentWidth,
     viewportHeight,
     contentLayout,
@@ -37,7 +39,7 @@ export function AuthShell({
     return (
         <AuthPageShell
             brand={{
-                logo: <BrandWordmark />,
+                logo: brand === "onme" ? <BrandWordmark /> : undefined,
                 headline: t("authenticator_auth_headline"),
                 subtitle: t("photos_auth_subtitle"),
                 bullets: [
@@ -46,6 +48,9 @@ export function AuthShell({
                     t("auth_independently_audited"),
                 ],
             }}
+            illustrationSrc={
+                brand === "ente" ? "/images/ente-auth-ducky.svg" : undefined
+            }
             presentationConfig={authenticatorAuthTheme}
             contentWidth={contentWidth}
             viewportHeight={viewportHeight}

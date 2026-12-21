@@ -1,9 +1,8 @@
 import { ArrowLeft01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Box, Stack, Typography } from "@mui/material";
+import { Stack, Typography } from "@mui/material";
 import { Button } from "ente-accounts/components/auth/Button";
 import { ScreenHeader } from "ente-accounts/components/auth/ScreenHeader";
-import { authMobileMediaQuery } from "ente-accounts/components/auth/styles";
 import { FocusVisibleButton } from "ente-base/components/mui/FocusVisibleButton";
 import { t } from "i18next";
 import { useRouter } from "next/router";
@@ -82,29 +81,13 @@ export const EntePasskeyUnavailable: React.FC = () => {
     const router = useRouter();
     return (
         <PasskeyUnavailableShell>
-            <ScreenHeader
-                title={t("aw_ente_passkey_title")}
-                subtitle={t("aw_ente_passkey_body")}
-            />
-            <Box
-                sx={(theme) => ({
-                    alignSelf: "stretch",
-                    px: 1.5,
-                    py: 1,
-                    borderRadius: "10px",
-                    fontSize: 13,
-                    fontWeight: 500,
-                    lineHeight: "20px",
-                    color: "text.muted",
-                    backgroundColor: "fill.faint",
-                    ...theme.applyStyles("dark", {
-                        backgroundColor: "#1b1b1b",
-                    }),
-                    [authMobileMediaQuery]: { fontSize: 12 },
-                })}
-            >
-                {t("aw_ente_passkey_reason")}
-            </Box>
+            <Stack direction="row" sx={{ gap: 1, alignItems: "flex-start" }}>
+                <ScreenHeader
+                    title={t("aw_ente_passkey_title")}
+                    subtitle={t("aw_ente_passkey_reason")}
+                />
+                <InfoHint text={t("aw_ente_passkey_body")} />
+            </Stack>
             <Button fullWidth onClick={() => void router.push("/welcome")}>
                 {t("aw_ente_back")}
             </Button>

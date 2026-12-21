@@ -35,6 +35,21 @@ import Head from "next/head";
 import { useRouter } from "next/router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 
+const enteAccountRoutes = new Set([
+    "/change-password",
+    "/credentials",
+    "/generate",
+    "/login-ente",
+    "/passkeys/finish",
+    "/passkeys/recover",
+    "/recover",
+    "/signup",
+    "/two-factor/recover",
+    "/two-factor/setup",
+    "/two-factor/verify",
+    "/verify",
+]);
+
 const App: React.FC<AppProps> = ({ Component, pageProps }) => {
     useSetupLogs();
 
@@ -63,7 +78,7 @@ const App: React.FC<AppProps> = ({ Component, pageProps }) => {
             );
     }, [isI18nReady]);
 
-    const { events: routerEvents } = useRouter();
+    const { events: routerEvents, pathname } = useRouter();
 
     useEffect(() => {
         if (!isExtension) return;
@@ -113,18 +128,22 @@ const App: React.FC<AppProps> = ({ Component, pageProps }) => {
             .catch(handleExtensionError);
     }, [handleExtensionError]);
 
-    // The document title is this deployment's own brand, never the upstream
-    // product name, so a bookmark or a tab does not claim to be Ente.
+    const isEnteAccountPage = enteAccountRoutes.has(pathname);
     const title = isI18nReady ? t("aw_title") : appBrandName;
 
     return (
         <ThemeProvider theme={authTheme}>
             <CustomHead
                 title={title}
+                favicon={
+                    isEnteAccountPage ? "/images/ente-favicon.png" : undefined
+                }
                 description={isI18nReady ? t("aw_app_description") : appBrandName}
             />
             <Head>
-                <link rel="icon" href="/favicon.ico" sizes="any" />
+                {!isEnteAccountPage && (
+                    <link rel="icon" href="/favicon.ico" sizes="any" />
+                )}
                 <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
                 {!isExtension && <link rel="manifest" href="/manifest.webmanifest" />}
             </Head>

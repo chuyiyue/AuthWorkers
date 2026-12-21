@@ -33,6 +33,7 @@ export interface AuthPageShellProps extends React.PropsWithChildren {
      */
     contentLayout?: "fill" | "page-scroll" | "content-scroll";
     illustration?: React.ReactNode;
+    illustrationSrc?: string;
 }
 
 export function AuthPageShell({
@@ -43,6 +44,7 @@ export function AuthPageShell({
     viewportHeight = "100dvh",
     contentLayout = "fill",
     illustration,
+    illustrationSrc,
 }: AuthPageShellProps): React.JSX.Element {
     const scrollWithinContent = contentLayout === "content-scroll";
     return (
@@ -61,6 +63,7 @@ export function AuthPageShell({
                         presentationConfig={presentationConfig}
                         size="desktop"
                         illustration={illustration}
+                        illustrationSrc={illustrationSrc}
                     />
                 </DesktopBrandSlot>
                 <TabletBrandSlot>
@@ -69,6 +72,7 @@ export function AuthPageShell({
                         presentationConfig={presentationConfig}
                         size="tablet"
                         illustration={illustration}
+                        illustrationSrc={illustrationSrc}
                     />
                 </TabletBrandSlot>
                 <MobileBrandSlot $height={presentationConfig.mobileBrandHeight}>
@@ -77,6 +81,7 @@ export function AuthPageShell({
                         presentationConfig={presentationConfig}
                         size="mobile"
                         illustration={illustration}
+                        illustrationSrc={illustrationSrc}
                     />
                 </MobileBrandSlot>
                 <ContentSheet
@@ -158,6 +163,7 @@ interface BrandPanelProps {
     presentationConfig: AuthPresentationConfig;
     size: "desktop" | "tablet" | "mobile";
     illustration?: React.ReactNode;
+    illustrationSrc?: string;
 }
 
 function BrandPanel({
@@ -165,6 +171,7 @@ function BrandPanel({
     presentationConfig,
     size,
     illustration,
+    illustrationSrc = "/images/auth-ducky.svg",
 }: BrandPanelProps): React.JSX.Element {
     return (
         <BrandPanelRoot
@@ -206,7 +213,7 @@ function BrandPanel({
                         : undefined
                 }
             >
-                {illustration ?? <img src="/images/auth-ducky.svg" alt="" />}
+                {illustration ?? <img src={illustrationSrc} alt="" />}
             </IllustrationClip>
         </BrandPanelRoot>
     );

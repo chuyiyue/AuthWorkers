@@ -28,7 +28,7 @@ export const EnteBindingShell: React.FC<EnteBindingShellProps> = ({
     notice = true,
     contentWidth = 420,
 }) => (
-    <AuthShell contentWidth={contentWidth}>
+    <AuthShell brand="ente" contentWidth={contentWidth}>
         {notice && <EnteBindingNotice />}
         {children}
     </AuthShell>
