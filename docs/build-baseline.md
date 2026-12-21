@@ -30,7 +30,7 @@ npx --yes npm@11.12.1 run build:auth
 
 [分支的 GitHub Actions 运行列表](https://github.com/chuyiyue/AuthWorkers/actions?query=branch%3Afeat%2Fv0.1-build-baseline)
 
-CI 状态待确认。首次推送被 GitHub 拒绝，当前 GitHub CLI OAuth 凭据缺少 `workflow` scope。尚无 run 链接、构建警告或实测产物统计。
+CI 已跑通：[run 50830774297](https://github.com/chuyiyue/AuthWorkers/actions/runs/50830774297)（2026-12-21 23:11 SGT 触发，build job 1 分 49 秒成功）。产物 `web/apps/auth/out` 共 6.9 MiB、140 个文件，含 index.html 与两个 WASM（`_next/static/wasm/1d69c7b22f320077.wasm`、`_next/static/wasm/7074e8ae20497697.wasm`），artifact `auth-workers-static-export` 约 2.5 MiB，保留 7 天。注：gh OAuth 凭据缺 `workflow` scope，含 workflow 的分支须用 SSH 账号密钥推送。
 
 构建验证要求 `web/apps/auth/out` 中有非空 `index.html`、`_next/static` 下的 JavaScript 和 `_next` 下的 WASM。CI 摘要记录产物大小、文件数和 WASM 路径。集成线可在 CI 成功后下载保留 7 天的 `auth-workers-static-export`，将其内容用作 `web/apps/auth/out` 的静态文件。Workers 路由与浏览器 WASM 加载另行验收。
 
