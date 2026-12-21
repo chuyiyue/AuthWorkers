@@ -2,18 +2,24 @@ import { timingSafeEqual } from "node:crypto";
 import { base64, derivePassword, parsePasswordHash } from "./password";
 
 /**
- * The administrator password, held in the Worker's own KV.
+ * The account kdf record, held in the Worker's own KV.
  *
- * The vault keeps nothing in the browser, so a reload has to be able to derive
- * the account key again — and the account key is derived from the administrator
- * password. Something therefore has to carry that password back to the page
- * over the authenticated, `HttpOnly` session channel. The Worker does not learn
- * it: KV holds the same PBKDF2 record the login check uses, under its own salt,
- * so the value at rest is a hash and not a password.
+ * It exists for one thing: the salt the client derives its *account key* from
+ * has to be the same on every page load, or the device name changes and the PIN
+ * stops finding its record. The Worker stores that public salt, and a PBKDF2
+ * verifier of the administrator password next to it so the record can be
+ * recognised as the one for the password the caller proved.
  *
- * It is written on the next successful login after this ships and deleted on
- * sign-out, so "signing out means the master password next time" holds even if
- * the cookie is replayed.
+ * What it is not: a way to hand the password back. Nothing in KV is a value an
+ * endpoint can trade for the plaintext — the verifier is a one-way digest under
+ * its own salt, and no route compares it against a caller-supplied value and
+ * answers with anything derived from it. The vault password lives for one page
+ * load in the browser's memory and nowhere else, which is why a reload asks for
+ * it.
+ *
+ * The record is written on the next successful login after this ships and left
+ * alone on sign-out: it is public key material, not a session, and the sessions
+ * it was once tied to are revoked by `auth:epoch` in `session.ts`.
  */
 
 export const ACCOUNT_KEY = "auth:account";
@@ -40,6 +46,10 @@ export async function readAccount(kv: SessionKV | undefined) {
 
 /**
  * Checks a candidate password against the stored record.
+ *
+ * Only the account-key salt is ever handed out; the answer says whether the
+ * candidate matched and nothing else. No caller can turn a match into the
+ * password, and none asks for the verifier.
  *
  * @returns the record on a match; `undefined` for a wrong password.
  */

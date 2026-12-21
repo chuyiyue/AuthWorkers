@@ -76,17 +76,20 @@ interface UnlockedVault {
  * It is the one secret this tab holds between calls. The vault keys everything
  * that is not the data key off it — the account key, the device name, the PIN
  * treats it as the root — and this browser stores none of it, so the password
- * arrives from the login screen (or from the session endpoint, when the page
- * offers it back) and is dropped when the session ends. A fresh page load has
- * none, which is why a reload asks for the master password and a route change
- * does not.
+ * arrives from the login screen and is dropped when the session ends. Nothing
+ * sends it back to the Worker and no endpoint can return it, which is why a
+ * fresh page load asks for the master password and a route change does not.
  */
 let vaultPassword: string | undefined;
 
 /**
- * Every credit the login screen has already proved this page load. Changing the
- * vault password starts a fresh verification, so the vault may hold a different
- * password from the administrator one.
+ * A password this page load has already proved to the vault's keys.
+ *
+ * It exists so typing a password again for an action that needs the *current*
+ * one (a password change) does not have to be proved twice in one call. It is
+ * not a place to keep the administrator sign-in secret: `startSession` only
+ * uses the login password directly, so the highest-value secret of the page is
+ * held in exactly one variable and clearing it clears it everywhere.
  */
 const verifiedPasswords: string[] = [];
 
@@ -189,9 +192,11 @@ const usablePassword = () =>
  */
 export function startSession({ password }: { password?: string } = {}) {
     purgeLegacyVaultStorage();
-    adoptVaultPassword(password);
+    vaultPassword = password;
+    // The sign-in password is not copied into `verifiedPasswords`: that list is
+    // for a password the vault itself accepted, and keeping the administrator
+    // secret in two places only widens the window it can be read from.
     verifiedPasswords.length = 0;
-    if (password) verifiedPasswords.push(password);
     lock("session");
     // A new sign-in starts a new clock: the previous session's deadline must not
     // decide when this one ends.
@@ -199,13 +204,22 @@ export function startSession({ password }: { password?: string } = {}) {
     lastActivityAt = openedAt;
 }
 
-/** The password this page still holds, offered as proof to the session route. */
+/**
+ * The password this page still holds, if any.
+ *
+ * It is read, never sent: the sign-out path and the unlock screen ask whether
+ * there is one, and no request carries it — the Worker never learns the vault
+ * password, in a body, a header or a URL.
+ */
 export const heldVaultPassword = () => vaultPassword;
 
-/** The password the session endpoint handed over, kept for this page load. */
+/**
+ * Adopts a password the vault itself has just proved, after a successful change:
+ * the data key is re-wrapped under it, so it is the one this tab should offer
+ * the next time an action needs the current password.
+ */
 export function adoptVaultPassword(password: string | undefined) {
     vaultPassword = password;
-    if (password) rememberVerifiedPassword(password);
 }
 
 /** Sign-out: forget the password and the browser's PIN identity. */
@@ -330,7 +344,7 @@ export async function lockForReason(reason: LockReason) {
     await lock(reason);
 }
 
-export const hasPendingPassword = () => pendingPassword !== undefined;
+export const hasPendingPassword = () => vaultPassword !== undefined;
 
 export const setPendingPassword = (password: string | undefined) => {
     pendingPassword = password;
@@ -797,9 +811,18 @@ export async function unlock(
     lockReason = reason;
     const snapshot = await vaultApi.get();
     const key = await unwrapVaultKey(password, snapshot.envelope);
+    // The envelope is what proves the password. Filing the browser comes after,
+    // and it is what separates "a browser KV does not know yet" from "a wrong
+    // password": registering derives the device name from the password, so a
+    // name KV already holds for a *different* password means this password did
+    // not open the vault, and saying so beats letting the next call fail as a
+    // network error. A browser with no row is filed on the spot.
+    if (remember && !(await registerDevice(password))) {
+        key.fill(0);
+        throw new Error("Enter your password to unlock the vault");
+    }
     pendingPassword = undefined;
     rememberVerifiedPassword(password);
-    if (remember) await registerDevice(password);
     await recordUnlocked();
     await mount(snapshot, key, attempt);
 }
@@ -811,6 +834,10 @@ export async function unlock(
  * are built on, and the seed label sealed for the account — no key, no password,
  * no PIN. It is what lets a later page load recognise the browser and offer its
  * PIN, and it is written only while the session proves the caller.
+ *
+ * @returns `false` when KV holds a row this password does not own — the name it
+ * derives belongs to another browser — and `true` otherwise, including for a
+ * network failure, which is not evidence about the password.
  */
 async function registerDevice(password: string) {
     const accountKey = await deriveAccountKey(password, accountKdf);
@@ -820,9 +847,20 @@ async function registerDevice(password: string) {
             deviceMarker(accountKey),
         ]);
         const torig = await encryptTorig(accountKey);
+        // The pre-check is the one place a wrong password is told apart from an
+        // unknown browser, and it answers with a boolean rather than a row.
+        const { known } = await vaultApi.knownDevice(device);
+        if (!known) {
+            const existing = await currentDeviceId();
+            if (existing !== undefined && existing !== device) return false;
+        }
         await vaultApi.registerDevice({ device, marker, torig });
+        return true;
     } catch {
-        // A browser KV does not know simply gets the master password next time.
+        // A browser KV does not know simply gets the master password next time,
+        // and a failed write is not a reason to refuse an unlock the envelope
+        // already proved.
+        return true;
     } finally {
         accountKey.fill(0);
     }

@@ -25,14 +25,33 @@ export const API_VERSION = "0.1.0";
 export const CACHE_CONTROL = "no-store";
 
 /**
- * Deliberately restrained. HSTS and a CSP are left to the zone-level config so
- * that the static frontend can own its own policy once it is served from here.
+ * Deliberately restrained. A CSP is left to the zone-level config: the API's
+ * users are `fetch` calls, so any policy that would actually change what this
+ * Worker serves is the static frontend's. HSTS is not: it is one header, it is
+ * inert over plain HTTP (browsers ignore it outside a secure context), and it
+ * keeps the deployment from being reachable over http:// once a browser has seen
+ * it.
  */
 export const SECURITY_HEADERS: Record<string, string> = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
     "Cache-Control": CACHE_CONTROL,
+    "Strict-Transport-Security": "max-age=63072000",
+};
+
+/**
+ * The same set for HTML that the asset binding serves.
+ *
+ * Only HTML gets the extra headers: `no-store` on every stylesheet would defeat
+ * caching, and framing rules on a font are noise. HSTS and nosniff are safe on
+ * any response, so the asset branch applies them everywhere and this list on top
+ * of a document.
+ */
+export const HTML_SECURITY_HEADERS: Record<string, string> = {
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
 };
 
 export const success = <T>(data: T): SuccessBody<T> => ({

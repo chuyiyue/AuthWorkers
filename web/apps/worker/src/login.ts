@@ -9,10 +9,27 @@ const MAX_BODY_BYTES = 4096;
 
 export const unauthorized = () => failure("UNAUTHORIZED", "Authentication required or invalid credentials");
 
+/**
+ * Whether a write request comes from this origin.
+ *
+ * `Origin` is the whole check for the cookie: it is what the browser sends on a
+ * cross-site form post as well, so a same-origin `Origin` plus a matching `Host`
+ * is the CSRF boundary.
+ *
+ * `Sec-Fetch-Site` is added on top when the browser sends it, which every
+ * current browser does: `same-origin` and `none` pass, meaning our own pages and
+ * a request with no initiating site (a typed URL, a bookmark, an extension
+ * shell). A client that does not set the header at all — curl, a test, an older
+ * browser — is judged by `Origin` alone, so nothing that works today breaks. The
+ * header can only ever tighten the check, never loosen it.
+ */
 export function sameOrigin(request: Request) {
     const url = new URL(request.url);
     const host = request.headers.get("Host");
-    return request.headers.get("Origin") === url.origin && (!host || host === url.host);
+    if (request.headers.get("Origin") !== url.origin || (host && host !== url.host))
+        return false;
+    const site = request.headers.get("Sec-Fetch-Site");
+    return site === null || site === "same-origin" || site === "none";
 }
 
 async function credentials(request: Request) {
@@ -44,6 +61,17 @@ async function credentials(request: Request) {
     return null;
 }
 
+/**
+ * What a successful login hands back: the response, and the password that was
+ * just checked so `app.ts` can file the account record without reading the body
+ * a second time — the body is a stream that `login` has already consumed, and a
+ * clone of it is not available at that point.
+ */
+export interface LoginResult {
+    response: Response;
+    password?: string;
+}
+
 export function createLogin() {
     const attempts = new Map<string, { count: number; until: number }>();
 
@@ -52,7 +80,8 @@ export function createLogin() {
         username: string,
         hash: Parameters<typeof verifyCredentials>[3],
         secret: string,
-    ) => {
+        epoch?: number,
+    ): Promise<LoginResult> => {
         const body = await credentials(request);
         const now = Date.now();
         const ip = request.cf ? request.headers.get("CF-Connecting-IP") ?? "" : "";
@@ -68,20 +97,25 @@ export function createLogin() {
         }
         if (!entry || entry.count >= MAX_ATTEMPTS) {
             const until = entry?.until ?? attempts.values().next().value?.until ?? now + WINDOW_MS;
-            return Response.json(failure("RATE_LIMITED", "Too many login attempts"), {
-                status: 429, headers: { "Retry-After": String(Math.ceil((until - now) / 1000)) },
-            });
+            return {
+                response: Response.json(failure("RATE_LIMITED", "Too many login attempts"), {
+                    status: 429, headers: { "Retry-After": String(Math.ceil((until - now) / 1000)) },
+                }),
+            };
         }
 
         // Reserve capacity before yielding to the password check.
         entry.count++;
         if (!body || !await verifyCredentials(body.username, body.password, username, hash)) {
-            return Response.json(unauthorized(), { status: 401 });
+            return { response: Response.json(unauthorized(), { status: 401 }) };
         }
         entry.count--;
-        const token = await issueSession(username, secret);
-        return Response.json(success({ username }), {
-            headers: { "Set-Cookie": sessionCookie(token, SESSION_SECONDS) },
-        });
+        const token = await issueSession(username, secret, epoch);
+        return {
+            response: Response.json(success({ username }), {
+                headers: { "Set-Cookie": sessionCookie(token, SESSION_SECONDS) },
+            }),
+            password: body.password,
+        };
     };
 }

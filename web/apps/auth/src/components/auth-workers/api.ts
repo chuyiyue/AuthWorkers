@@ -1,9 +1,6 @@
-import { clearLocalEnteBoxes } from "../../services/auth-workers/vault/ente-session-storage";
 import {
     adoptAccountKdf,
-    adoptVaultPassword,
     endSession,
-    heldVaultPassword,
     startSession,
 } from "../../services/auth-workers/vault/vault-session";
 /**
@@ -16,8 +13,10 @@ import {
  *   unauth:  401, with the same failure envelope
  *
  * Credentials never leave this module's request body: the password is not put
- * in the URL, not written to storage and not logged. The session cookie is an
- * HttpOnly cookie set by the Worker, so no token is held in JavaScript.
+ * in the URL, not written to storage, not sent as a request header and not
+ * logged. The session cookie is an HttpOnly cookie set by the Worker, so no
+ * token is held in JavaScript, and the session endpoint hands nothing secret
+ * back — see `AdminSession`.
  *
  * @see docs/ui-notes.md
  */
@@ -27,14 +26,13 @@ export const authWorkersAPIBasePath = "/api/v1";
 
 export interface AdminSession {
     username: string;
-    /** Public KDF parameters for the account key, when the proof was accepted. */
-    kdf?: { salt: string; iterations: number };
     /**
-     * The password the page just proved, echoed back by the session endpoint
-     * once. It is what lets a reload re-derive the account key without a second
-     * prompt; it is never written anywhere and never logged.
+     * Public KDF parameters for the account key. The salt has to be the same on
+     * every page load or the device name changes and the PIN stops finding its
+     * record, which is why it is stored server-side and handed out here. It is
+     * a salt and an iteration count: public by design.
      */
-    password?: string;
+    kdf?: { salt: string; iterations: number };
 }
 
 interface APIErrorBody {
@@ -104,20 +102,15 @@ const isAdminSession = (data: unknown): data is AdminSession =>
  * caller shows the login screen instead of an error screen for a plain 401.
  */
 export const getAdminSession = async (): Promise<AdminSession | undefined> => {
-    // The vault keeps nothing in the browser, so the page has to be able to
-    // re-derive the account key after a reload. The password is not in the
-    // cookie, so the page offers the one it still holds — and the Worker answers
-    // with it only if that proof is right. A fresh page has no proof to offer,
-    // which is why a reload asks for the master password and a soft route change
-    // does not.
-    const held = heldVaultPassword();
+    // The cookie is the whole proof. Nothing is offered with the request: the
+    // page does not send its password to this endpoint, because an endpoint that
+    // turns a proof into a password is a password oracle for whoever holds the
+    // cookie. What comes back is the session and the public account salt; the
+    // vault password lives for one page load in memory, which is why a reload
+    // asks for the master password and a soft route change does not.
     try {
-        const data = await request(
-            "/auth/session",
-            held ? { headers: { "x-auth-workers-proof": held } } : undefined,
-        );
+        const data = await request("/auth/session");
         if (!isAdminSession(data)) return undefined;
-        adoptVaultPassword(data.password);
         if (data.kdf) adoptAccountKdf(data.kdf);
         return data;
     } catch (e) {
@@ -162,7 +155,6 @@ export const loginAdmin = async (
  */
 export const logoutAdmin = async (): Promise<void> => {
     endSession();
-    clearLocalEnteBoxes();
     try {
         await request("/auth/logout", { method: "POST" });
     } finally {

@@ -280,6 +280,14 @@ export function fakeWorker(state: FakeState) {
                 runtime: runtimeOf(state, device),
             });
         }
+        if (path === "/unlock" && method === "GET") {
+            // The pre-check the unlock screen asks before it derives anything:
+            // yes or no, never a row. Mirrors `apps/worker/src/vault.ts`.
+            const device =
+                new URL(url, "https://fixture.test").searchParams.get("device") ??
+                "";
+            return respond({ known: state.devices.has(device) });
+        }
         if (path === "/unlock" && method === "POST") {
             const input = body as {
                 account: string;

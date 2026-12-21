@@ -59,9 +59,9 @@ jobs:
             - name: Test Worker
               working-directory: web/apps/worker
               run: |
-                  npm install --no-package-lock
-                  npm run typecheck
-                  npm test
+                  npx --yes npm@11.12.1 ci
+                  npx --yes npm@11.12.1 run typecheck
+                  npx --yes npm@11.12.1 test
             - name: Deploy Worker and inject secrets
               working-directory: web
               env:

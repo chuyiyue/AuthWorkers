@@ -61,29 +61,13 @@ export async function decryptEnteBinding(
     }
 }
 
-const localPrefix = "auth-workers:ente-session:";
-const localKey = (vaultId: string, sourceId: string) =>
-    `${localPrefix}${vaultId}:${sourceId}`;
-
-export function readLocalEnteBox(vaultId: string, sourceId: string) {
-    const raw = localStorage.getItem(localKey(vaultId, sourceId));
-    return raw === null ? null : (JSON.parse(raw) as CipherBox);
-}
-
-export function writeLocalEnteBox(
-    vaultId: string,
-    sourceId: string,
-    box: CipherBox | null,
-) {
-    const key = localKey(vaultId, sourceId);
-    if (box) localStorage.setItem(key, JSON.stringify(box));
-    else localStorage.removeItem(key);
-}
-
-/** Sign-out: drop every session box this browser cached. */
-export function clearLocalEnteBoxes() {
-    for (let i = localStorage.length - 1; i >= 0; i--) {
-        const key = localStorage.key(i);
-        if (key?.startsWith(localPrefix)) localStorage.removeItem(key);
-    }
-}
+/**
+ * The prefix an earlier version used to keep a sealed binding in this browser.
+ *
+ * Nothing writes it any more. The binding belongs in KV under the vault key
+ * (that is what `encryptEnteBinding` above is for): with sync switched off the
+ * browser keeps no copy at all, and the source asks to be bound again after a
+ * reload. The prefix is still named here so `device-storage.ts` can delete the
+ * copies older versions left behind.
+ */
+export const retiredLocalPrefix = "auth-workers:ente-session:";

@@ -70,6 +70,20 @@ interface VaultMeta extends VaultMetadata {
 /** Only direct key operations are needed. */
 export type VaultKV = Pick<KVNamespace, "get" | "put" | "delete">;
 
+/**
+ * The administrator session `app.ts` already verified for this request.
+ *
+ * It is passed in rather than re-derived here so the vault route has one answer
+ * to the question "is this caller signed in", and so a device registration can
+ * name its proof instead of trusting a request header. `undefined` means the
+ * request carried no valid session, which is what the registration branch
+ * refuses.
+ */
+export interface VaultSession {
+    username: string;
+    expiresAt: string;
+}
+
 class VaultError extends Error {
     constructor(
         readonly status: number,
@@ -299,7 +313,12 @@ export function createVaultHandler() {
     // KV has no CAS. This guard only covers concurrent writes in this isolate.
     let writing = false;
 
-    async function route(request: Request, path: string, kv: VaultKV) {
+    async function route(
+        request: Request,
+        path: string,
+        kv: VaultKV,
+        session: VaultSession | undefined,
+    ) {
         const { method } = request;
         const sourceId =
             new URL(request.url).searchParams.get("sourceId") ??
@@ -331,7 +350,7 @@ export function createVaultHandler() {
                         : pinRoute
                           ? ["POST", "PUT", "DELETE"]
                           : unlockRoute
-                            ? ["POST", "PUT"]
+                            ? ["GET", "POST", "PUT"]
                             : sessionMatch
                               ? ["GET", "PUT", "DELETE"]
                               : allSessions
@@ -416,6 +435,25 @@ export function createVaultHandler() {
             }
             if (unlockRoute) {
                 if (!meta) throw uninitialized();
+                if (method === "GET") {
+                    // Whether an account name is one KV knows.
+                    //
+                    // The client asks this after the envelope has already
+                    // opened under the typed password, which is what proves the
+                    // password; this answer only decides whether a browser that
+                    // could not be filed should be told "this password does not
+                    // match the vault" instead of failing as a network error.
+                    //
+                    // It is not a secret: the name is an HMAC under the account
+                    // key, so a caller holding the name already holds the
+                    // password. It answers yes or no and nothing else — no row,
+                    // no marker, no salt — so it cannot be used to enumerate
+                    // browsers beyond the names a caller can already compute.
+                    const device =
+                        new URL(request.url).searchParams.get("device") ?? "";
+                    if (!isDeviceName(device)) throw invalid();
+                    return respond({ known: (await readDevice(kv, device)) !== undefined });
+                }
                 if (method === "PUT") {
                     // The keep patch is exactly `device` plus the flags the
                     // browser may write about itself, so `isKeepPatch` is the
@@ -449,12 +487,19 @@ export function createVaultHandler() {
                     );
                 }
                 if (request.headers.get("x-auth-workers-session") === "admin") {
-                    // The session is the proof. The browser sends the name and
-                    // the marker it computed with the password it just proved,
-                    // and KV files the row without ever seeing either. Its body
-                    // carries the marker and the sealed seed as well, so it is
-                    // checked on its own rather than against the two-field
-                    // unlock shape below.
+                    // This header only says "this body is a registration". It is
+                    // not proof of anything: the authorization is the `session`
+                    // that `app.ts` verified before handing the request over, and
+                    // a registration without one is refused here. The body
+                    // carries the name and the marker the browser computed with
+                    // the password it just proved, plus the sealed seed; KV files
+                    // the row without ever seeing either secret.
+                    if (!session)
+                        throw new VaultError(
+                            401,
+                            "UNAUTHORIZED",
+                            "Authentication required or invalid credentials",
+                        );
                     if (!isDeviceRegistration(body)) throw invalid();
                     const registered = body;
                     const row = await touchDevice(kv, registered.account, {
@@ -794,10 +839,15 @@ export function createVaultHandler() {
         }
     }
 
-    return async (request: Request, path: string, kv: VaultKV | undefined) => {
+    return async (
+        request: Request,
+        path: string,
+        kv: VaultKV | undefined,
+        session: VaultSession | undefined,
+    ) => {
         try {
             if (!kv) throw unavailable();
-            return await route(request, path, kv);
+            return await route(request, path, kv, session);
         } catch (error) {
             const issue =
                 error instanceof VaultError

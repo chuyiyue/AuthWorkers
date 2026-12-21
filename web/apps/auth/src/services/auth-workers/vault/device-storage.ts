@@ -1,20 +1,18 @@
 /**
- * What this browser deletes, and the one upstream record it leaves alone.
+ * What this browser deletes.
  *
  * Roye 02:18 drew the line: the vault's state — the lock policy, whether it is
  * open, the PIN box, the device record, the attempt counters, the device marker
  * — lives in KV and follows the account. A browser keeps no vault state at all,
  * and nothing here writes any.
  *
- * One record is not the vault's: `auth-workers:ente-session:<vault>:<source>`,
- * written only while Ente session sync is switched off so the binding can be
- * read between reloads. It is ciphertext under the vault key and it is upstream
- * Ente behaviour, so `purgeLegacyVaultStorage` leaves it alone.
- *
- * Everything the previous version wrote is removed here, on first load and on
+ * Everything an earlier version wrote is removed here, on first load and on
  * sign-out: the sealed-key half in `sessionStorage`, its IndexedDB wrapping key,
  * the local device seed and marker, the local lock policy and the local PIN
- * leftovers.
+ * leftovers — and the Ente session boxes that a version with sync switched off
+ * used to keep in `localStorage`. That last one is why this file is not only
+ * about "legacy": a browser upgraded from it has a sealed binding on disk that
+ * the app no longer reads, so the purge has to take it away.
  */
 
 /** Keys any version of this app wrote for the vault and no longer uses. */
@@ -31,6 +29,10 @@ const retiredPrefixes = [
     "auth-workers:vault-unlock:",
     "auth-workers:vault-device:",
     "auth-workers:vault-pin:",
+    // `auth-workers:ente-session:<vault>:<source>`: a sealed Ente binding kept
+    // for the case where session sync was switched off. Nothing writes it now;
+    // an upgraded browser may still hold one, so it goes with the rest.
+    "auth-workers:ente-session:",
 ];
 
 const dbName = "auth-workers-vault";
