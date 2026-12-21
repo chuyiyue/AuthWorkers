@@ -28,9 +28,11 @@
     // "kv_namespaces": [
     //     { "binding": "AUTH_KV", "id": "REPLACE_WITH_KV_ID" }
     // ],
+    // Worker secrets ADMIN_PASSWORD_HASH and SESSION_SECRET are injected at deployment.
     "vars": {
         "APP_NAME": "Auth Workers",
-        "ALLOW_REGISTRATION": "false"
+        "ALLOW_REGISTRATION": "false",
+        "ADMIN_USERNAME": "alone"
     },
     "observability": {
         "enabled": false

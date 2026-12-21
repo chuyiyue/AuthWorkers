@@ -1,4 +1,7 @@
 import { Hono } from "hono";
+import { createLogin, sameOrigin, unauthorized } from "./login";
+import { parsePasswordHash } from "./password";
+import { readSession, sessionCookie } from "./session";
 import { snapshotCapabilities } from "./capabilities";
 import {
     API_VERSION,
@@ -15,6 +18,9 @@ export interface AssetsBinding {
 export interface WorkerEnv {
     APP_NAME: string;
     ALLOW_REGISTRATION: string;
+    ADMIN_USERNAME?: string;
+    ADMIN_PASSWORD_HASH?: string;
+    SESSION_SECRET?: string;
     ASSETS?: AssetsBinding;
 }
 
@@ -51,34 +57,16 @@ const isApiRequest = (request: Request): boolean => {
     return pathname === "/api" || pathname.startsWith(API_PREFIX);
 };
 
-/**
- * Path below `/api/v1`, used to decide between 405 and 404 before dispatching.
- * A trailing slash is ignored, so `/api/v1/health/` resolves to `/health`, and
- * `/api`, `/api/` and `/api/v1` all resolve to `/`.
- */
-const apiPath = (request: Request): string => {
-    const pathname = new URL(request.url).pathname;
-    if (!pathname.startsWith("/api")) {
-        return "";
-    }
-
-    const rest = pathname.slice("/api".length).replace(/^\/v1(?=\/|$)/, "");
-    const trimmed = rest.replace(/\/+$/, "");
-    return trimmed === "" ? "/" : trimmed;
-};
-
-/**
- * Allowed methods per path. A path absent from this table is not implemented in
- * this scaffold, so it returns 404 rather than reaching a handler. Paths added
- * here must also exist on the Hono app.
- */
-const KNOWN_ROUTES: Record<string, readonly string[]> = {
-    "/health": READ_ONLY,
-    "/config": READ_ONLY,
-};
+const KNOWN_ROUTES = new Map<string, readonly string[]>([
+    ["/health", READ_ONLY],
+    ["/config", READ_ONLY],
+    ["/auth/login", ["POST"]],
+    ["/auth/logout", ["POST"]],
+    ["/auth/session", ["GET"]],
+]);
 
 export const createApiApp = () => {
-    const api = new Hono<{ Bindings: WorkerEnv }>().basePath(API_VERSION_PREFIX);
+    const api = new Hono<{ Bindings: WorkerEnv }>({ strict: false }).basePath(API_VERSION_PREFIX);
 
     api.get("/health", (c) =>
         c.json(
@@ -118,13 +106,45 @@ const methodNotAllowed = (allowed: readonly string[]) =>
  */
 const handleApi = async (
     app: Hono<{ Bindings: WorkerEnv }>,
+    login: ReturnType<typeof createLogin>,
     request: Request,
     env: WorkerEnv,
     ctx: ExecutionContext,
 ): Promise<Response> => {
-    const path = apiPath(request);
-    const allowed = KNOWN_ROUTES[path];
-    const method = request.method.toUpperCase();
+    const pathname = new URL(request.url).pathname;
+    const path = pathname.startsWith(API_VERSION_PREFIX + "/")
+        ? pathname.slice(API_VERSION_PREFIX.length).replace(/\/$/, "")
+        : "";
+    const allowed = KNOWN_ROUTES.get(path);
+    const method = request.method;
+    const health = path === "/health";
+    const auth = path.startsWith("/auth/");
+    if (!health) {
+        const username = env?.ADMIN_USERNAME || "alone";
+        const hash = parsePasswordHash(env?.ADMIN_PASSWORD_HASH);
+        const secret = env?.SESSION_SECRET;
+        if (auth && (!hash || !secret || username.length > 128)) {
+            return jsonResponse(failure("AUTH_UNAVAILABLE", "Administrator authentication is not configured"), 503);
+        }
+        const loginRequest = path === "/auth/login" && method === "POST";
+        const logoutRequest = path === "/auth/logout" && method === "POST";
+        if (loginRequest && !sameOrigin(request)) {
+            return jsonResponse(failure("FORBIDDEN", "Same-origin request required"), 403);
+        }
+        if (loginRequest && hash && secret) return login(request, username, hash, secret);
+
+        const session = hash && secret && await readSession(request, username, secret);
+        if (!session) return jsonResponse(unauthorized(), 401);
+        if (path === "/auth/session" && method === "GET") return jsonResponse(success(session), 200);
+        if (logoutRequest) {
+            if (!sameOrigin(request)) {
+                return jsonResponse(failure("FORBIDDEN", "Same-origin request required"), 403);
+            }
+            const response = jsonResponse(success({}), 200);
+            response.headers.set("Set-Cookie", sessionCookie("", 0));
+            return response;
+        }
+    }
 
     if (allowed && !allowed.includes(method)) {
         const response = jsonResponse(methodNotAllowed(allowed), 405);
@@ -160,6 +180,7 @@ const withSecurityHeaders = (response: Response): Response => {
  */
 export const createWorker = () => {
     const api = createApiApp();
+    const login = createLogin();
 
     return {
         fetch: async (
@@ -169,7 +190,7 @@ export const createWorker = () => {
         ): Promise<Response> => {
             if (isApiRequest(request)) {
                 return withSecurityHeaders(
-                    await handleApi(api, request, env, ctx),
+                    await handleApi(api, login, request, env, ctx),
                 );
             }
 
