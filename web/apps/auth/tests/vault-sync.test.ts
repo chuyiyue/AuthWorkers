@@ -244,3 +244,38 @@ test("old target requests confirmation and queues confirmed trash with flags off
     expect(f.write).not.toHaveBeenCalled();
     expect(f.kv.size).toBe(1);
 });
+
+test("a multi-target entry is written to every source it names", async () => {
+    const f = fixture();
+    f.add();
+    f.edit({ syncTargetSourceIds: ["fixture-source", "second-source"] });
+    // The engine only acts on its own source, and still pushes here.
+    expect((await f.syncNow()).log[0]?.action).toBe("create");
+});
+
+test("a mirrored copy is never pushed onward, so syncing cannot chain", async () => {
+    const f = fixture();
+    f.add();
+    f.edit({
+        // The copy names this source too, but the copy marker wins: it was
+        // produced by a sync, so pushing it would make a loop.
+        syncTargetSourceIds: ["fixture-source"],
+        mirroredFromEntryId: "original",
+        mirroredFromSourceId: "fixture-source",
+    });
+    const result = await f.syncNow();
+    expect(result.log).toEqual([]);
+    // The source it came from is imported, not the copy re-pushed.
+    expect(f.ente.size).toBe(0);
+});
+
+test("a single legacy target still syncs when the list is absent", async () => {
+    const f = fixture();
+    f.add();
+    const { entry, revision } = f.kv.get("local")!;
+    f.kv.set("local", {
+        revision,
+        entry: { ...entry, syncTargetSourceIds: undefined },
+    });
+    expect((await f.syncNow()).log[0]?.action).toBe("create");
+});

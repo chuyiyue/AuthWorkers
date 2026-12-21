@@ -23,6 +23,9 @@ const entry: VaultEntry = {
     algorithm: "SHA1",
     createdAt: 1,
     syncWithEnte: true,
+    // Absent targets are normalised to `[]` (or the single legacy target) on
+    // read, so the fixture states the list it expects back.
+    syncTargetSourceIds: [],
     syncState: "pending",
     origin: "kv",
     updatedAt: 2,

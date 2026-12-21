@@ -1,8 +1,9 @@
 import {
+    DatabaseIcon,
+    FileDownloadIcon,
     InformationCircleIcon,
     Logout03Icon,
     MoreVerticalIcon,
-    Settings01Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -224,18 +225,33 @@ const menuItemSx = {
     fontWeight: 600,
 };
 
-interface SettingsMenuProps {
-    onSettings: () => void;
+interface AppMenuProps {
+    onDataSources: () => void;
+    onExport: () => void;
+    onAbout: () => void;
     onLogout: () => void;
+    /** Extra entries for the screen it is drawn on (trash, sync). */
+    extra?: { label: string; icon: typeof InformationCircleIcon; onSelect: () => void }[];
 }
 
 /**
- * Toolbar overflow menu for the signed-in screens. Both entries are always
- * present, so signing out never depends on remembering a hidden gesture.
+ * The signed-in app's one overflow menu, in the header of every screen.
+ *
+ * The flattening Roye asked for: the destinations are here directly — data
+ * sources, export and backup, about, sign out — with no settings hub in between
+ * and no second "logout" one level down. The menu replaces the old
+ * settings-then-logout pair, which made the user open a page to reach an entry
+ * that was already a menu item.
+ *
+ * A screen that has its own sections passes them as `extra` instead of drawing a
+ * second row of buttons next to this one.
  */
-export const SettingsMenu: React.FC<SettingsMenuProps> = ({
-    onSettings,
+export const AppMenu: React.FC<AppMenuProps> = ({
+    onDataSources,
+    onExport,
+    onAbout,
     onLogout,
+    extra,
 }) => {
     const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
 
@@ -273,7 +289,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                     paper: {
                         sx: (theme) => ({
                             mt: 1,
-                            minWidth: 200,
+                            minWidth: 208,
                             borderRadius: "12px",
                             border: "1px solid",
                             borderColor: "stroke.faint",
@@ -288,13 +304,44 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                     list: { sx: { py: 0.5 } },
                 }}
             >
-                <MenuItem onClick={run(onSettings)} sx={menuItemSx}>
+                {extra?.map((entry) => (
+                    <MenuItem
+                        key={entry.label}
+                        onClick={run(entry.onSelect)}
+                        sx={menuItemSx}
+                    >
+                        <HugeiconsIcon
+                            icon={entry.icon}
+                            size={18}
+                            strokeWidth={1.8}
+                        />
+                        {entry.label}
+                    </MenuItem>
+                ))}
+                {!!extra?.length && <Divider sx={{ my: "4px !important" }} />}
+                <MenuItem onClick={run(onDataSources)} sx={menuItemSx}>
                     <HugeiconsIcon
-                        icon={Settings01Icon}
+                        icon={DatabaseIcon}
                         size={18}
                         strokeWidth={1.8}
                     />
-                    {t("settings")}
+                    {t("aw_datasource_title")}
+                </MenuItem>
+                <MenuItem onClick={run(onExport)} sx={menuItemSx}>
+                    <HugeiconsIcon
+                        icon={FileDownloadIcon}
+                        size={18}
+                        strokeWidth={1.8}
+                    />
+                    {t("aw_export_title")}
+                </MenuItem>
+                <MenuItem onClick={run(onAbout)} sx={menuItemSx}>
+                    <HugeiconsIcon
+                        icon={InformationCircleIcon}
+                        size={18}
+                        strokeWidth={1.8}
+                    />
+                    {t("aw_about_title")}
                 </MenuItem>
                 <Divider sx={{ my: "4px !important" }} />
                 <MenuItem

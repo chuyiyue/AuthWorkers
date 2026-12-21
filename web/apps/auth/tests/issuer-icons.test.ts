@@ -1,0 +1,96 @@
+import { expect, test } from "vitest";
+import { readFileSync, existsSync } from "node:fs";
+import { join } from "node:path";
+import {
+    avatarColorFor,
+    avatarInitialFor,
+    avatarSeedForIdentity,
+    avatarTextColorFor,
+    createIconCatalog,
+    fallbackAvatar,
+    normalizeProviderTitle,
+    normalizeSimpleIconName,
+    simpleIconAssetStem,
+} from "../src/components/auth-workers/issuer-icons";
+
+/**
+ * The resolver is a port of `rust/crates/auth/src/icons/catalog.rs` and the
+ * avatar of `mobile/packages/ente_components/lib/components/avatar_component.dart`,
+ * so these cases are the upstream unit tests replayed in TypeScript.
+ */
+
+const registryPath = join(__dirname, "../public/images/custom-icons.json");
+const registry = readFileSync(registryPath, "utf8");
+const assetExists = (stem: string) =>
+    existsSync(join(__dirname, `../public/images/issuer-icons/${stem}.svg`));
+
+test("provider titles normalise the way upstream normalises them", () => {
+    expect(normalizeProviderTitle("GitHub")).toBe("github");
+    expect(normalizeProviderTitle("Brave Creators")).toBe("bravecreators");
+    expect(normalizeProviderTitle("  A B  ")).toBe("ab");
+});
+
+test("simple icon names fold accents and spell out punctuation", () => {
+    expect(normalizeSimpleIconName(".net")).toBe("dotnet");
+    expect(normalizeSimpleIconName("1&1")).toBe("1and1");
+    expect(normalizeSimpleIconName("c++")).toBe("cplusplus");
+    expect(normalizeSimpleIconName("/e/")).toBe("e");
+    expect(normalizeSimpleIconName("1.1.1.1")).toBe("1dot1dot1dot1");
+    expect(
+        normalizeSimpleIconName("  áàâäãéèêëíìîïóòôöúùûüçñřšż-:!'_° "),
+    ).toBe("aaaaaeeeeiiiioooouuuucnrsz");
+    expect(simpleIconAssetStem("github")).toBe("github");
+    expect(simpleIconAssetStem("1xbet", "1x_bet")).toBe("1x_bet");
+});
+
+test("the catalog resolves exact titles, alt names and parenthesised titles", () => {
+    const catalog = createIconCatalog(registry, assetExists);
+    expect(catalog.icons.length).toBeGreaterThan(600);
+
+    const github = catalog.resolve("GitHub");
+    expect(github?.title).toBe("github");
+
+    // Upstream's `resolve_bundled` retries on the part before "(" so a label
+    // such as "GitHub (Work)" still finds the brand.
+    expect(catalog.resolve("GitHub (Work)")?.stem).toBe(github?.stem);
+
+    // Alt names are lookup keys too (upstream `CustomIconJson::alt_names`).
+    const byAlt = catalog.resolve("UIDAI");
+    expect(byAlt?.stem).toBe("aadhaar");
+
+    expect(catalog.resolve("   ")).toBeUndefined();
+    expect(catalog.resolve("Zed .Dev Service")).toBeUndefined();
+});
+
+test("every resolved icon points at a file that exists", () => {
+    const catalog = createIconCatalog(registry, assetExists);
+    for (const icon of catalog.icons) {
+        expect(assetExists(icon.stem), `missing ${icon.stem}.svg`).toBe(true);
+        expect(catalog.resolve(icon.title)?.stem).toBe(icon.stem);
+    }
+});
+
+test("entries whose artwork is absent are dropped, never rendered broken", () => {
+    const catalog = createIconCatalog(registry, () => false);
+    expect(catalog.icons).toHaveLength(0);
+    expect(catalog.resolve("GitHub")).toBeUndefined();
+});
+
+test("the avatar seed matches upstream's FNV-1a case", () => {
+    // Upstream test: `avatarSeedForIdentity('alice@example.com') == 2493822278`.
+    expect(avatarSeedForIdentity("alice@example.com")).toBe(2493822278);
+    expect(avatarSeedForIdentity(" Alice@Example.com ")).toBe(2493822278);
+});
+
+test("the avatar picks a stable colour, an initial and a readable foreground", () => {
+    const first = avatarColorFor("Example Bank", false);
+    expect(avatarColorFor("Example Bank", false)).toBe(first);
+    expect(first).toMatch(/^#[0-9a-f]{6}$/);
+    expect(avatarColorFor("Example Bank", true)).toMatch(/^#[0-9a-f]{6}$/);
+    expect(avatarInitialFor("example bank")).toBe("E");
+    expect(avatarInitialFor("  ")).toBe("?");
+    expect(avatarTextColorFor("#ffffff")).toBe("#000");
+    expect(avatarTextColorFor("#161616")).toBe("#fff");
+    expect(fallbackAvatar("", false)).toBeUndefined();
+    expect(fallbackAvatar("GitHub", false)?.initial).toBe("G");
+});

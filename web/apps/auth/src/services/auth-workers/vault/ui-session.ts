@@ -53,6 +53,14 @@ export async function createVaultWithPassword(password: string) {
 }
 
 export const updateVaultEntry = updateEntry;
+export const getVaultStatus = vaultApi.status;
+export {
+    getEntries,
+    getProviders,
+    isUnlocked as vaultUnlocked,
+    mirrorSourceIntoVault,
+    setProviderMode,
+} from "./vault-session";
 
 export function advanceHotpCounter(id: string) {
     const entry = getEntries().find((item) => item.id === id);

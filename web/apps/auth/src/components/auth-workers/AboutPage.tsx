@@ -12,21 +12,26 @@ import {
     upstreamProductURL,
     upstreamProjectURL,
 } from "./brand";
+import { BrandLogo } from "./BrandLogo";
 import { backTargetFor } from "./navigation";
-import { AuthWorkersCard, InfoHint, SectionHeader } from "./primitives";
+import { AuthWorkersCard } from "./primitives";
 import { SettingsShell } from "./SettingsShell";
 
 /**
- * About. States the brand plainly, names the upstream project, and keeps the
- * version, copyright notices and source links that the license requires. No
- * third-party analytics and no remote account lookups appear here because
- * none exist in this build.
+ * About.
+ *
+ * Round two tightened this screen: the identity card holds the wordmark, the
+ * version and the one-line description together instead of spreading three
+ * things across two cards with an ⓘ between them, the links are a compact list
+ * rather than four paragraphs, and the notices share one block at the bottom.
+ * The product name is `onme`, lower case, here as everywhere else.
  */
 const AboutPage: React.FC = () => (
     <SettingsShell title={t("aw_about_title")} backTo={backTargetFor("/about")}>
         <AuthWorkersCard>
             <Stack direction="row" sx={{ gap: 1.5, alignItems: "center" }}>
-                <Stack sx={{ gap: 0.25 }}>
+                <BrandLogo size={34} />
+                <Stack sx={{ gap: 0.25, minWidth: 0 }}>
                     <Typography
                         component="h2"
                         sx={{ fontSize: 17, fontWeight: 700 }}
@@ -35,7 +40,7 @@ const AboutPage: React.FC = () => (
                     </Typography>
                     <Typography
                         sx={{
-                            fontSize: 13,
+                            fontSize: 12.5,
                             fontWeight: 500,
                             color: "text.muted",
                         }}
@@ -44,46 +49,44 @@ const AboutPage: React.FC = () => (
                     </Typography>
                 </Stack>
             </Stack>
+            <Typography
+                component="p"
+                sx={{
+                    m: 0,
+                    mt: 1.25,
+                    fontSize: 12.5,
+                    fontWeight: 500,
+                    lineHeight: "19px",
+                    color: "text.muted",
+                    textWrap: "pretty",
+                }}
+            >
+                {t("aw_about_identity_body")}
+            </Typography>
+        </AuthWorkersCard>
+
+        <AuthWorkersCard sx={{ p: 0, overflow: "hidden" }}>
+            <LinkRow label={t("aw_about_source_code")} href={sourceRepoURL} />
+            <LinkRow
+                label={t("aw_about_upstream_project")}
+                href={upstreamProjectURL}
+            />
+            <LinkRow
+                label={t("aw_about_upstream_product")}
+                href={upstreamProductURL}
+            />
+            <LinkRow label={t("aw_about_license")} href={licenseURL} last />
         </AuthWorkersCard>
 
         <AuthWorkersCard>
-            <Stack sx={{ gap: 1 }}>
-                <Stack direction="row" sx={{ gap: 0.5, alignItems: "center" }}>
-                    <SectionHeader title={t("aw_about_identity_title")} />
-                    <InfoHint text={t("aw_about_identity_body")} />
-                </Stack>
-            </Stack>
-        </AuthWorkersCard>
-
-        <AuthWorkersCard>
-            <Stack sx={{ gap: 1.5 }}>
-                <SectionHeader title={t("aw_about_links_title")} />
-                <ExternalLink
-                    label={t("aw_about_source_code")}
-                    href={sourceRepoURL}
-                />
-                <ExternalLink
-                    label={t("aw_about_upstream_project")}
-                    href={upstreamProjectURL}
-                />
-                <ExternalLink
-                    label={t("aw_about_upstream_product")}
-                    href={upstreamProductURL}
-                />
-                <ExternalLink label={t("aw_about_license")} href={licenseURL} />
-            </Stack>
-        </AuthWorkersCard>
-
-        <AuthWorkersCard>
-            <Stack sx={{ gap: 0.75 }}>
-                <SectionHeader title={t("aw_about_colophon_title")} />
+            <Stack sx={{ gap: 0.5 }}>
                 <Typography
                     component="p"
                     sx={{
                         m: 0,
-                        fontSize: 12,
+                        fontSize: 11.5,
                         fontWeight: 500,
-                        lineHeight: "18px",
+                        lineHeight: "17px",
                         color: "text.muted",
                     }}
                 >
@@ -93,9 +96,9 @@ const AboutPage: React.FC = () => (
                     component="p"
                     sx={{
                         m: 0,
-                        fontSize: 12,
+                        fontSize: 11.5,
                         fontWeight: 500,
-                        lineHeight: "18px",
+                        lineHeight: "17px",
                         color: "text.muted",
                     }}
                 >
@@ -103,7 +106,7 @@ const AboutPage: React.FC = () => (
                 </Typography>
                 <Typography
                     component="p"
-                    sx={{ m: 0, fontSize: 12, color: "text.faint" }}
+                    sx={{ m: 0, fontSize: 11.5, color: "text.faint" }}
                 >
                     {t("aw_about_no_telemetry")}
                 </Typography>
@@ -114,33 +117,45 @@ const AboutPage: React.FC = () => (
 
 export default AboutPage;
 
-const ExternalLink: React.FC<{ label: string; href: string }> = ({
+/** One link in the about list: label on the left, out-arrow on the right. */
+const LinkRow: React.FC<{ label: string; href: string; last?: boolean }> = ({
     label,
     href,
+    last,
 }) => (
-    <Box
+    <Stack
         component="a"
         href={href}
         target="_blank"
         rel="noreferrer noopener"
+        direction="row"
         sx={(theme) => ({
-            display: "inline-flex",
             alignItems: "center",
-            gap: 0.5,
-            fontSize: 13,
-            fontWeight: 600,
-            color: "accent.main",
-            textDecoration: "underline",
-            textUnderlineOffset: "2px",
+            gap: 1,
+            minHeight: 44,
+            px: 2,
+            textDecoration: "none",
+            color: "text.base",
+            borderBottom: "1px solid",
+            borderColor: "stroke.faint",
+            ...(last && { borderBottom: "none" }),
+            "&:hover": { backgroundColor: "#fafafa" },
             "&:focus-visible": {
                 outline: "2px solid",
-                outlineOffset: 2,
+                outlineOffset: -2,
                 outlineColor: "accent.main",
             },
-            ...theme.applyStyles("dark", { color: "#c76cff" }),
+            ...theme.applyStyles("dark", {
+                borderColor: "#2b2b2b",
+                "&:hover": { backgroundColor: "#282828" },
+            }),
         })}
     >
-        {label}
-        <HugeiconsIcon icon={ArrowUpRight01Icon} size={14} strokeWidth={2} />
-    </Box>
+        <Typography sx={{ flex: 1, fontSize: 13.5, fontWeight: 600 }}>
+            {label}
+        </Typography>
+        <Box sx={{ display: "flex", color: "text.faint" }}>
+            <HugeiconsIcon icon={ArrowUpRight01Icon} size={14} strokeWidth={2} />
+        </Box>
+    </Stack>
 );

@@ -18,22 +18,24 @@ test("home is the code list", () => {
     expect(homeRoute).toBe("/vault");
 });
 
-test("the navigation entries are codes, data sources, export and settings", () => {
+test("the menu destinations are codes, data sources, export and about", () => {
+    // Round two flattened the tree: no settings hub in the middle, and the
+    // entries are the four real screens (sign-out is the menu's own last item).
     expect(navDestinations.map((entry) => entry.href)).toEqual([
         "/vault",
         "/data-sources",
         "/export",
-        "/settings",
+        "/about",
     ]);
 });
 
-test("every back control goes one level up", () => {
+test("every back control goes one level up, and that level is home", () => {
     expect(backTargetFor("/vault")).toBeUndefined();
     expect(backTargetFor("/")).toBe("/vault");
     expect(backTargetFor("/settings")).toBe("/vault");
-    expect(backTargetFor("/data-sources")).toBe("/settings");
-    expect(backTargetFor("/export")).toBe("/settings");
-    expect(backTargetFor("/about")).toBe("/settings");
+    expect(backTargetFor("/data-sources")).toBe("/vault");
+    expect(backTargetFor("/export")).toBe("/vault");
+    expect(backTargetFor("/about")).toBe("/vault");
     // The old settings URL is not a level of its own any more.
     expect(backTargetFor("/welcome")).toBeUndefined();
 });
@@ -41,11 +43,12 @@ test("every back control goes one level up", () => {
 test("the current page is highlighted, and nested screens highlight their section", () => {
     expect(activeNavRoute("/vault")).toBe("/vault");
     expect(activeNavRoute("/")).toBe("/vault");
-    expect(activeNavRoute("/settings")).toBe("/settings");
     expect(activeNavRoute("/data-sources")).toBe("/data-sources");
     expect(activeNavRoute("/export")).toBe("/export");
-    // About has no entry of its own, so settings reads as current.
-    expect(activeNavRoute("/about")).toBe("/settings");
+    expect(activeNavRoute("/about")).toBe("/about");
+    // A screen that is not a destination (settings, the guide) reads as home.
+    expect(activeNavRoute("/settings")).toBe("/vault");
+    expect(activeNavRoute("/welcome")).toBe("/vault");
 });
 
 test("the Ente binding flow returns to data sources", () => {

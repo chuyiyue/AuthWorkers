@@ -13,7 +13,7 @@ import { useRouter } from "next/router";
 import React, { useEffect, useRef } from "react";
 import { appBrandName } from "./auth-workers/brand";
 import { BrandLogo } from "./auth-workers/BrandLogo";
-import { SettingsMenu } from "./auth-workers/primitives";
+import { AppMenu } from "./auth-workers/primitives";
 
 export const islandSurfaceLight = "#fff";
 const islandSurfaceDark = "#212121";
@@ -85,7 +85,7 @@ const TopBar: React.FC<TopBarProps> = ({ searchTerm, onSearchTermChange }) => (
             <SearchField value={searchTerm} onChange={onSearchTermChange} />
         </Box>
         {isExtensionPopup() && <ExtensionLock />}
-        <AppMenu />
+        <ToolbarMenu />
     </Stack>
 );
 
@@ -225,14 +225,17 @@ const ExtensionLock = () => {
 /**
  * The toolbar overflow is this app's menu, not an Ente account menu: codes come
  * from a bound data source, so there is no Ente identity to show or manage
- * here. Settings and signing out both live one click away.
+ * here. The destinations are the flat ones — data sources, export, about and
+ * signing out — with no settings hub in between.
  */
-const AppMenu: React.FC = () => {
+const ToolbarMenu: React.FC = () => {
     const router = useRouter();
 
     return (
-        <SettingsMenu
-            onSettings={() => void router.push("/settings")}
+        <AppMenu
+            onDataSources={() => void router.push("/data-sources")}
+            onExport={() => void router.push("/export")}
+            onAbout={() => void router.push("/about")}
             onLogout={() => void router.push("/logout")}
         />
     );

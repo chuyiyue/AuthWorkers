@@ -46,6 +46,8 @@ export const zhCN = {
     aw_settings_export_body: "导出、加密备份与恢复",
     aw_settings_about_body: "版本、版权与源码",
     aw_settings_guide_body: "一屏说明验证码从哪里来",
+    aw_settings_guide_open: "打开",
+    aw_settings_menu_note: "数据源、导出与备份、关于、退出登录都在右上菜单里",
     aw_settings_logout_body: "在此浏览器结束当前会话",
     aw_about_title: "关于",
     aw_about_version: "版本 {{version}}",

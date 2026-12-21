@@ -34,6 +34,7 @@ import {
     islandSurfaceLight,
 } from "../AuthLayout";
 import { DataSourceIcon, TagChip } from "./DataSourceIdentity";
+import { IssuerIcon } from "./IssuerIcon";
 
 /**
  * One vault entry, drawn as the code card this app already uses: issuer and
@@ -52,6 +53,13 @@ import { DataSourceIcon, TagChip } from "./DataSourceIdentity";
  */
 interface VaultCodeCardProps {
     entry: VaultEntry;
+    /**
+     * Every source this code is visible through. One entry in two sources is
+     * drawn once with both marks side by side; the storage keeps both copies.
+     */
+    sourceIds?: string[];
+    /** How many stored entries were merged into this card; 0 or 1 means one. */
+    sharedCount?: number;
     timeOffset: number;
     onEdit: (entry: VaultEntry) => void;
     onDelete: (entry: VaultEntry) => void;
@@ -71,6 +79,8 @@ type CopyStatus = "copied" | "failed";
 
 export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
     entry,
+    sourceIds,
+    sharedCount = 1,
     timeOffset,
     onEdit,
     onDelete,
@@ -148,9 +158,7 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
         return (
             <Box sx={cardSurfaceSx(!!entry.pinned)}>
                 <Typography sx={{ fontSize: 15, fontWeight: 600 }}>
-                    <DataSourceIcon
-                        source={entry.sourceId === "kv" ? "kv" : "ente"}
-                    />
+                    <IssuerIcon issuer={entry.issuer} size={24} />
                     {entry.issuer}
                 </Typography>
                 <Typography
@@ -164,7 +172,7 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
     }
 
     return (
-        <Box sx={cardSurfaceSx(!!entry.pinned)}>
+        <Box data-testid="vault-card" sx={cardSurfaceSx(!!entry.pinned)}>
             {entry.pinned && <PinnedRibbon />}
             <Box
                 sx={{
@@ -200,11 +208,9 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
                                     minWidth: 0,
                                 }}
                             >
-                                <DataSourceIcon
-                                    source={
-                                        entry.sourceId === "kv" ? "kv" : "ente"
-                                    }
-                                    size="inline"
+                                <IssuerIcon
+                                    issuer={entry.issuer}
+                                    size={20}
                                 />
                                 <Box
                                     component="span"
@@ -228,6 +234,10 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
                         >
                             {entry.account}
                         </Typography>
+                        <SourceMarks
+                            sourceIds={sourceIds ?? [entry.sourceId]}
+                            sharedCount={sharedCount}
+                        />
                     </Stack>
                     <FocusableIconButton
                         label={t("aw_vault_actions")}
@@ -374,6 +384,60 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
                 </MenuItem>
             </Menu>
         </Box>
+    );
+};
+
+/**
+ * Where the code comes from, drawn as one mark per source.
+ *
+ * A code held by two sources gets both marks, overlapping slightly and named in
+ * the accessible label, so the card says "this is the same code in both places"
+ * without a second card. One source keeps the plain mark it always had.
+ */
+const SourceMarks: React.FC<{ sourceIds: string[]; sharedCount: number }> = ({
+    sourceIds,
+    sharedCount,
+}) => {
+    const marks = sourceIds.map((id) => (id === "kv" ? "kv" : "ente"));
+    return (
+        <Stack
+            direction="row"
+            sx={{ alignItems: "center", gap: 0.5, mt: 0.25 }}
+        >
+            <Stack
+                direction="row"
+                aria-label={t("aw_vault_sources_label", {
+                    count: marks.length,
+                })}
+                sx={{
+                    "& > *:not(:first-of-type)": { ml: "-6px" },
+                }}
+            >
+                {marks.map((source, index) => (
+                    <Box
+                        key={index}
+                        sx={{
+                            display: "flex",
+                            borderRadius: "6px",
+                            boxShadow: `0 0 0 2px ${"#f4f4f4"}`,
+                        }}
+                    >
+                        <DataSourceIcon source={source} size="inline" />
+                    </Box>
+                ))}
+            </Stack>
+            {sharedCount > 1 && (
+                <Typography
+                    sx={{
+                        fontSize: 11,
+                        fontWeight: 500,
+                        color: "text.faint",
+                    }}
+                >
+                    {t("aw_vault_shared_code")}
+                </Typography>
+            )}
+        </Stack>
     );
 };
 

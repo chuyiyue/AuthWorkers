@@ -86,12 +86,14 @@ export const vaultApi = {
         displayName,
         note,
         icon,
+        mode,
     }: Omit<EnteProvider, "type">) =>
         request<EnteProvider>("/sources", "PATCH", {
             id,
             displayName,
             note,
             icon,
+            mode,
         }),
     updateMetadata: (patch: VaultMetadata) =>
         request<VaultMetadata>("/meta", "PATCH", patch),

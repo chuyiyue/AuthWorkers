@@ -19,7 +19,7 @@ import {
     purgeEntry,
     restoreEntry,
     setPendingPassword,
-    setSyncTargetSourceId,
+    setSyncTargets,
     trashEntry,
     unlock,
     updateMetadata,
@@ -224,7 +224,7 @@ test("loads source partitions and preserves source when changing the sync target
     expect(getEntries(first)).toEqual([]);
     expect(getTrashedEntries(second)).toEqual([]);
     expect(getTrashedEntries(first)).toMatchObject([{ id, sourceId: first }]);
-    await setSyncTargetSourceId(id, second);
+    await setSyncTargets(id, [second]);
     await confirmEnteTargetChange(id, first, "keep");
     const backup = getVaultBackup();
     expect(backup.sources).toContainEqual({ id: first, displayName: "First" });

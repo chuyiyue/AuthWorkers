@@ -119,10 +119,18 @@ export async function decryptEntry(
                 >;
             if (decoded.id !== entry.id) throw new Error("Entry ID mismatch");
             const syncWithEnte = decoded.syncWithEnte ?? true;
+            // Entries written before multi-target sync existed carry only
+            // `syncTargetSourceId`; that single target becomes the list.
+            const syncTargetSourceIds = decoded.syncTargetSourceIds ?? (
+                syncWithEnte && decoded.syncTargetSourceId
+                    ? [decoded.syncTargetSourceId]
+                    : []
+            );
             return {
                 ...decoded,
                 sourceId: decoded.sourceId ?? LOCAL_SOURCE_ID,
                 syncWithEnte,
+                syncTargetSourceIds,
                 syncState:
                     decoded.syncState ??
                     (syncWithEnte ? "pending" : "local-only"),

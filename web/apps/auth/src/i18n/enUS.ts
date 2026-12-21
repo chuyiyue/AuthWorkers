@@ -50,6 +50,9 @@ export const enUS = {
     aw_settings_export_body: "Export, encrypted backup and restore",
     aw_settings_about_body: "Version, copyright and source",
     aw_settings_guide_body: "Where codes come from, in one screen",
+    aw_settings_guide_open: "Open",
+    aw_settings_menu_note:
+        "Data sources, export and backup, about and sign-out are all in the menu at the top right",
     aw_settings_logout_body: "End this session on this browser",
     aw_about_title: "About",
     aw_about_version: "Version {{version}}",

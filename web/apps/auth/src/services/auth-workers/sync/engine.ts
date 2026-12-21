@@ -120,8 +120,23 @@ export function createSyncEngine(
         total: 0,
     };
     let running: Promise<SyncResult> | undefined;
+    /**
+     * A row belongs to this source when any of its targets is this source.
+     *
+     * `syncTargetSourceIds` is the multi-target list; `syncTargetSourceId` is
+     * the single-target field older entries still carry, and it stays the
+     * authority when the list is absent so a record written by an older build
+     * keeps syncing.
+     *
+     * A copy this deployment mirrored from another entry (`mirroredFromEntryId`)
+     * is never pushed again, which is the loop guard: entry A mirroring to two
+     * sources produces copies, and those copies must not then mirror onward.
+     */
     const appliesTo = (entry: VaultEntry) =>
-        entry.syncTargetSourceId === sourceId;
+        entry.mirroredFromEntryId === undefined &&
+        (entry.syncTargetSourceIds !== undefined
+            ? entry.syncTargetSourceIds.includes(sourceId)
+            : entry.syncTargetSourceId === sourceId);
     const pendingRetirement = (entry: VaultEntry) =>
         entry.retiredEnteLinks?.some(
             (link) => link.sourceId === sourceId && link.choice !== "keep",
@@ -221,6 +236,10 @@ export function createSyncEngine(
                 origin: previous?.origin ?? "ente",
                 sourceId: previous?.sourceId ?? sourceId,
                 syncTargetSourceId: sourceId,
+                // An entry imported from Ente belongs to that source only. It
+                // is a first-class entry, not a copy, so it can itself be
+                // pointed at other sources from the edit screen.
+                syncTargetSourceIds: [sourceId],
                 syncWithEnte: true,
                 syncState: "synced",
                 trashedAt:
@@ -315,6 +334,8 @@ export function createSyncEngine(
                                 origin: "kv",
                                 sourceId: LOCAL_SOURCE_ID,
                                 syncTargetSourceId: undefined,
+                                syncTargetSourceIds: [],
+                                mirroredFromEntryId: entry.id,
                                 retiredEnteLinks: undefined,
                                 syncWithEnte: false,
                                 syncState: "local-only",

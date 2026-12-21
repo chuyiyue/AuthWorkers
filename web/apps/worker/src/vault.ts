@@ -387,15 +387,24 @@ export function createVaultHandler() {
             }
 
             if (path === "/vault/sources") {
+                // `mode` is optional on the wire: a client that predates the
+                // field sends a name only, and leaving it off preserves the
+                // stored mode instead of silently resetting it to mirror.
+                const optionalFields = ["note", "icon", "mode"] as const;
+                const present = optionalFields.filter((key) =>
+                    Object.hasOwn(body, key),
+                );
                 if (
-                    (!hasFields(body, "id", "displayName", "note", "icon") &&
-                        !hasFields(body, "id", "displayName", "note") &&
-                        !hasFields(body, "id", "displayName", "icon") &&
-                        !hasFields(body, "id", "displayName")) ||
+                    Object.keys(body).length !== 2 + present.length ||
+                    !Object.hasOwn(body, "id") ||
+                    !Object.hasOwn(body, "displayName") ||
                     !isVaultId(body.id) ||
                     (body.icon !== undefined &&
                         (typeof body.icon !== "string" ||
-                            body.icon.length > 100))
+                            body.icon.length > 100)) ||
+                    (body.mode !== undefined &&
+                        body.mode !== "display" &&
+                        body.mode !== "mirror")
                 )
                     throw invalid();
                 const labels = metadataPatch(
@@ -403,12 +412,21 @@ export function createVaultHandler() {
                         ? { displayName: body.displayName, note: body.note }
                         : { displayName: body.displayName },
                 );
+                const existing = meta.providers?.find(
+                    ({ id }) => id === body.id,
+                );
                 const provider: EnteProvider = {
                     id: body.id,
                     type: "ente",
                     displayName: labels.displayName!,
                     note: labels.note,
                     icon: body.icon as string | undefined,
+                    // Stored mode wins unless this request changes it; a
+                    // source written before the field existed reads as mirror.
+                    mode:
+                        (body.mode as EnteProvider["mode"] | undefined) ??
+                        existing?.mode ??
+                        "mirror",
                 };
                 const providers = meta.providers ?? [];
                 if (!providers.some(({ id }) => id === provider.id)) {

@@ -24,15 +24,21 @@ import {
     hasPendingPassword,
     purgeEntry,
     restoreEntry,
-    setSyncTargetSourceId,
-    setSyncWithEnte,
+    setSyncTargets,
     waitForEnteRestoration,
 } from "@/services/auth-workers/vault/vault-session";
-import { Add01Icon, Search01Icon } from "@hugeicons/core-free-icons";
+import { groupEntriesForDisplay } from "./entry-grouping";
+import {
+    Add01Icon,
+    ArrowLeft01Icon,
+    Delete02Icon,
+    Refresh03Icon,
+    Search01Icon,
+    ShieldKeyIcon,
+} from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
     Box,
-    Button,
     InputBase,
     Stack,
     Typography,
@@ -48,7 +54,8 @@ import { AppNav } from "./AppNav";
 import { BrandLogo } from "./BrandLogo";
 import { BrandWordmark } from "./BrandWordmark";
 import { TagChip } from "./DataSourceIdentity";
-import { SettingsMenu } from "./primitives";
+import { IssuerIcon } from "./IssuerIcon";
+import { AppMenu } from "./primitives";
 import { useAdminLogout } from "./session";
 import { SourceFilter } from "./SourceFilter";
 import { VaultCodeCard } from "./VaultCodeCard";
@@ -136,7 +143,7 @@ const VaultPage: React.FC = () => {
     }, [loadEntries]);
 
     const submitEntry = useCallback(
-        async (input: VaultEntryInput, sync: boolean, target?: string) => {
+        async (input: VaultEntryInput, targets: string[]) => {
             const password = isUnlocked();
             if (!password) {
                 setSubmission({
@@ -149,36 +156,38 @@ const VaultPage: React.FC = () => {
             try {
                 if (form.mode == "edit") {
                     let saved = await updateVaultEntry(form.entry.id, input);
-                    const oldTarget = saved.syncTargetSourceId;
-                    const changedTarget = oldTarget !== target;
+                    const previousTargets =
+                        saved.syncTargetSourceIds ??
+                        (saved.syncTargetSourceId
+                            ? [saved.syncTargetSourceId]
+                            : []);
+                    const removed = previousTargets.filter(
+                        (id) => !targets.includes(id),
+                    );
+                    // Dropping a target that still holds a remote copy needs a
+                    // decision about that copy; ask once, for the source that
+                    // actually matters (the one this entry is mapped to).
                     const needsChoice =
-                        saved.enteEntityId &&
-                        (changedTarget || (saved.syncWithEnte && !sync));
+                        saved.enteEntityId !== undefined &&
+                        removed.includes(saved.syncTargetSourceId ?? "");
                     const choice =
                         needsChoice && window.confirm(t("aw_vault_sync_detach"))
                             ? "trash"
                             : "keep";
-                    if (changedTarget && sync) {
-                        saved = await setSyncTargetSourceId(saved.id, target);
-                        if (
-                            oldTarget &&
-                            saved.retiredEnteLinks?.some(
-                                (link) => link.sourceId === oldTarget,
-                            )
-                        ) {
+                    saved = await setSyncTargets(saved.id, targets);
+                    if (
+                        removed.length &&
+                        saved.retiredEnteLinks?.some((link) =>
+                            removed.includes(link.sourceId),
+                        )
+                    ) {
+                        for (const sourceId of removed) {
                             saved = await confirmEnteTargetChange(
                                 saved.id,
-                                oldTarget,
+                                sourceId,
                                 choice,
                             );
                         }
-                    }
-                    if (saved.syncWithEnte !== sync) {
-                        saved = await setSyncWithEnte(
-                            saved.id,
-                            sync,
-                            !sync && saved.enteEntityId ? choice : undefined,
-                        );
                     }
                     setEntries((current) =>
                         current.map((entry) =>
@@ -187,7 +196,7 @@ const VaultPage: React.FC = () => {
                     );
                     setBanner({ tone: "ok", text: t("aw_vault_edit_success") });
                 } else {
-                    const saved = await addEntry(input, sync, target);
+                    const saved = await addEntry(input, targets);
                     setEntries((current) => [...current, saved]);
                     setBanner({ tone: "ok", text: t("aw_vault_add_success") });
                 }
@@ -273,7 +282,26 @@ const VaultPage: React.FC = () => {
     }, [banner]);
 
     const tags = useMemo(() => allTags(entries), [entries]);
-    const visible = useMemo(
+    // Which sources are visible at all: every source in the vault, plus this
+    // deployment's own vault. A source switched to display-only still lists its
+    // codes here — the mode governs whether they are copied into the vault, not
+    // whether they are shown.
+    const providers = useMemo(() => getProviders(), [entries, sourceFilter]);
+    const sourceOptions = useMemo(
+        () => [
+            { id: "all", label: t("aw_source_all") },
+            ...providers.map((provider) => ({
+                id: provider.id,
+                label:
+                    provider.displayName ||
+                    (provider.id === "kv"
+                        ? t("aw_source_kv")
+                        : t("aw_source_ente")),
+            })),
+        ],
+        [providers],
+    );
+    const filtered = useMemo(
         () =>
             sortVaultEntries(
                 entries.filter(
@@ -285,6 +313,20 @@ const VaultPage: React.FC = () => {
                 ),
             ),
         [entries, query, selectedTag, sourceFilter],
+    );
+    // One card per code, even when two sources hold it. Picking a single source
+    // shows that source's own rows, unmerged, which is what the filter means.
+    const visible = useMemo(
+        () =>
+            sourceFilter === "all"
+                ? groupEntriesForDisplay(filtered)
+                : filtered.map((entry) => ({
+                      key: entry.id,
+                      entries: [entry],
+                      sourceIds: [entry.sourceId],
+                      primary: entry,
+                  })),
+        [filtered, sourceFilter],
     );
 
     const timeOffset = 0;
@@ -312,6 +354,8 @@ const VaultPage: React.FC = () => {
                 })}
             >
                 <VaultToolbar
+                    section={section}
+                    onSection={setSection}
                     onAdd={() => {
                         setSection("codes");
                         setForm({ mode: "add" });
@@ -361,8 +405,8 @@ const VaultPage: React.FC = () => {
                                 : {})}
                             entries={entries}
                             submission={submission}
-                            onSubmit={(input, sync, target) =>
-                                void submitEntry(input, sync, target)
+                            onSubmit={(input, targets) =>
+                                void submitEntry(input, targets)
                             }
                             onCancel={() => {
                                 setForm({ mode: "closed" });
@@ -392,94 +436,21 @@ const VaultPage: React.FC = () => {
                                     {t("aw_vault_load_error")}
                                 </Box>
                             )}
-                            {/* Screen-level switches inside the vault, not app
-                                destinations: the nav bars carry the latter. */}
-                            <Stack direction="row" sx={{ gap: 1 }}>
-                                <SectionTab
-                                    label={t("aw_vault_codes_tab")}
-                                    selected={section == "codes"}
-                                    onClick={() => setSection("codes")}
-                                />
-                                <SectionTab
-                                    label={t("aw_vault_trash")}
-                                    selected={section == "trash"}
-                                    onClick={() => setSection("trash")}
-                                />
-                                <SectionTab
-                                    label={t("aw_vault_sync_now")}
-                                    selected={section == "sync"}
-                                    onClick={() => setSection("sync")}
-                                />
-                            </Stack>
                             {section === "sync" ? (
                                 <VaultSyncControls
                                     onChange={() => void loadEntries()}
                                 />
                             ) : section === "trash" ? (
-                                <Stack sx={{ gap: 1 }}>
-                                    {getTrashedEntries().map((entry) => (
-                                        <Stack
-                                            key={entry.id}
-                                            direction="row"
-                                            sx={{
-                                                flexWrap: "wrap",
-                                                alignItems: "center",
-                                            }}
-                                        >
-                                            <Typography sx={{ flex: 1 }}>
-                                                {entry.issuer} · {entry.account}
-                                            </Typography>
-                                            <Button
-                                                onClick={() =>
-                                                    void restoreEntry(entry.id)
-                                                        .then(loadEntries)
-                                                        .catch(
-                                                            (error: unknown) =>
-                                                                setBanner({
-                                                                    tone: "error",
-                                                                    text: conflictMessage(
-                                                                        error,
-                                                                        t,
-                                                                    ),
-                                                                }),
-                                                        )
-                                                }
-                                            >
-                                                {t("aw_vault_restore")}
-                                            </Button>
-                                            <Button
-                                                sx={{ color: "critical.main" }}
-                                                onClick={() => {
-                                                    if (
-                                                        window.confirm(
-                                                            t(
-                                                                "aw_vault_purge_confirm",
-                                                            ),
-                                                        )
-                                                    )
-                                                        void purgeEntry(
-                                                            entry.id,
-                                                        )
-                                                            .then(loadEntries)
-                                                            .catch(
-                                                                (
-                                                                    error: unknown,
-                                                                ) =>
-                                                                    setBanner({
-                                                                        tone: "error",
-                                                                        text: conflictMessage(
-                                                                            error,
-                                                                            t,
-                                                                        ),
-                                                                    }),
-                                                            );
-                                                }}
-                                            >
-                                                {t("aw_vault_purge")}
-                                            </Button>
-                                        </Stack>
-                                    ))}
-                                </Stack>
+                                <TrashList
+                                    entries={getTrashedEntries()}
+                                    onChange={loadEntries}
+                                    onError={(error) =>
+                                        setBanner({
+                                            tone: "error",
+                                            text: conflictMessage(error, t),
+                                        })
+                                    }
+                                />
                             ) : entries.length == 0 ? (
                                 <VaultEmptyState
                                     onAdd={() => setForm({ mode: "add" })}
@@ -487,6 +458,7 @@ const VaultPage: React.FC = () => {
                             ) : (
                                 <>
                                     <VaultFilters
+                                        sources={sourceOptions}
                                         source={sourceFilter}
                                         onSourceChange={setSourceFilter}
                                         tags={tags}
@@ -516,13 +488,18 @@ const VaultPage: React.FC = () => {
                                                 gap: { xs: 1.5, sm: 2 },
                                             }}
                                         >
-                                            {visible.map((entry) => (
+                                            {visible.map((group) => (
                                                 <VaultCodeCard
-                                                    key={entry.id}
-                                                    entry={entry}
+                                                    key={group.key}
+                                                    entry={group.primary}
+                                                    sourceIds={group.sourceIds}
+                                                    sharedCount={
+                                                        group.entries.length
+                                                    }
                                                     timeOffset={timeOffset}
                                                     isAdvancing={
-                                                        advancingId == entry.id
+                                                        advancingId ==
+                                                        group.primary.id
                                                     }
                                                     onEdit={(value) => {
                                                         setSubmission({
@@ -614,9 +591,11 @@ const conflictMessage = (e: unknown, t: typeof import("i18next").t) => {
 
 const VaultToolbar: React.FC<{
     onAdd: () => void;
+    section: "codes" | "trash" | "sync";
+    onSection: (section: "codes" | "trash" | "sync") => void;
     onSettings: () => void;
     onLogout: () => void;
-}> = ({ onAdd, onSettings, onLogout }) => {
+}> = ({ onAdd, section, onSection, onSettings, onLogout }) => {
     const [adding, setAdding] = useState(false);
     return (
         <Stack
@@ -689,7 +668,12 @@ const VaultToolbar: React.FC<{
                     {t("aw_vault_add_short")}
                 </Box>
             </FocusVisibleButton>
-            <SettingsMenu {...{ onSettings, onLogout }} />
+            <VaultSectionMenu
+                section={section}
+                onSection={onSection}
+                onSettings={onSettings}
+                onLogout={onLogout}
+            />
         </Stack>
     );
 };
@@ -702,50 +686,149 @@ const VaultLoading: React.FC = () => (
     </Stack>
 );
 
-/** Pill-shaped switch between the vault's own sections, selected state visible. */
-const SectionTab: React.FC<{
-    label: string;
-    selected: boolean;
-    onClick: () => void;
-}> = ({ label, selected, onClick }) => (
-    <FocusVisibleButton
-        color="secondary"
-        onClick={onClick}
-        aria-pressed={selected}
-        sx={(theme) => ({
-            minWidth: 0,
-            height: 34,
-            px: 1.5,
-            borderRadius: "10px",
-            fontSize: 13,
-            fontWeight: 700,
-            textTransform: "none",
-            color: selected ? "accent.main" : "text.muted",
-            backgroundColor: selected
-                ? "rgba(150, 16, 214, 0.09)"
-                : "transparent",
-            "&:hover": { backgroundColor: "rgba(0, 0, 0, 0.05)" },
-            "&:active": { backgroundColor: "rgba(0, 0, 0, 0.09)" },
-            "&.Mui-focusVisible": {
-                outline: "2px solid",
-                outlineColor: "accent.main",
-                outlineOffset: 2,
+/**
+ * The vault's own sections and the app-wide entries, in one menu under the
+ * header.
+ *
+ * The previous build had a row of tabs here *and* a settings menu next to it,
+ * which is the "duplicated, mismatched" pair Roye flagged. The list is the only
+ * screen with content; the trash and the sync controls are both rare, so they
+ * ride in the same menu as data sources, export, about and sign-out instead of
+ * occupying a second toolbar.
+ */
+const VaultSectionMenu: React.FC<{
+    section: "codes" | "trash" | "sync";
+    onSection: (section: "codes" | "trash" | "sync") => void;
+    onSettings: () => void;
+    onLogout: () => void;
+}> = ({ section, onSection, onSettings, onLogout }) => (
+    <AppMenu
+        onDataSources={onSettings}
+        onExport={onSettings}
+        onAbout={onSettings}
+        onLogout={onLogout}
+        extra={[
+            // Selecting the active section returns to the list, so the menu is
+            // a switch and not a trap.
+            {
+                label: t("aw_vault_codes_tab"),
+                icon: ShieldKeyIcon,
+                onSelect: () => onSection("codes"),
             },
-            ...theme.applyStyles("dark", {
-                color: selected ? "#c76cff" : "text.muted",
-                backgroundColor: selected
-                    ? "rgba(199, 108, 255, 0.16)"
-                    : "transparent",
-                "&:hover": { backgroundColor: "rgba(255, 255, 255, 0.07)" },
-                "&:active": { backgroundColor: "rgba(255, 255, 255, 0.12)" },
-            }),
-        })}
-    >
-        {label}
-    </FocusVisibleButton>
+            ...(section === "codes"
+                ? []
+                : ([
+                      {
+                          label: t("aw_vault_back_to_list"),
+                          icon: ArrowLeft01Icon,
+                          onSelect: () => onSection("codes"),
+                      },
+                  ] as const)),
+            {
+                label: t("aw_vault_trash"),
+                icon: Delete02Icon,
+                onSelect: () => onSection("trash"),
+            },
+            {
+                label: t("aw_vault_sync_now"),
+                icon: Refresh03Icon,
+                onSelect: () => onSection("sync"),
+            },
+        ]}
+    />
 );
 
+/** Trash: the entries the user deleted, with restore and purge next to each. */
+const TrashList: React.FC<{
+    entries: VaultEntry[];
+    onChange: () => Promise<void> | void;
+    onError: (error: unknown) => void;
+}> = ({ entries, onChange, onError }) => {
+    if (!entries.length)
+        return (
+            <Typography
+                sx={{
+                    py: 6,
+                    textAlign: "center",
+                    fontSize: 13,
+                    fontWeight: 500,
+                    color: "text.muted",
+                }}
+            >
+                {t("aw_vault_trash_empty")}
+            </Typography>
+        );
+    return (
+        <Stack sx={{ gap: 1 }}>
+            {entries.map((entry) => (
+                <Stack
+                    key={entry.id}
+                    direction="row"
+                    sx={(theme) => ({
+                        alignItems: "center",
+                        gap: 1,
+                        px: 1.5,
+                        minHeight: 56,
+                        borderRadius: "12px",
+                        border: "1px solid",
+                        borderColor: "stroke.faint",
+                        backgroundColor: "#fff",
+                        ...theme.applyStyles("dark", {
+                            backgroundColor: "#212121",
+                        }),
+                    })}
+                >
+                    <IssuerIcon issuer={entry.issuer} size={28} />
+                    <Stack sx={{ flex: 1, minWidth: 0 }}>
+                        <Typography noWrap sx={{ fontSize: 14, fontWeight: 600 }}>
+                            {entry.issuer}
+                        </Typography>
+                        <Typography
+                            noWrap
+                            sx={{
+                                fontSize: 12,
+                                fontWeight: 500,
+                                color: "text.muted",
+                            }}
+                        >
+                            {entry.account}
+                        </Typography>
+                    </Stack>
+                    <FocusVisibleButton
+                        color="secondary"
+                        onClick={() =>
+                            void Promise.resolve(restoreEntry(entry.id))
+                                .then(onChange)
+                                .catch(onError)
+                        }
+                        sx={rowButtonSx}
+                    >
+                        {t("aw_vault_restore")}
+                    </FocusVisibleButton>
+                    <FocusVisibleButton
+                        color="secondary"
+                        onClick={() => {
+                            if (!window.confirm(t("aw_vault_purge_confirm")))
+                                return;
+                            void purgeEntry(entry.id)
+                                .then(onChange)
+                                .catch(onError);
+                        }}
+                        sx={(theme) => ({
+                            ...rowButtonSx(theme),
+                            color: "critical.main",
+                        })}
+                    >
+                        {t("aw_vault_purge")}
+                    </FocusVisibleButton>
+                </Stack>
+            ))}
+        </Stack>
+    );
+};
+
 interface VaultFiltersProps {
+    sources: { id: string; label: string }[];
     source: string;
     onSourceChange: (id: string) => void;
     tags: string[];
@@ -759,6 +842,7 @@ interface VaultFiltersProps {
  * chips the cards do.
  */
 const VaultFilters: React.FC<VaultFiltersProps> = ({
+    sources,
     source,
     onSourceChange,
     tags,
@@ -772,13 +856,7 @@ const VaultFilters: React.FC<VaultFiltersProps> = ({
         <SourceFilter
             value={source}
             onChange={onSourceChange}
-            sources={[
-                { id: "all", label: t("aw_source_all") },
-                ...getProviders().map((provider) => ({
-                    id: provider.id,
-                    label: provider.displayName || t("aw_source_kv"),
-                })),
-            ]}
+            sources={sources}
         />
         {tags.length > 0 && (
             <Stack
@@ -975,5 +1053,27 @@ const dialogSecondarySx = (theme: Theme) => ({
     ...theme.applyStyles("dark", {
         backgroundColor: "#2b2b2b",
         "&:hover": { backgroundColor: "#333" },
+    }),
+});
+
+/** Small secondary button used inside list rows. */
+const rowButtonSx = (theme: Theme) => ({
+    minWidth: 0,
+    height: 32,
+    px: 1.25,
+    borderRadius: "8px",
+    fontSize: 12.5,
+    fontWeight: 600,
+    textTransform: "none",
+    color: "text.base",
+    backgroundColor: "transparent",
+    "&:hover": { backgroundColor: "#f0f0f0" },
+    "&.Mui-focusVisible": {
+        outline: "2px solid",
+        outlineColor: "accent.main",
+        outlineOffset: 2,
+    },
+    ...theme.applyStyles("dark", {
+        "&:hover": { backgroundColor: "#2b2b2b" },
     }),
 });

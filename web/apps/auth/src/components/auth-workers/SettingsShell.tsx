@@ -10,7 +10,7 @@ import { groundDark, groundLight } from "../AuthLayout";
 import { AppNav } from "./AppNav";
 import { appBrandName } from "./brand";
 import { backTargetFor, type AppRoute } from "./navigation";
-import { SettingsMenu } from "./primitives";
+import { AppMenu } from "./primitives";
 
 interface SettingsShellProps extends React.PropsWithChildren {
     /** Already localized page title, also used for the document title. */
@@ -105,8 +105,10 @@ export const SettingsShell: React.FC<SettingsShellProps> = ({
                 >
                     {title}
                 </Typography>
-                <SettingsMenu
-                    onSettings={() => void router.push("/settings")}
+                <AppMenu
+                    onDataSources={() => void router.push("/data-sources")}
+                    onExport={() => void router.push("/export")}
+                    onAbout={() => void router.push("/about")}
                     onLogout={() => void router.push("/logout")}
                 />
             </Stack>

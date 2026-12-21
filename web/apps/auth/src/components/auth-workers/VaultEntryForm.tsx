@@ -21,7 +21,6 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import {
     Box,
     Checkbox,
-    FormControlLabel,
     MenuItem,
     Divider,
     Stack,
@@ -38,6 +37,7 @@ import {
     islandSurfaceLight,
 } from "../AuthLayout";
 import { DataSourceIcon } from "./DataSourceIdentity";
+import { InfoHint } from "./primitives";
 
 /**
  * One form for adding and for editing. The brief asks for exactly that: the
@@ -71,7 +71,7 @@ interface VaultEntryFormProps {
     /** Existing entries, for the duplicate question when adding. */
     entries: VaultEntry[];
     submission: VaultFormSubmission;
-    onSubmit: (input: VaultEntryInput, sync: boolean, target?: string) => void;
+    onSubmit: (input: VaultEntryInput, syncTargetSourceIds: string[]) => void;
     onCancel: () => void;
 }
 
@@ -86,8 +86,12 @@ export const VaultEntryForm: React.FC<VaultEntryFormProps> = ({
     const [fields, setFields] = useState<VaultEntryFields>(() =>
         seedFields(entry),
     );
-    const [sync, setSync] = useState(entry?.syncWithEnte ?? false);
-    const [target, setTarget] = useState(entry?.syncTargetSourceId ?? "");
+    const [targets, setTargets] = useState<string[]>(() =>
+        entry
+            ? (entry.syncTargetSourceIds ??
+              (entry.syncTargetSourceId ? [entry.syncTargetSourceId] : []))
+            : [],
+    );
     const [secret, setSecret] = useState(entry?.secret ?? "");
     const [secretVisible, setSecretVisible] = useState(false);
     const [secretTouched, setSecretTouched] = useState(false);
@@ -160,11 +164,7 @@ export const VaultEntryForm: React.FC<VaultEntryFormProps> = ({
                 return;
             }
         }
-        onSubmit(
-            entryInputFrom(fields, secretCheck.secret),
-            sync,
-            target || undefined,
-        );
+        onSubmit(entryInputFrom(fields, secretCheck.secret), targets);
     }, [
         canSubmit,
         duplicateOverride,
@@ -172,8 +172,7 @@ export const VaultEntryForm: React.FC<VaultEntryFormProps> = ({
         fields,
         mode,
         onSubmit,
-        sync,
-        target,
+        targets,
         secretCheck.secret,
         setAccountTouched,
         setIssuerTouched,
@@ -596,8 +595,7 @@ export const VaultEntryForm: React.FC<VaultEntryFormProps> = ({
                         setDuplicate(undefined);
                         onSubmit(
                             entryInputFrom(fields, secretCheck.secret),
-                            sync,
-                            target || undefined,
+                            targets,
                         );
                     }}
                     onCancel={() => setDuplicate(undefined)}
@@ -624,38 +622,12 @@ export const VaultEntryForm: React.FC<VaultEntryFormProps> = ({
                 </Box>
             )}
 
-            <Stack sx={{ px: 2, pb: 2, gap: 1 }}>
-                <FormControlLabel
-                    label={t("aw_vault_sync_entry")}
-                    control={
-                        <Checkbox
-                            disabled={isSubmitting}
-                            checked={sync}
-                            onChange={(_, checked) => setSync(checked)}
-                        />
-                    }
-                />
-                {sync && (
-                    <TextField
-                        select
-                        label={t("aw_vault_sync_target")}
-                        disabled={isSubmitting}
-                        value={target}
-                        onChange={(event) => setTarget(event.target.value)}
-                    >
-                        <MenuItem value="">
-                            {t("aw_vault_sync_choose")}
-                        </MenuItem>
-                        {getProviders()
-                            .filter((provider) => provider.type === "ente")
-                            .map((provider) => (
-                                <MenuItem key={provider.id} value={provider.id}>
-                                    {provider.displayName}
-                                </MenuItem>
-                            ))}
-                    </TextField>
-                )}
-            </Stack>
+            <SyncTargetsField
+                entry={entry}
+                targets={targets}
+                disabled={isSubmitting}
+                onChange={setTargets}
+            />
             <Divider />
             <Stack
                 direction="row"
@@ -707,6 +679,130 @@ export const VaultEntryForm: React.FC<VaultEntryFormProps> = ({
                           : t("aw_vault_edit_submit")}
                 </FocusVisibleButton>
             </Stack>
+        </Stack>
+    );
+};
+
+/**
+ * Which sources this entry is copied to.
+ *
+ * Three rules, each of them about not building a synchronisation chain:
+ *
+ * 1. An entry that came *from* an Ente source has no sync control at all. It
+ *    already lives there; offering to "sync it to Ente" would be describing a
+ *    copy of a copy.
+ * 2. An entry cannot name the source it belongs to. That one is the origin, not
+ *    a destination.
+ * 3. A mirrored copy cannot name anything, and the form does not offer it: the
+ *    copy is what a sync produces, so letting it sync again is the loop.
+ *
+ * The control is a multi-select list rather than a dropdown because the point is
+ * that several sources can be ticked, and a select with checkboxes hides the
+ * current answer behind a click.
+ */
+const SyncTargetsField: React.FC<{
+    entry?: VaultEntry;
+    targets: string[];
+    disabled: boolean;
+    onChange: (targets: string[]) => void;
+}> = ({ entry, targets, disabled, onChange }) => {
+    const isCopy = entry?.mirroredFromEntryId !== undefined;
+    const fromEnte = entry?.origin === "ente" && entry.sourceId !== "kv";
+    const candidates = getProviders().filter(
+        (provider) =>
+            provider.type === "ente" &&
+            provider.id !== entry?.sourceId &&
+            provider.id !== entry?.mirroredFromSourceId,
+    );
+    if (isCopy || fromEnte)
+        return (
+            <Stack sx={{ px: 2, pb: 2, gap: 0.5 }}>
+                <Typography sx={{ fontSize: 13, fontWeight: 600 }}>
+                    {t("aw_vault_sync_section")}
+                </Typography>
+                <Typography
+                    sx={{ fontSize: 11.5, fontWeight: 500, color: "text.faint" }}
+                >
+                    {isCopy
+                        ? t("aw_vault_sync_copy_note")
+                        : t("aw_vault_sync_origin_note")}
+                </Typography>
+            </Stack>
+        );
+    return (
+        <Stack sx={{ px: 2, pb: 2, gap: 1 }}>
+            <Stack direction="row" sx={{ gap: 0.5, alignItems: "center" }}>
+                <Typography sx={{ fontSize: 13, fontWeight: 600 }}>
+                    {t("aw_vault_sync_section")}
+                </Typography>
+                <InfoHint text={t("aw_vault_sync_section_hint")} />
+            </Stack>
+            {candidates.length == 0 ? (
+                <Typography
+                    sx={{ fontSize: 11.5, fontWeight: 500, color: "text.faint" }}
+                >
+                    {t("aw_vault_sync_no_targets")}
+                </Typography>
+            ) : (
+                <Stack sx={{ gap: 0.5 }}>
+                    {candidates.map((provider) => {
+                        const checked = targets.includes(provider.id);
+                        return (
+                            <Box
+                                component="label"
+                                key={provider.id}
+                                sx={(theme) => ({
+                                    display: "flex",
+                                    alignItems: "center",
+                                    gap: 1,
+                                    minHeight: 40,
+                                    px: 1,
+                                    borderRadius: "10px",
+                                    cursor: disabled ? "default" : "pointer",
+                                    backgroundColor: checked
+                                        ? "rgba(150, 16, 214, 0.07)"
+                                        : "transparent",
+                                    "&:hover": disabled
+                                        ? undefined
+                                        : { backgroundColor: "#f4f4f4" },
+                                    ...theme.applyStyles("dark", {
+                                        backgroundColor: checked
+                                            ? "rgba(199, 108, 255, 0.14)"
+                                            : "transparent",
+                                        "&:hover": disabled
+                                            ? undefined
+                                            : { backgroundColor: "#242424" },
+                                    }),
+                                })}
+                            >
+                                <Checkbox
+                                    size="small"
+                                    disabled={disabled}
+                                    checked={checked}
+                                    onChange={(_, next) =>
+                                        onChange(
+                                            next
+                                                ? [...targets, provider.id]
+                                                : targets.filter(
+                                                      (id) =>
+                                                          id !== provider.id,
+                                                  ),
+                                        )
+                                    }
+                                />
+                                <DataSourceIcon source="ente" size="inline" />
+                                <Typography
+                                    noWrap
+                                    sx={{ fontSize: 13, fontWeight: 600 }}
+                                >
+                                    {provider.displayName ||
+                                        t("aw_source_ente")}
+                                </Typography>
+                            </Box>
+                        );
+                    })}
+                </Stack>
+            )}
         </Stack>
     );
 };

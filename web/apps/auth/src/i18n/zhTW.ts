@@ -46,6 +46,8 @@ export const zhTW = {
     aw_settings_export_body: "匯出、加密備份與還原",
     aw_settings_about_body: "版本、版權與原始碼",
     aw_settings_guide_body: "一屏說明驗證碼從哪裡來",
+    aw_settings_guide_open: "開啟",
+    aw_settings_menu_note: "資料來源、匯出與備份、關於、登出都在右上角選單裡",
     aw_settings_logout_body: "在此瀏覽器結束目前工作階段",
     aw_about_title: "關於",
     aw_about_version: "版本 {{version}}",

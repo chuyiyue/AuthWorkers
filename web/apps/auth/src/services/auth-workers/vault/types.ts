@@ -24,6 +24,24 @@ export interface VaultOtp {
 export type SyncState = "synced" | "pending" | "conflict" | "local-only";
 export type EnteDetachChoice = "keep" | "trash";
 
+/**
+ * What a data source is allowed to write.
+ *
+ * - `display` shows the source's codes and never copies them into this
+ *   deployment's vault: the list is a view, nothing is stored.
+ * - `mirror` copies every code of the source into the vault, which is what the
+ *   vault backup and the export both read.
+ *
+ * The old store had no such field, and an unset field means the source was
+ * already being mirrored, so `display` is the only thing that needs recording.
+ */
+export type SourceMode = "display" | "mirror";
+
+export const DEFAULT_SOURCE_MODE: SourceMode = "mirror";
+
+export const sourceModeOf = (provider?: { mode?: SourceMode }): SourceMode =>
+    provider?.mode === "display" ? "display" : DEFAULT_SOURCE_MODE;
+
 export const LOCAL_SOURCE_ID = "kv";
 export const isSourceId = (value: unknown): value is string =>
     value === LOCAL_SOURCE_ID || isVaultId(value);
@@ -34,6 +52,8 @@ export interface VaultProvider {
     displayName: string;
     note?: string;
     icon?: string;
+    /** Absent on records written before this field existed; see `sourceModeOf`. */
+    mode?: SourceMode;
     syncStatus: "idle" | "running" | "complete" | "error";
     lastSyncedAt?: number;
 }
@@ -53,6 +73,20 @@ export interface RetiredEnteLink {
 export interface VaultEntry extends VaultOtp {
     sourceId: string;
     syncTargetSourceId?: string;
+    /**
+     * Every source an entry of this deployment may be written to. Absent means
+     * "whatever `syncTargetSourceId` and `syncWithEnte` say", which is what
+     * entries written before multi-target sync was added carry.
+     */
+    syncTargetSourceIds?: string[];
+    /**
+     * Set on copies this deployment created from another entry. A copy is never
+     * mirrored onward, so syncing cannot chain: `syncTargetSourceIds` is empty
+     * on a copy and the sync engine ignores copies as a source of new writes.
+     */
+    mirroredFromEntryId?: string;
+    /** The source `mirroredFromEntryId` belongs to, so a copy can be re-found. */
+    mirroredFromSourceId?: string;
     retiredEnteLinks?: RetiredEnteLink[];
     id: string;
     syncWithEnte: boolean;

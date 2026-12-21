@@ -15,6 +15,8 @@ import {
     type VaultEntry,
     type VaultOtp,
     type VaultProvider,
+    type SourceMode,
+    sourceModeOf,
 } from "./types";
 import { vaultApi } from "./vault-api";
 
@@ -89,6 +91,157 @@ export const saveEnteProvider = (provider: Omit<EnteProvider, "type">) =>
         });
         return { ...vault.providers.get(saved.id)! };
     });
+
+/**
+ * Switch a source between showing its codes and mirroring them into the vault.
+ *
+ * The mode is part of the source record (encrypted with the vault, like the
+ * name), so the change travels with the data and not with this browser. Nothing
+ * is deleted when a source stops mirroring: the copies it already produced stay
+ * in the vault until the user deletes them, because a mode switch is a policy
+ * change, not a delete.
+ */
+export const setProviderMode = (id: string, mode: SourceMode) => {
+    if (id === LOCAL_SOURCE_ID) throw new Error("The vault has no mode");
+    return change(async (vault) => {
+        const provider = vault.providers.get(id);
+        if (!provider || provider.type !== "ente")
+            throw new Error("Unknown Ente source");
+        const saved = await vaultApi.saveProvider({
+            id,
+            displayName: provider.displayName,
+            note: provider.note,
+            icon: provider.icon,
+            mode,
+        });
+        assertActive(vault);
+        vault.providers.set(id, { ...provider, ...saved, mode });
+        return { ...vault.providers.get(id)! };
+    });
+};
+
+/**
+ * Copy a source's codes into this deployment's vault.
+ *
+ * This is the "sync to vault" half of a source's mirror mode, and it runs on
+ * this side only: the source is read (or, for an Ente source, has already been
+ * read by the sync engine), the vault is written. Ente is never written to, so
+ * the capability flags stay off and the mirror cannot loop back.
+ *
+ * Matching is by source id plus the OTP content, not by Ente entity id, so a
+ * code that was pulled under one binding and re-read under another is still
+ * recognised. An identical copy is left alone; a changed copy is overwritten;
+ * a copy whose original disappeared from the source is moved to the trash.
+ *
+ * Returns the counts so the data source screen can say what happened.
+ */
+export const mirrorSourceIntoVault = (sourceId: string) =>
+    change(async (vault) => {
+        const provider = vault.providers.get(sourceId);
+        if (!provider || provider.type !== "ente")
+            throw new Error("Unknown Ente source");
+        if (sourceModeOf(provider) !== "mirror")
+            throw new Error("This source is display-only");
+
+        const rows = [...vault.entries.values()];
+        const originals = rows
+            .map(({ entry }) => entry)
+            .filter(
+                (entry) =>
+                    entry.sourceId === sourceId && entry.trashedAt == null,
+            );
+        const copies = new Map(
+            rows
+                .map(({ entry }) => entry)
+                .filter((entry) => entry.mirroredFromEntryId !== undefined)
+                .filter((entry) => entry.mirroredFromSourceId === sourceId)
+                .map((entry) => [entry.mirroredFromEntryId!, entry]),
+        );
+
+        let added = 0;
+        let updated = 0;
+        let trashed = 0;
+        const now = Date.now();
+        for (const original of originals) {
+            const existing = copies.get(original.id);
+            const content = {
+                ...fingerprintFields(original),
+            };
+            if (!existing) {
+                const copy: VaultEntry = {
+                    ...structuredClone(original),
+                    id: crypto.randomUUID(),
+                    sourceId: LOCAL_SOURCE_ID,
+                    origin: "kv",
+                    syncWithEnte: false,
+                    syncState: "local-only",
+                    syncTargetSourceIds: [],
+                    syncTargetSourceId: undefined,
+                    enteEntityId: undefined,
+                    syncBase: undefined,
+                    lastSyncedAt: undefined,
+                    enteDetach: undefined,
+                    enteTombstone: undefined,
+                    retiredEnteLinks: undefined,
+                    trashedAt: null,
+                    mirroredFromEntryId: original.id,
+                    mirroredFromSourceId: sourceId,
+                    createdAt: now,
+                    updatedAt: now,
+                };
+                await saveEntry(vault, copy, 0);
+                added++;
+            } else if (!contentEquals(existing, content)) {
+                await saveEntry(
+                    vault,
+                    {
+                        ...existing,
+                        ...content,
+                        updatedAt: Math.max(now, existing.updatedAt + 1),
+                    },
+                    vault.entries.get(existing.id)!.revision,
+                );
+                updated++;
+            }
+        }
+        const liveIds = new Set(originals.map((entry) => entry.id));
+        for (const [originalId, copy] of copies) {
+            if (liveIds.has(originalId) || copy.trashedAt != null) continue;
+            await saveEntry(
+                vault,
+                {
+                    ...copy,
+                    trashedAt: now,
+                    updatedAt: Math.max(now, copy.updatedAt + 1),
+                },
+                vault.entries.get(copy.id)!.revision,
+            );
+            trashed++;
+        }
+        return { added, updated, trashed, total: originals.length };
+    });
+
+/** The OTP payload a mirrored copy has to match; everything else is local. */
+const fingerprintFields = (entry: VaultOtp) => ({
+    issuer: entry.issuer,
+    account: entry.account,
+    secret: entry.secret,
+    type: entry.type,
+    digits: entry.digits,
+    period: entry.period,
+    algorithm: entry.algorithm,
+    ...(entry.counter === undefined ? {} : { counter: entry.counter }),
+});
+
+const contentEquals = (entry: VaultEntry, content: ReturnType<typeof fingerprintFields>) =>
+    entry.issuer === content.issuer &&
+    entry.account === content.account &&
+    entry.secret === content.secret &&
+    entry.type === content.type &&
+    entry.digits === content.digits &&
+    entry.period === content.period &&
+    entry.algorithm === content.algorithm &&
+    entry.counter === content.counter;
 
 function listEntries(trashed: boolean, sourceId?: string) {
     return getSyncEntries()
@@ -279,21 +432,32 @@ export const refreshEntries = () =>
         await loadSources(vault, snapshot, () => assertActive(vault));
     });
 
+/**
+ * Entries are written to this deployment's vault and may be pointed at one or
+ * more Ente sources. The reason a target list has to be explicit, and the reason
+ * a copy must not carry one, is in `types.ts` (`syncTargetSourceIds`,
+ * `mirroredFromEntryId`).
+ */
+const targetList = (sourceIds: string[] | undefined) => [
+    ...new Set((sourceIds ?? []).filter(Boolean)),
+];
+
 export const addEntry = (
     otp: VaultOtp,
-    syncWithEnte = true,
-    syncTargetSourceId?: string,
+    syncTargetSourceIds: string[] = [],
 ) =>
     change(async (vault) => {
-        assertTarget(vault, syncTargetSourceId);
+        const targets = targetList(syncTargetSourceIds);
+        assertTargets(vault, targets);
         const now = Date.now();
         const entry: VaultEntry = {
             ...normalizeOtp(structuredClone(otp)),
             id: crypto.randomUUID(),
             sourceId: LOCAL_SOURCE_ID,
-            syncTargetSourceId,
-            syncWithEnte,
-            syncState: syncWithEnte ? "pending" : "local-only",
+            syncTargetSourceIds: targets,
+            syncTargetSourceId: targets[0],
+            syncWithEnte: targets.length > 0,
+            syncState: targets.length ? "pending" : "local-only",
             origin: "kv",
             createdAt: now,
             updatedAt: now,
@@ -400,39 +564,75 @@ export const setSyncWithEnte = (
         return entry;
     });
 
-function assertTarget(vault: UnlockedVault | undefined, sourceId?: string) {
-    if (
-        sourceId !== undefined &&
-        vault?.providers.get(sourceId)?.type !== "ente"
-    )
-        throw new Error("Unknown Ente source");
+function assertTargets(vault: UnlockedVault | undefined, sourceIds: string[]) {
+    for (const sourceId of sourceIds) {
+        if (vault?.providers.get(sourceId)?.type !== "ente")
+            throw new Error("Unknown Ente source");
+    }
 }
 
-export const setSyncTargetSourceId = (id: string, sourceId?: string) =>
-    editEntry(id, (entry) => {
-        assertTarget(active, sourceId);
-        if (entry.syncTargetSourceId === sourceId) return entry;
-        const oldSourceId = entry.syncTargetSourceId;
+/**
+ * Set the sources an entry is written to.
+ *
+ * Removing a target keeps the mapping accounted for: the old Ente link goes onto
+ * `retiredEnteLinks` so the engine can detach it instead of leaving an orphan,
+ * and re-adding that target later reuses the recorded entity rather than
+ * creating a second remote copy.
+ *
+ * A mirrored copy cannot be retargeted. It exists because another entry named
+ * this source, and letting it name further sources is exactly the chain the
+ * copy marker rules out.
+ */
+export const setSyncTargets = (id: string, sourceIds: string[]) => {
+    const targets = targetList(sourceIds);
+    assertTargets(active, targets);
+    return editEntry(id, (entry) => {
+        if (entry.mirroredFromEntryId !== undefined)
+            throw new Error("A mirrored copy cannot be synced further");
+        const current = targetList(
+            entry.syncTargetSourceIds ??
+                (entry.syncTargetSourceId ? [entry.syncTargetSourceId] : []),
+        );
+        if (
+            current.length === targets.length &&
+            current.every((sourceId) => targets.includes(sourceId))
+        )
+            return entry;
+
+        const removed = current.filter((sourceId) => !targets.includes(sourceId));
         const links = entry.retiredEnteLinks ?? [];
-        if (entry.enteEntityId && oldSourceId && !entry.enteTombstone) {
+        // Only the source this entry's remote mapping belongs to needs a link.
+        if (
+            entry.enteEntityId &&
+            entry.syncTargetSourceId &&
+            removed.includes(entry.syncTargetSourceId) &&
+            !entry.enteTombstone
+        ) {
             links.push({
-                sourceId: oldSourceId,
+                sourceId: entry.syncTargetSourceId,
                 entityId: entry.enteEntityId,
                 version: entry.syncBase?.enteVersion,
                 choice: entry.enteDetach,
             });
         }
-        const previous = links.find((link) => link.sourceId === sourceId);
-        entry.retiredEnteLinks = links.filter((link) => link !== previous);
-        entry.syncTargetSourceId = sourceId;
-        entry.enteEntityId = previous?.entityId;
+        const added = targets.filter((sourceId) => !current.includes(sourceId));
+        const reused = links.find((link) => added.includes(link.sourceId));
+        entry.retiredEnteLinks = links.filter((link) => link !== reused);
+        entry.syncTargetSourceIds = targets;
+        entry.syncTargetSourceId = reused?.sourceId ?? targets[0];
+        if (reused) entry.enteEntityId = reused.entityId;
+        else if (!entry.syncTargetSourceId || !targets.includes(entry.syncTargetSourceId)) {
+            entry.enteEntityId = undefined;
+            entry.enteTombstone = undefined;
+        }
         entry.syncBase = undefined;
         entry.lastSyncedAt = undefined;
-        entry.enteTombstone = undefined;
         entry.enteDetach = undefined;
-        entry.syncState = entry.syncWithEnte ? "pending" : "local-only";
+        entry.syncWithEnte = targets.length > 0;
+        entry.syncState = targets.length ? "pending" : "local-only";
         return entry;
     });
+};
 
 export const confirmEnteTargetChange = (
     id: string,

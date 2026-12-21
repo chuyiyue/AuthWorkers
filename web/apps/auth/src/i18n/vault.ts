@@ -7,9 +7,6 @@
  * anything longer than a sentence lives in an ⓘ tooltip, not under a control.
  */
 export const vaultEnUS = {
-    aw_vault_sync_entry: "Sync with Ente",
-    aw_vault_sync_target: "Ente account",
-    aw_vault_sync_choose: "Choose an account",
     aw_vault_sync_detach: "Move the old Ente copy to trash? Cancel keeps it",
     aw_vault_codes_tab: "Codes",
     aw_vault_trash: "Trash",
@@ -25,6 +22,40 @@ export const vaultEnUS = {
     aw_vault_keep_kv: "Keep vault copy",
     aw_vault_keep_ente: "Keep Ente",
     aw_vault_keep_both: "Keep both",
+    // Round two: source mode, dedup display, multi-target sync
+    aw_datasource_mode_label: "Storing mode: {{mode}}",
+    aw_datasource_mode_display: "Show only",
+    aw_datasource_mode_display_body:
+        "Codes stay where they are and are not copied into the vault",
+    aw_datasource_mode_mirror: "Sync to vault",
+    aw_datasource_mode_mirror_body:
+        "Codes are copied into the vault, so the backup and the export include them",
+    aw_datasource_mode_display_status: "Show only, nothing copied to the vault",
+    aw_datasource_mode_mirror_status: "Synced to the vault",
+    aw_datasource_mode_vault_note: "Always this deployment’s own store",
+    aw_datasource_mode_saved: "Storing mode saved",
+    aw_datasource_mode_failed: "Couldn’t change the storing mode",
+    aw_datasource_mirror_now: "Sync to vault now",
+    aw_datasource_mirror_saved: "Vault updated",
+    aw_datasource_mirror_done:
+        "{{total}} codes read, {{added}} added, {{updated}} updated, {{trashed}} moved to trash",
+    aw_datasource_empty: "No Ente source bound yet",
+    aw_datasource_unlock_note: "Unlock the vault to read your data sources",
+    aw_datasource_kv_unreachable: "Couldn’t read the vault status",
+    aw_vault_shared_code: "one code in both",
+    aw_vault_sources_label: "Shown from {{count}} data sources",
+    aw_vault_trash_empty: "The trash is empty",
+    aw_vault_back_to_list: "Back to codes",
+    aw_vault_sync_section: "Sync to",
+    aw_vault_sync_section_hint:
+        "Tick every data source this code should be copied to. A copy is not synced again, so ticked sources never chain",
+    aw_vault_sync_no_targets:
+        "No other data source to sync to yet, bind one under data sources",
+    aw_vault_sync_origin_note:
+        "This code comes from Ente Auth, so it is not synced back to it",
+    aw_vault_sync_copy_note:
+        "This is a copy created by syncing, so it is not synced onward",
+
     // Sources
     aw_source_kv: "Vault",
     aw_source_kv_kind: "This deployment",
@@ -199,9 +230,6 @@ export const vaultEnUS = {
 };
 
 export const vaultZhCN: typeof vaultEnUS = {
-    aw_vault_sync_entry: "与 Ente 同步",
-    aw_vault_sync_target: "Ente 账户",
-    aw_vault_sync_choose: "选择账户",
     aw_vault_sync_detach: "将旧 Ente 副本移入回收站？取消则保留",
     aw_vault_codes_tab: "验证码",
     aw_vault_trash: "回收站",
@@ -217,6 +245,34 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_vault_keep_kv: "保留本地保险库",
     aw_vault_keep_ente: "保留 Ente",
     aw_vault_keep_both: "两份都留",
+    aw_datasource_mode_label: "存储方式：{{mode}}",
+    aw_datasource_mode_display: "只展示",
+    aw_datasource_mode_display_body: "验证码留在原处，不复制进保险库",
+    aw_datasource_mode_mirror: "同步给保险库",
+    aw_datasource_mode_mirror_body:
+        "验证码复制进保险库，备份与导出会包含这些条目",
+    aw_datasource_mode_display_status: "只展示，未复制进保险库",
+    aw_datasource_mode_mirror_status: "已同步到保险库",
+    aw_datasource_mode_vault_note: "本部署自有，始终存放",
+    aw_datasource_mode_saved: "存储方式已保存",
+    aw_datasource_mode_failed: "存储方式修改失败",
+    aw_datasource_mirror_now: "立刻同步给保险库",
+    aw_datasource_mirror_saved: "保险库已更新",
+    aw_datasource_mirror_done:
+        "读取 {{total}} 条，新增 {{added}} 条，更新 {{updated}} 条，移到回收站 {{trashed}} 条",
+    aw_datasource_empty: "还没有绑定 Ente 数据源",
+    aw_datasource_unlock_note: "解锁保险库后才能读取数据源",
+    aw_datasource_kv_unreachable: "无法读取保险库状态",
+    aw_vault_shared_code: "两个来源同一码",
+    aw_vault_sources_label: "来自 {{count}} 个数据源",
+    aw_vault_trash_empty: "回收站是空的",
+    aw_vault_back_to_list: "返回验证码",
+    aw_vault_sync_section: "同步给",
+    aw_vault_sync_section_hint:
+        "勾选这条验证码要复制到的数据源。副本不会再同步，勾选的来源不会层层复制",
+    aw_vault_sync_no_targets: "暂无可同步的其他数据源，可先在数据源页绑定",
+    aw_vault_sync_origin_note: "这条验证码来自 Ente Auth，不会再同步回去",
+    aw_vault_sync_copy_note: "这是同步产生的副本，不会再继续同步",
     aw_source_kv: "保险库",
     aw_source_kv_kind: "本部署自有",
     aw_source_ente_kind: "高级功能，只读",
@@ -361,9 +417,6 @@ export const vaultZhCN: typeof vaultEnUS = {
 };
 
 export const vaultZhTW: typeof vaultEnUS = {
-    aw_vault_sync_entry: "與 Ente 同步",
-    aw_vault_sync_target: "Ente 帳戶",
-    aw_vault_sync_choose: "選擇帳戶",
     aw_vault_sync_detach: "將舊 Ente 副本移到回收筒？取消則保留",
     aw_vault_codes_tab: "驗證碼",
     aw_vault_trash: "回收筒",
@@ -379,6 +432,34 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_vault_keep_kv: "保留本地保險庫",
     aw_vault_keep_ente: "保留 Ente",
     aw_vault_keep_both: "兩份都保留",
+    aw_datasource_mode_label: "儲存方式：{{mode}}",
+    aw_datasource_mode_display: "只顯示",
+    aw_datasource_mode_display_body: "驗證碼留在原處，不複製進保險庫",
+    aw_datasource_mode_mirror: "同步給保險庫",
+    aw_datasource_mode_mirror_body:
+        "驗證碼複製進保險庫，備份與匯出會包含這些項目",
+    aw_datasource_mode_display_status: "只顯示，未複製進保險庫",
+    aw_datasource_mode_mirror_status: "已同步到保險庫",
+    aw_datasource_mode_vault_note: "本部署自有，始終存放",
+    aw_datasource_mode_saved: "儲存方式已儲存",
+    aw_datasource_mode_failed: "儲存方式修改失敗",
+    aw_datasource_mirror_now: "立刻同步給保險庫",
+    aw_datasource_mirror_saved: "保險庫已更新",
+    aw_datasource_mirror_done:
+        "讀取 {{total}} 組，新增 {{added}} 組，更新 {{updated}} 組，移到回收筒 {{trashed}} 組",
+    aw_datasource_empty: "還沒有綁定 Ente 資料來源",
+    aw_datasource_unlock_note: "解鎖保險庫後才能讀取資料來源",
+    aw_datasource_kv_unreachable: "無法讀取保險庫狀態",
+    aw_vault_shared_code: "兩個來源同一組碼",
+    aw_vault_sources_label: "來自 {{count}} 個資料來源",
+    aw_vault_trash_empty: "回收筒是空的",
+    aw_vault_back_to_list: "返回驗證碼",
+    aw_vault_sync_section: "同步給",
+    aw_vault_sync_section_hint:
+        "勾選這組驗證碼要複製到的資料來源。副本不會再同步，勾選的來源不會層層複製",
+    aw_vault_sync_no_targets: "暫無可同步的其他資料來源，可先在資料來源頁綁定",
+    aw_vault_sync_origin_note: "這組驗證碼來自 Ente Auth，不會再同步回去",
+    aw_vault_sync_copy_note: "這是同步產生的副本，不會再繼續同步",
     aw_source_kv: "保險庫",
     aw_source_kv_kind: "本部署自有",
     aw_source_ente_kind: "進階功能，唯讀",
