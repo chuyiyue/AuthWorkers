@@ -1,6 +1,15 @@
 /** Compatible with vault/VaultEntry and the optional fields on legacy sync entries. */
 export interface ExportEntry {
     id: string;
+    sourceId?: string;
+    syncTargetSourceId?: string;
+    retiredEnteLinks?: {
+        sourceId: string;
+        entityId: string;
+        version?: number;
+        choice?: "keep" | "trash";
+    }[];
+    syncCopyOf?: string;
     issuer: string;
     account: string;
     secret: string;
@@ -79,3 +88,17 @@ export {
     type ImportWrite,
 } from "./import-plan";
 export { exportPlaintext } from "./plaintext";
+export { RestorePasswordRequired, previewRestore } from "./restore";
+export { createScopedBackup, type ScopedBackupFormat } from "./scoped-backup";
+export {
+    localSourceId,
+    selectBackupEntries,
+    type BackupScope,
+} from "./sources";
+export {
+    downloadWebDavBackup,
+    folderWebDavUrl,
+    previewWebDavRestore,
+    uploadWebDavBackup,
+    type WebDavTarget,
+} from "./webdav";

@@ -1,4 +1,5 @@
 import { normalizeOtp, normalizeSecret } from "./otp";
+import { isSourceId, localSourceId } from "./sources";
 import type { ExportEntry } from "./types";
 import { hasFields, isIntegerIn, isRecord } from "./validation";
 
@@ -51,6 +52,29 @@ function validateEntry(value: unknown): ExportEntry {
     ) {
         throw new Error("Invalid entry metadata or counter");
     }
+    if (
+        (value.sourceId !== undefined && !isSourceId(value.sourceId)) ||
+        (value.syncTargetSourceId !== undefined &&
+            !isSourceId(value.syncTargetSourceId)) ||
+        (value.syncCopyOf !== undefined &&
+            typeof value.syncCopyOf !== "string") ||
+        (value.retiredEnteLinks !== undefined &&
+            (!Array.isArray(value.retiredEnteLinks) ||
+                !value.retiredEnteLinks.every(
+                    (link: unknown) =>
+                        isRecord(link) &&
+                        isSourceId(link.sourceId) &&
+                        typeof link.entityId === "string" &&
+                        !!link.entityId.trim() &&
+                        (link.version === undefined ||
+                            isIntegerIn(link.version, 0)) &&
+                        (link.choice === undefined ||
+                            link.choice === "keep" ||
+                            link.choice === "trash"),
+                )))
+    ) {
+        throw new Error("Invalid source partition metadata");
+    }
     const { syncBase } = value;
     if (
         (value.syncWithEnte !== undefined &&
@@ -88,11 +112,12 @@ function validateEntry(value: unknown): ExportEntry {
 }
 
 const identity = (entry: ExportEntry) =>
-    JSON.stringify(
-        [entry.issuer, entry.account].map((part) =>
+    JSON.stringify([
+        entry.sourceId ?? localSourceId,
+        ...[entry.issuer, entry.account].map((part) =>
             part.trim().replace(/\s+/gu, " ").toLowerCase(),
         ),
-    );
+    ]);
 
 export function buildImportPlan(
     incoming: readonly unknown[],
@@ -160,20 +185,26 @@ export function buildImportPlan(
 export function applyImportPlan(
     plan: ImportPlan,
     strategy: ImportStrategy,
+    overwriteIndices?: ReadonlySet<number>,
 ): ImportWrite[] {
     const creates = new Map(
         plan.additions.map(({ index, entry }) => [index, entry]),
     );
-    const updates = new Map<string, ExportEntry>();
+    const updates = new Map<string, { targetId: string; entry: ExportEntry }>();
     if (strategy === "overwrite") {
         for (const {
+            index,
             existingIds,
             firstAdditionIndex,
             entry,
         } of plan.conflicts) {
+            if (overwriteIndices && !overwriteIndices.has(index)) continue;
             if (existingIds.length === 1) {
                 const targetId = existingIds[0]!;
-                updates.set(targetId, { ...entry, id: targetId });
+                updates.set(
+                    JSON.stringify([entry.sourceId ?? localSourceId, targetId]),
+                    { targetId, entry: { ...entry, id: targetId } },
+                );
             } else if (firstAdditionIndex !== undefined) {
                 creates.set(firstAdditionIndex, entry);
             }
@@ -184,7 +215,7 @@ export function applyImportPlan(
             action: "create",
             entry,
         })),
-        ...Array.from(updates, ([targetId, entry]): ImportWrite => ({
+        ...Array.from(updates.values(), ({ targetId, entry }): ImportWrite => ({
             action: "update",
             targetId,
             entry,

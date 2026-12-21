@@ -1,7 +1,7 @@
 import { formatOtpAuthUri } from "./otp";
 import type { ExportEntry, ExportFile, PlaintextFormat } from "./types";
 
-const columns = [
+export const csvColumns = [
     "issuer",
     "account",
     "secret",
@@ -26,9 +26,13 @@ const columns = [
     "enteDetach",
     "enteTombstone",
     "extra",
+    "sourceId",
+    "syncTargetSourceId",
+    "retiredEnteLinks",
+    "syncCopyOf",
 ] as const satisfies readonly (keyof ExportEntry)[];
 
-function csvCell(value: ExportEntry[(typeof columns)[number]]): string {
+function csvCell(value: ExportEntry[(typeof csvColumns)[number]]): string {
     let cell =
         value === undefined
             ? ""
@@ -95,9 +99,11 @@ export function exportPlaintext(
                 mimeType: "text/csv;charset=utf-8",
                 content:
                     [
-                        columns.join(","),
+                        csvColumns.join(","),
                         ...entries.map((entry) =>
-                            columns.map((key) => csvCell(entry[key])).join(","),
+                            csvColumns
+                                .map((key) => csvCell(entry[key]))
+                                .join(","),
                         ),
                     ].join("\r\n") + "\r\n",
             };

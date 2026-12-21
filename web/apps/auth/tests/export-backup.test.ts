@@ -10,6 +10,8 @@ import {
     exportPlaintext,
     maxBackupFileBytes,
     parseEnteEncryptedExport,
+    previewRestore,
+    RestorePasswordRequired,
     serializeEnteEncryptedExport,
     type BackupEnvelope,
     type ExportEntry,
@@ -265,5 +267,19 @@ describe("Ente v1 JSON", () => {
         expect(await decryptEnteEncryptedExport(content, password)).toBe(
             exportPlaintext([entry], "ente-text", date).content,
         );
+        await expect(previewRestore(content, [])).rejects.toBeInstanceOf(
+            RestorePasswordRequired,
+        );
+        const preview = await previewRestore(content, [], { password, now: 7 });
+        expect(preview).toMatchObject({
+            format: "ente-encrypted",
+            experimental: true,
+        });
+        expect(preview.plan.additions[0]?.entry).toMatchObject({
+            sourceId: "kv",
+            type: "hotp",
+            counter: 23,
+            trashedAt: 7,
+        });
     }, 20_000);
 });
