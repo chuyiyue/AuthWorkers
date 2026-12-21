@@ -1,4 +1,5 @@
 import {
+    ArrowRight01Icon,
     DatabaseIcon,
     FileDownloadIcon,
     InformationCircleIcon,
@@ -9,7 +10,10 @@ import { Box, ButtonBase, Stack, Typography } from "@mui/material";
 import { t } from "i18next";
 import { useRouter } from "next/router";
 import React from "react";
-import { AuthWorkersCard } from "./primitives";
+import { appBrandName } from "./brand";
+import { BrandLogo } from "./BrandLogo";
+import { backTargetFor } from "./navigation";
+import { AuthWorkersCard, InfoHint } from "./primitives";
 import { useAdminSession } from "./session";
 import { SettingsShell } from "./SettingsShell";
 
@@ -24,7 +28,26 @@ const SettingsPage: React.FC = () => {
     if (state.status != "signed-in") return <></>;
 
     return (
-        <SettingsShell title={t("settings")} backTo="/vault">
+        <SettingsShell
+            title={t("settings")}
+            backTo={backTargetFor("/settings")}
+        >
+            {/* The name of the product is on the settings screen, not in the
+                document title alone. */}
+            <Stack direction="row" sx={{ gap: 1, alignItems: "center" }}>
+                <BrandLogo size={26} />
+                <Typography
+                    component="p"
+                    sx={{ fontSize: 16, fontWeight: 700 }}
+                >
+                    {appBrandName}
+                </Typography>
+                <InfoHint
+                    text={t("aw_welcome_signed_in_as", {
+                        username: state.session.username,
+                    })}
+                />
+            </Stack>
             <AuthWorkersCard sx={{ p: 0, overflow: "hidden" }}>
                 <Stack>
                     <SettingsLink
@@ -43,11 +66,20 @@ const SettingsPage: React.FC = () => {
                     />
                     <SettingsLink
                         icon={
+                            <HugeiconsIcon icon={ArrowRight01Icon} size={18} />
+                        }
+                        title={t("aw_onboarding_title")}
+                        description={t("aw_settings_guide_body")}
+                        onClick={() => void router.push("/welcome?guide=1")}
+                    />
+                    <SettingsLink
+                        icon={
                             <HugeiconsIcon
                                 icon={InformationCircleIcon}
                                 size={18}
                             />
                         }
+                        hint={t("aw_onboarding_subtitle")}
                         title={t("aw_about_title")}
                         description={t("aw_settings_about_body")}
                         onClick={() => void router.push("/about")}
@@ -77,6 +109,8 @@ interface SettingsLinkProps {
     icon: React.ReactNode;
     title: string;
     description: string;
+    /** Longer explanation, folded into an ⓘ instead of inline text. */
+    hint?: string;
     onClick: () => void;
     critical?: boolean;
 }
@@ -85,6 +119,7 @@ const SettingsLink: React.FC<SettingsLinkProps> = ({
     icon,
     title,
     description,
+    hint,
     onClick,
     critical,
 }) => (
@@ -118,15 +153,18 @@ const SettingsLink: React.FC<SettingsLinkProps> = ({
                 {icon}
             </Box>
             <Stack sx={{ flex: 1, minWidth: 0 }}>
-                <Typography
-                    sx={{
-                        fontSize: 14,
-                        fontWeight: 600,
-                        color: critical ? "critical.main" : "text.base",
-                    }}
-                >
-                    {title}
-                </Typography>
+                <Stack direction="row" sx={{ gap: 0.5, alignItems: "center" }}>
+                    <Typography
+                        sx={{
+                            fontSize: 14,
+                            fontWeight: 600,
+                            color: critical ? "critical.main" : "text.base",
+                        }}
+                    >
+                        {title}
+                    </Typography>
+                    {hint && <InfoHint text={hint} />}
+                </Stack>
                 <Typography
                     sx={{
                         fontSize: 12,

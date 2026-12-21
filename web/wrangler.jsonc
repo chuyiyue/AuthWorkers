@@ -22,7 +22,7 @@
     ],
     // Worker secrets ADMIN_PASSWORD_HASH and SESSION_SECRET are injected at deployment.
     "vars": {
-        "APP_NAME": "OnMe",
+        "APP_NAME": "onme",
         "ALLOW_REGISTRATION": "false",
         "ADMIN_USERNAME": "alone",
     },

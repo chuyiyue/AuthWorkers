@@ -1,8 +1,15 @@
 /** `zh-TW` strings added by this project. @see ./index.ts */
-import { vaultZhTW } from "./vault";
 import { exportZhTW } from "@/components/auth-workers/export-strings";
+import { vaultZhTW } from "./vault";
 export const zhTW = {
-    aw_title: "OnMe",
+    aw_title: "onme",
+    // 導覽與首次引導
+    aw_nav_label: "主要入口",
+    aw_nav_codes: "驗證碼",
+    aw_onboarding_title: "使用引導",
+    aw_onboarding_subtitle: "驗證碼的來源",
+    aw_onboarding_open_vault: "開啟",
+    aw_onboarding_footnote: "本頁僅為引導，登入後直接進入驗證碼列表",
     aw_app_description: "自架驗證碼與資料來源管理",
     aw_username: "使用者名稱",
     aw_login_title: "登入",
@@ -12,11 +19,11 @@ export const zhTW = {
     aw_login_invalid: "使用者名稱或密碼錯誤",
     aw_login_throttled: "嘗試次數過多，請稍後再試",
     aw_login_network: "無法連線至伺服器，請檢查網路後重試",
-    aw_login_no_ente_hint: "在資料來源中連結 Ente Cloud",
+    aw_login_no_ente_hint: "在資料來源中連結 Ente Auth",
     aw_login_independent_notice: "獨立專案，非 Ente 官方營運",
-    aw_ente_optional_title: "Ente Cloud",
+    aw_ente_optional_title: "Ente Auth",
     aw_ente_optional_hint:
-        "KV 與 Ente Cloud 對等獨立，KV 按帳戶保存已同步驗證碼的完整備份",
+        "保險庫與 Ente Auth 對等獨立，保險庫按帳戶保存已同步驗證碼的完整備份",
     aw_ente_back: "返回",
     aw_ente_passkey_title: "此帳號要求 Passkey",
     aw_ente_passkey_body:
@@ -25,22 +32,26 @@ export const zhTW = {
         "如要繼續，請在 Ente 應用中關閉該帳號的 Passkey 後重試",
     aw_welcome_signed_in_as: "已登入為 {{username}}",
     aw_welcome_version: "版本 {{version}}",
-    aw_entry_ente_title: "連結 Ente Cloud",
-    aw_entry_ente_body: "儲存到 KV，可選擇同步到哪個帳戶",
+    aw_entry_ente_title: "連結 Ente Auth",
+    aw_entry_ente_body: "儲存到保險庫，可選擇同步到哪個帳戶",
     aw_entry_ente_action: "綁定",
-    aw_entry_kv_title: "建立 KV 保險庫",
+    aw_entry_ente_hint:
+        "登入流程使用 Ente Auth 原版頁面，隨後驗證碼讀取到本保險庫",
+
+    aw_entry_kv_title: "建立保險庫",
     aw_entry_kv_body: "驗證碼存放在本部署自己的保險庫中，不依賴 Ente",
     aw_entry_restore_title: "還原備份",
     aw_entry_restore_body: "從加密備份檔還原驗證碼",
     aw_settings_datasource_body: "已綁定資料來源與同步狀態",
     aw_settings_export_body: "匯出、加密備份與還原",
     aw_settings_about_body: "版本、版權與原始碼",
+    aw_settings_guide_body: "一屏說明驗證碼從哪裡來",
     aw_settings_logout_body: "在此瀏覽器結束目前工作階段",
     aw_about_title: "關於",
     aw_about_version: "版本 {{version}}",
     aw_about_identity_title: "關於本應用程式",
     aw_about_identity_body:
-        "OnMe 是獨立用戶端，從已綁定的 Ente 帳號讀取驗證碼並在此顯示。它並非 Ente 產品，也不由 Ente 營運",
+        "onme 是獨立用戶端，從已綁定的 Ente 帳號讀取驗證碼並在此顯示。它並非 Ente 產品，也不由 Ente 營運",
     aw_about_links_title: "相關連結",
     aw_about_source_code: "原始碼儲存庫",
     aw_about_upstream_project: "上游專案",
@@ -50,7 +61,7 @@ export const zhTW = {
     aw_about_derivative_notice: "基於 Ente Auth 修改，依 AGPL-3.0 用於自架",
     aw_about_no_telemetry: "無第三方統計，無遠端帳號圖示查詢",
     aw_datasource_title: "資料來源",
-    aw_datasource_ente_name: "Ente Cloud",
+    aw_datasource_ente_name: "Ente Auth",
     aw_datasource_ente_kind: "唯讀綁定",
     aw_datasource_ente_hint: "驗證碼從你的 Ente 帳號讀取，此處無法修改",
     aw_datasource_readonly_reason:
@@ -70,7 +81,7 @@ export const zhTW = {
     aw_datasource_unbind_reason:
         "解除綁定依賴 v0.2 的保險庫與同步鏈路，v0.1 暫不可用",
     aw_datasource_add_title: "連結另一個帳戶",
-    aw_datasource_add_body: "第二個 Ente 帳號或一個 KV 保險庫",
+    aw_datasource_add_body: "第二個 Ente 帳號或一個保險庫",
     aw_datasource_add_reason: "v0.1 僅支援一個唯讀資料來源",
     aw_export_title: "匯出與備份",
     aw_export_plaintext_warning_body:
@@ -86,7 +97,7 @@ export const zhTW = {
     aw_grid_empty_not_bound: "尚無驗證碼，綁定 Ente 資料來源後即可載入",
     aw_source_filter_label: "依資料來源篩選",
     aw_source_all: "全部資料來源",
-    aw_source_ente: "Ente Cloud",
+    aw_source_ente: "Ente Auth",
     aw_state_ready: "就緒",
     aw_state_syncing: "同步中",
     aw_state_session_expired: "工作階段已逾時",

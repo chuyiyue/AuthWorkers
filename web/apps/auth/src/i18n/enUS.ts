@@ -1,8 +1,16 @@
 /** `en-US` strings added by this project. @see ./index.ts */
-import { vaultEnUS } from "./vault";
 import { exportEnUS } from "@/components/auth-workers/export-strings";
+import { vaultEnUS } from "./vault";
 export const enUS = {
-    aw_title: "OnMe",
+    aw_title: "onme",
+    // Navigation and first-run guide
+    aw_nav_label: "Main sections",
+    aw_nav_codes: "Codes",
+    aw_onboarding_title: "Getting started",
+    aw_onboarding_subtitle: "Where the codes come from",
+    aw_onboarding_open_vault: "Open",
+    aw_onboarding_footnote:
+        "This page is a guide only, the code list opens first after sign-in",
     aw_app_description: "Self-hosted authenticator and data source manager",
     aw_username: "Username",
     aw_login_title: "Sign in",
@@ -13,11 +21,11 @@ export const enUS = {
     aw_login_throttled: "Too many attempts, wait a moment and try again",
     aw_login_network:
         "Cannot reach the server, check the connection and try again",
-    aw_login_no_ente_hint: "Link Ente Cloud from Data sources",
+    aw_login_no_ente_hint: "Link Ente Auth from Data sources",
     aw_login_independent_notice: "Independent project, not operated by Ente",
-    aw_ente_optional_title: "Ente Cloud",
+    aw_ente_optional_title: "Ente Auth",
     aw_ente_optional_hint:
-        "KV and Ente Cloud work independently. KV keeps a complete backup of synced codes by account",
+        "The vault and Ente Auth work independently. The vault keeps a complete backup of synced codes by account",
     aw_ente_back: "Back",
     aw_ente_passkey_title: "This account requires a passkey",
     aw_ente_passkey_body:
@@ -26,11 +34,14 @@ export const enUS = {
         "To continue, turn off passkeys for this account in the Ente app and try again",
     aw_welcome_signed_in_as: "Signed in as {{username}}",
     aw_welcome_version: "Version {{version}}",
-    aw_entry_ente_title: "Link Ente Cloud",
+    aw_entry_ente_title: "Link Ente Auth",
     aw_entry_ente_body:
-        "Save codes to KV and choose which account to sync with",
+        "Save codes to the vault and choose which account to sync with",
     aw_entry_ente_action: "Bind",
-    aw_entry_kv_title: "Create KV vault",
+    aw_entry_ente_hint:
+        "The Ente Auth sign-in runs on Ente's own pages, the codes are then read into this vault",
+
+    aw_entry_kv_title: "Create vault",
     aw_entry_kv_body:
         "Self-contained codes stored in this deployment's own vault",
     aw_entry_restore_title: "Restore backup",
@@ -38,12 +49,13 @@ export const enUS = {
     aw_settings_datasource_body: "Bound sources and sync status",
     aw_settings_export_body: "Export, encrypted backup and restore",
     aw_settings_about_body: "Version, copyright and source",
+    aw_settings_guide_body: "Where codes come from, in one screen",
     aw_settings_logout_body: "End this session on this browser",
     aw_about_title: "About",
     aw_about_version: "Version {{version}}",
     aw_about_identity_title: "About this app",
     aw_about_identity_body:
-        "OnMe is an independent client that reads OTP codes from a bound Ente account and shows them here. It is not an Ente product and is not operated by Ente",
+        "onme is an independent client that reads OTP codes from a bound Ente account and shows them here. It is not an Ente product and is not operated by Ente",
     aw_about_links_title: "Links",
     aw_about_source_code: "Source code",
     aw_about_upstream_project: "Upstream project",
@@ -55,7 +67,7 @@ export const enUS = {
     aw_about_no_telemetry:
         "No third-party analytics and no remote account lookups",
     aw_datasource_title: "Data sources",
-    aw_datasource_ente_name: "Ente Cloud",
+    aw_datasource_ente_name: "Ente Auth",
     aw_datasource_ente_kind: "Read-only binding",
     aw_datasource_ente_hint:
         "Codes are read from your Ente account and cannot be changed here",
@@ -78,7 +90,7 @@ export const enUS = {
     aw_datasource_unbind_reason:
         "Unbinding needs the vault and sync paths from v0.2, so it is disabled in v0.1",
     aw_datasource_add_title: "Link another account",
-    aw_datasource_add_body: "A second Ente account or a KV vault",
+    aw_datasource_add_body: "A second Ente account or a vault",
     aw_datasource_add_reason: "v0.1 supports exactly one read-only source",
     aw_export_title: "Export and backup",
     aw_export_plaintext_warning_body:
@@ -95,7 +107,7 @@ export const enUS = {
         "No codes yet, bind an Ente data source to load them",
     aw_source_filter_label: "Filter by source",
     aw_source_all: "All sources",
-    aw_source_ente: "Ente Cloud",
+    aw_source_ente: "Ente Auth",
     aw_state_ready: "Ready",
     aw_state_syncing: "Syncing",
     aw_state_session_expired: "Session expired",

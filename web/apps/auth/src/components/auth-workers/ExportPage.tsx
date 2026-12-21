@@ -1,7 +1,4 @@
-import {
-    Alert02Icon,
-    DatabaseExportIcon,
-} from "@hugeicons/core-free-icons";
+import { Alert02Icon, DatabaseExportIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Box, Stack, Typography } from "@mui/material";
 import { FocusVisibleButton } from "ente-base/components/mui/FocusVisibleButton";
@@ -31,11 +28,16 @@ import {
     FormatRadioGroup,
     secondaryButtonSx,
 } from "./ExportControls";
-import { AuthWorkersCard, DisabledNote, InfoHint, SectionHeader } from "./primitives";
+import { backTargetFor } from "./navigation";
+import {
+    AuthWorkersCard,
+    DisabledNote,
+    InfoHint,
+    SectionHeader,
+} from "./primitives";
+import { RestorePanel } from "./RestorePanel";
 import { useAdminSession } from "./session";
 import { SettingsShell } from "./SettingsShell";
-import { RestorePanel } from "./RestorePanel";
-import { WebDavPanel } from "./WebDavPanel";
 import {
     entriesForDraft,
     exportBlock,
@@ -44,6 +46,7 @@ import {
     useExportAction,
     type ExportDraft,
 } from "./useExportAction";
+import { WebDavPanel } from "./WebDavPanel";
 
 /**
  * Export and backup.
@@ -67,7 +70,7 @@ const ExportPage: React.FC = () => {
         <SettingsShell
             title={t("aw_export_title")}
             subtitle={t("aw_export_subtitle")}
-            backTo="/vault"
+            backTo={backTargetFor("/export")}
         >
             <PlaintextWarning />
             <ExportPanel />
@@ -104,7 +107,10 @@ const PlaintextWarning: React.FC = () => (
             </Box>
             <Stack sx={{ gap: 0.5, minWidth: 0 }}>
                 <Stack direction="row" sx={{ gap: 0.5, alignItems: "center" }}>
-                    <Typography component="h2" sx={{ fontSize: 14, fontWeight: 700 }}>
+                    <Typography
+                        component="h2"
+                        sx={{ fontSize: 14, fontWeight: 700 }}
+                    >
                         {t("aw_export_plaintext_warning_title")}
                     </Typography>
                     <InfoHint text={t("aw_export_plaintext_warning_hint")} />
@@ -132,14 +138,19 @@ const PlaintextWarning: React.FC = () => (
  * WebDAV panels sit below because they consume what this section produces.
  */
 const ExportPanel: React.FC = () => {
-    const [readings, setReadings] = useState<readonly ExportSourceReading[]>([]);
+    const [readings, setReadings] = useState<readonly ExportSourceReading[]>(
+        [],
+    );
     const [reading, setReading] = useState(true);
     const [capabilities, setCapabilities] = useState<ExportCapabilities>({
         enteOfficialExport: { enabled: false },
     });
     const [draft, setDraft] = useState<ExportDraft>(initialExportDraft);
 
-    const entries = useMemo(() => entriesForDraft(readings, draft), [readings, draft]);
+    const entries = useMemo(
+        () => entriesForDraft(readings, draft),
+        [readings, draft],
+    );
     const summary = useMemo(() => scopeSummary(entries), [entries]);
 
     const patch = useCallback(
@@ -174,7 +185,11 @@ const ExportPanel: React.FC = () => {
                 <Stack sx={{ gap: 1.5 }}>
                     <Stack
                         direction="row"
-                        sx={{ gap: 1, alignItems: "flex-start", flexWrap: "wrap" }}
+                        sx={{
+                            gap: 1,
+                            alignItems: "flex-start",
+                            flexWrap: "wrap",
+                        }}
                     >
                         <Box sx={{ flex: 1, minWidth: 200 }}>
                             <SectionHeader
@@ -210,7 +225,9 @@ const ExportPanel: React.FC = () => {
                             reading={source}
                             onToggle={() =>
                                 patch({
-                                    sourceIds: draft.sourceIds.includes(source.sourceId)
+                                    sourceIds: draft.sourceIds.includes(
+                                        source.sourceId,
+                                    )
                                         ? draft.sourceIds.filter(
                                               (id) => id != source.sourceId,
                                           )
@@ -266,13 +283,19 @@ const ExportPanel: React.FC = () => {
                             {readings.map((source) => (
                                 <CheckRow
                                     key={source.sourceId}
-                                    checked={draft.sourceIds.includes(source.sourceId)}
+                                    checked={draft.sourceIds.includes(
+                                        source.sourceId,
+                                    )}
                                     onChange={(checked) =>
                                         patch({
                                             sourceIds: checked
-                                                ? [...draft.sourceIds, source.sourceId]
+                                                ? [
+                                                      ...draft.sourceIds,
+                                                      source.sourceId,
+                                                  ]
                                                 : draft.sourceIds.filter(
-                                                      (id) => id != source.sourceId,
+                                                      (id) =>
+                                                          id != source.sourceId,
                                                   ),
                                         })
                                     }
@@ -340,7 +363,9 @@ const ExportPanel: React.FC = () => {
                     />
                     {!capabilities.enteOfficialExport.enabled && (
                         <Stack sx={{ gap: 0.5 }}>
-                            <Typography sx={{ fontSize: 12.5, fontWeight: 700 }}>
+                            <Typography
+                                sx={{ fontSize: 12.5, fontWeight: 700 }}
+                            >
                                 {t("aw_export_format_gated_title")}
                             </Typography>
                             <DisabledNote
@@ -371,7 +396,9 @@ const ExportPanel: React.FC = () => {
                     )}
                     {losesPartition(draft.format, entries) && (
                         <Stack sx={{ gap: 0.75 }}>
-                            <DisabledNote reason={t("aw_export_partition_reason")} />
+                            <DisabledNote
+                                reason={t("aw_export_partition_reason")}
+                            />
                             <CheckRow
                                 warn
                                 checked={draft.acknowledgePartitionLoss}
@@ -393,7 +420,11 @@ const ExportPanel: React.FC = () => {
                     />
                     <Stack
                         direction="row"
-                        sx={{ gap: 1.5, alignItems: "center", flexWrap: "wrap" }}
+                        sx={{
+                            gap: 1.5,
+                            alignItems: "center",
+                            flexWrap: "wrap",
+                        }}
                     >
                         <ActionButton
                             primary
@@ -404,7 +435,12 @@ const ExportPanel: React.FC = () => {
                             blockedReason={blockedReason}
                         />
                         <Typography
-                            sx={{ fontSize: 12, color: "text.muted", flex: 1, minWidth: 160 }}
+                            sx={{
+                                fontSize: 12,
+                                color: "text.muted",
+                                flex: 1,
+                                minWidth: 160,
+                            }}
                         >
                             {t(`${formatLabelKey(draft.format)}_body`)}
                         </Typography>
@@ -435,7 +471,11 @@ const ExportPanel: React.FC = () => {
                 entries={entries}
                 onRefresh={() => void refresh()}
             />
-            <WebDavPanel entries={entries} draft={draft} lastFile={exportAction.lastFile} />
+            <WebDavPanel
+                entries={entries}
+                draft={draft}
+                lastFile={exportAction.lastFile}
+            />
         </>
     );
 };
@@ -456,9 +496,18 @@ const SourceRow: React.FC<{
         >
             <Box
                 aria-hidden
-                sx={{ display: "flex", mt: "2px", color: "text.muted", flexShrink: 0 }}
+                sx={{
+                    display: "flex",
+                    mt: "2px",
+                    color: "text.muted",
+                    flexShrink: 0,
+                }}
             >
-                <HugeiconsIcon icon={DatabaseExportIcon} size={16} strokeWidth={1.8} />
+                <HugeiconsIcon
+                    icon={DatabaseExportIcon}
+                    size={16}
+                    strokeWidth={1.8}
+                />
             </Box>
             <Stack sx={{ flex: 1, minWidth: 0, gap: 0.25 }}>
                 <Typography sx={{ fontSize: 13.5, fontWeight: 650 }}>
@@ -478,7 +527,9 @@ const SourceRow: React.FC<{
                                   count: reading.entries.length,
                               }),
                               trashed
-                                  ? t("aw_export_source_trashed", { count: trashed })
+                                  ? t("aw_export_source_trashed", {
+                                        count: trashed,
+                                    })
                                   : undefined,
                           ]
                               .filter(Boolean)
@@ -521,7 +572,16 @@ const ScopeRow: React.FC<{
     onSelect: () => void;
     disabled?: boolean;
     disabledReason?: string;
-}> = ({ name, value, current, label, description, onSelect, disabled, disabledReason }) => (
+}> = ({
+    name,
+    value,
+    current,
+    label,
+    description,
+    onSelect,
+    disabled,
+    disabledReason,
+}) => (
     <Stack sx={{ gap: 0.5 }}>
         <Box
             component="label"
@@ -543,7 +603,9 @@ const ScopeRow: React.FC<{
                 sx={{ m: 0, mt: "2px", flexShrink: 0 }}
             />
             <Stack sx={{ minWidth: 0 }}>
-                <Typography sx={{ fontSize: 13.5, fontWeight: 650 }}>{label}</Typography>
+                <Typography sx={{ fontSize: 13.5, fontWeight: 650 }}>
+                    {label}
+                </Typography>
                 <Typography
                     sx={{
                         fontSize: 12,

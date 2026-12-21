@@ -7,6 +7,7 @@ import { FocusVisibleButton } from "ente-base/components/mui/FocusVisibleButton"
 import { t } from "i18next";
 import { useRouter } from "next/router";
 import React from "react";
+import { enteFlowBackTarget } from "./navigation";
 import { InfoHint } from "./primitives";
 
 /**
@@ -42,7 +43,7 @@ const BackToAdmin: React.FC = () => {
     return (
         <FocusVisibleButton
             color="secondary"
-            onClick={() => void router.push("/welcome")}
+            onClick={() => void router.push(enteFlowBackTarget)}
             sx={{
                 ml: "auto",
                 minWidth: 0,
@@ -88,7 +89,10 @@ export const EntePasskeyUnavailable: React.FC = () => {
                 />
                 <InfoHint text={t("aw_ente_passkey_body")} />
             </Stack>
-            <Button fullWidth onClick={() => void router.push("/welcome")}>
+            <Button
+                fullWidth
+                onClick={() => void router.push(enteFlowBackTarget)}
+            >
                 {t("aw_ente_back")}
             </Button>
         </PasskeyUnavailableShell>

@@ -11,7 +11,7 @@ import type { EnteReadonlyStatus, ReadonlyEntryView } from "./contract";
  */
 export const demoReadonlyStatus: EnteReadonlyStatus = {
     state: "ready",
-    sourceLabel: "Ente Cloud",
+    sourceLabel: "Ente Auth",
     syncedCount: 3,
     failedCount: 0,
     deletedCount: 0,

@@ -1,35 +1,33 @@
 import {
-    addEntry,
-    confirmEnteTargetChange,
-    getProviders,
-    getTrashedEntries,
-    hasPendingPassword,
-    purgeEntry,
-    restoreEntry,
-    getEntries,
-    setSyncTargetSourceId,
-    setSyncWithEnte,
-    waitForEnteRestoration,
-} from "@/services/auth-workers/vault/vault-session";
-import {
-    advanceHotpCounter,
-    deleteVaultEntry,
-    getVaultStatusIfAvailable,
-    updateVaultEntry,
-} from "@/services/auth-workers/vault/ui-session";
-import {
     allTags,
     entryMatchesQuery,
     sortVaultEntries,
 } from "@/services/auth-workers/vault/otpauth";
 import type { VaultEntry } from "@/services/auth-workers/vault/types";
 import {
+    advanceHotpCounter,
+    deleteVaultEntry,
+    getVaultStatusIfAvailable,
+    isUnlocked,
     lock,
+    prepareVault,
+    updateVaultEntry,
     type VaultEntryInput,
     type VaultStatus,
-    prepareVault,
-    isUnlocked,
 } from "@/services/auth-workers/vault/ui-session";
+import {
+    addEntry,
+    confirmEnteTargetChange,
+    getEntries,
+    getProviders,
+    getTrashedEntries,
+    hasPendingPassword,
+    purgeEntry,
+    restoreEntry,
+    setSyncTargetSourceId,
+    setSyncWithEnte,
+    waitForEnteRestoration,
+} from "@/services/auth-workers/vault/vault-session";
 import { Add01Icon, Search01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -46,6 +44,7 @@ import { t } from "i18next";
 import { useRouter } from "next/router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { groundDark, groundLight } from "../AuthLayout";
+import { AppNav } from "./AppNav";
 import { BrandLogo } from "./BrandLogo";
 import { BrandWordmark } from "./BrandWordmark";
 import { TagChip } from "./DataSourceIdentity";
@@ -323,6 +322,7 @@ const VaultPage: React.FC = () => {
                         void logout();
                     }}
                 />
+                <AppNav pathname="/vault" />
                 <Stack
                     component="main"
                     sx={(theme) => ({
@@ -392,16 +392,24 @@ const VaultPage: React.FC = () => {
                                     {t("aw_vault_load_error")}
                                 </Box>
                             )}
+                            {/* Screen-level switches inside the vault, not app
+                                destinations: the nav bars carry the latter. */}
                             <Stack direction="row" sx={{ gap: 1 }}>
-                                <Button onClick={() => setSection("codes")}>
-                                    {t("aw_source_all")}
-                                </Button>
-                                <Button onClick={() => setSection("trash")}>
-                                    {t("aw_vault_trash")}
-                                </Button>
-                                <Button onClick={() => setSection("sync")}>
-                                    {t("aw_vault_sync_now")}
-                                </Button>
+                                <SectionTab
+                                    label={t("aw_vault_codes_tab")}
+                                    selected={section == "codes"}
+                                    onClick={() => setSection("codes")}
+                                />
+                                <SectionTab
+                                    label={t("aw_vault_trash")}
+                                    selected={section == "trash"}
+                                    onClick={() => setSection("trash")}
+                                />
+                                <SectionTab
+                                    label={t("aw_vault_sync_now")}
+                                    selected={section == "sync"}
+                                    onClick={() => setSection("sync")}
+                                />
                             </Stack>
                             {section === "sync" ? (
                                 <VaultSyncControls
@@ -692,6 +700,49 @@ const VaultLoading: React.FC = () => (
             {t("aw_vault_loading")}
         </Typography>
     </Stack>
+);
+
+/** Pill-shaped switch between the vault's own sections, selected state visible. */
+const SectionTab: React.FC<{
+    label: string;
+    selected: boolean;
+    onClick: () => void;
+}> = ({ label, selected, onClick }) => (
+    <FocusVisibleButton
+        color="secondary"
+        onClick={onClick}
+        aria-pressed={selected}
+        sx={(theme) => ({
+            minWidth: 0,
+            height: 34,
+            px: 1.5,
+            borderRadius: "10px",
+            fontSize: 13,
+            fontWeight: 700,
+            textTransform: "none",
+            color: selected ? "accent.main" : "text.muted",
+            backgroundColor: selected
+                ? "rgba(150, 16, 214, 0.09)"
+                : "transparent",
+            "&:hover": { backgroundColor: "rgba(0, 0, 0, 0.05)" },
+            "&:active": { backgroundColor: "rgba(0, 0, 0, 0.09)" },
+            "&.Mui-focusVisible": {
+                outline: "2px solid",
+                outlineColor: "accent.main",
+                outlineOffset: 2,
+            },
+            ...theme.applyStyles("dark", {
+                color: selected ? "#c76cff" : "text.muted",
+                backgroundColor: selected
+                    ? "rgba(199, 108, 255, 0.16)"
+                    : "transparent",
+                "&:hover": { backgroundColor: "rgba(255, 255, 255, 0.07)" },
+                "&:active": { backgroundColor: "rgba(255, 255, 255, 0.12)" },
+            }),
+        })}
+    >
+        {label}
+    </FocusVisibleButton>
 );
 
 interface VaultFiltersProps {

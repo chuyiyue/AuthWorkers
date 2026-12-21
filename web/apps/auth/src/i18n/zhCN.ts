@@ -1,8 +1,15 @@
 /** `zh-CN` strings added by this project. @see ./index.ts */
-import { vaultZhCN } from "./vault";
 import { exportZhCN } from "@/components/auth-workers/export-strings";
+import { vaultZhCN } from "./vault";
 export const zhCN = {
-    aw_title: "OnMe",
+    aw_title: "onme",
+    // 导航与首次引导
+    aw_nav_label: "主要入口",
+    aw_nav_codes: "验证码",
+    aw_onboarding_title: "使用引导",
+    aw_onboarding_subtitle: "验证码的来源",
+    aw_onboarding_open_vault: "打开",
+    aw_onboarding_footnote: "本页仅为引导，登录后直接进入验证码列表",
     aw_app_description: "自托管验证码与数据源管理",
     aw_username: "用户名",
     aw_login_title: "登录",
@@ -12,11 +19,11 @@ export const zhCN = {
     aw_login_invalid: "用户名或密码错误",
     aw_login_throttled: "尝试次数过多，请稍后再试",
     aw_login_network: "无法连接服务器，请检查网络后重试",
-    aw_login_no_ente_hint: "在数据来源中绑定 Ente Cloud",
+    aw_login_no_ente_hint: "在数据来源中绑定 Ente Auth",
     aw_login_independent_notice: "独立项目，非 Ente 官方运营",
-    aw_ente_optional_title: "Ente Cloud",
+    aw_ente_optional_title: "Ente Auth",
     aw_ente_optional_hint:
-        "KV 与 Ente Cloud 对等独立，KV 按账户保存已同步验证码的完整备份",
+        "保险库与 Ente Auth 对等独立，保险库按账户保存已同步验证码的完整备份",
     aw_ente_back: "返回",
     aw_ente_passkey_title: "此账号要求 Passkey",
     aw_ente_passkey_body:
@@ -25,22 +32,26 @@ export const zhCN = {
         "如需继续，请在 Ente 应用中关闭该账号的 Passkey 后重试",
     aw_welcome_signed_in_as: "已登录为 {{username}}",
     aw_welcome_version: "版本 {{version}}",
-    aw_entry_ente_title: "绑定 Ente Cloud",
-    aw_entry_ente_body: "保存到 KV，可选择同步到哪个账户",
+    aw_entry_ente_title: "绑定 Ente Auth",
+    aw_entry_ente_body: "保存到保险库，可选择同步到哪个账户",
     aw_entry_ente_action: "绑定",
-    aw_entry_kv_title: "创建 KV 保险库",
+    aw_entry_ente_hint:
+        "登录过程走 Ente Auth 原版页面，随后验证码读取到本保险库",
+
+    aw_entry_kv_title: "创建保险库",
     aw_entry_kv_body: "验证码存放在本部署自己的保险库中，不依赖 Ente",
     aw_entry_restore_title: "恢复备份",
     aw_entry_restore_body: "从加密备份文件恢复验证码",
     aw_settings_datasource_body: "已绑定数据源与同步状态",
     aw_settings_export_body: "导出、加密备份与恢复",
     aw_settings_about_body: "版本、版权与源码",
+    aw_settings_guide_body: "一屏说明验证码从哪里来",
     aw_settings_logout_body: "在此浏览器结束当前会话",
     aw_about_title: "关于",
     aw_about_version: "版本 {{version}}",
     aw_about_identity_title: "关于本应用",
     aw_about_identity_body:
-        "OnMe 是独立客户端，从已绑定的 Ente 账号读取验证码并在此显示。它不是 Ente 产品，也不由 Ente 运营",
+        "onme 是独立客户端，从已绑定的 Ente 账号读取验证码并在此显示。它不是 Ente 产品，也不由 Ente 运营",
     aw_about_links_title: "相关链接",
     aw_about_source_code: "源码仓库",
     aw_about_upstream_project: "上游项目",
@@ -50,7 +61,7 @@ export const zhCN = {
     aw_about_derivative_notice: "基于 Ente Auth 修改，按 AGPL-3.0 用于自托管",
     aw_about_no_telemetry: "无第三方统计，无远程账号图标查询",
     aw_datasource_title: "数据源",
-    aw_datasource_ente_name: "Ente Cloud",
+    aw_datasource_ente_name: "Ente Auth",
     aw_datasource_ente_kind: "只读绑定",
     aw_datasource_ente_hint: "验证码从你的 Ente 账号读取，此处不能修改",
     aw_datasource_readonly_reason:
@@ -70,7 +81,7 @@ export const zhCN = {
     aw_datasource_unbind_reason:
         "解除绑定依赖 v0.2 的保险库与同步链路，v0.1 暂不可用",
     aw_datasource_add_title: "绑定另一个账户",
-    aw_datasource_add_body: "第二个 Ente 账号或一个 KV 保险库",
+    aw_datasource_add_body: "第二个 Ente 账号或一个保险库",
     aw_datasource_add_reason: "v0.1 仅支持一个只读数据源",
     aw_export_title: "导出与备份",
     aw_export_plaintext_warning_body:
@@ -86,7 +97,7 @@ export const zhCN = {
     aw_grid_empty_not_bound: "暂无验证码，绑定 Ente 数据源后即可加载",
     aw_source_filter_label: "按数据源筛选",
     aw_source_all: "全部数据源",
-    aw_source_ente: "Ente Cloud",
+    aw_source_ente: "Ente Auth",
     aw_state_ready: "就绪",
     aw_state_syncing: "同步中",
     aw_state_session_expired: "会话已过期",

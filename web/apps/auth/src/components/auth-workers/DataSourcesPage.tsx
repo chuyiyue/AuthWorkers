@@ -1,10 +1,10 @@
 import { requestEnteBinding } from "@/services/auth-workers/vault/bind-account";
+import type { VaultStatus } from "@/services/auth-workers/vault/types";
 import { vaultApi } from "@/services/auth-workers/vault/vault-api";
 import {
     getEntries,
     isUnlocked,
 } from "@/services/auth-workers/vault/vault-session";
-import type { VaultStatus } from "@/services/auth-workers/vault/types";
 import { Button, Stack, Typography } from "@mui/material";
 import { t } from "i18next";
 import { useRouter } from "next/router";
@@ -14,6 +14,7 @@ import {
     DataSourceEditButton,
     DataSourceHeader,
 } from "./DataSourceEdit";
+import { backTargetFor } from "./navigation";
 import { AuthWorkersCard } from "./primitives";
 import { useAdminSession } from "./session";
 import { SettingsShell } from "./SettingsShell";
@@ -28,7 +29,7 @@ const DataSourcesPage: React.FC = () => {
         <SettingsShell
             title={t("aw_datasource_title")}
             subtitle={t("aw_datasource_subtitle")}
-            backTo="/vault"
+            backTo={backTargetFor("/data-sources")}
         >
             <VaultSourceCard />
             {isUnlocked() ? (

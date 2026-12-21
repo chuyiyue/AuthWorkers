@@ -1,26 +1,28 @@
-import { VaultIcon } from "@hugeicons/core-free-icons";
+import { ShieldKeyIcon, VaultIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Box, Stack, Typography } from "@mui/material";
-import React from "react";
+import React, { useState } from "react";
 
 /**
  * The two data sources this deployment knows about, and the one place their
  * names, icons and identity live.
  *
  * - `kv` is this deployment's own vault. It is the primary source and is always
- *   present; its icon is drawn locally.
- * - `ente` is the optional Ente Cloud binding. It is an advanced entry, not a
- *   requirement, and its mark is Ente's own file already shipped by upstream
- *   (`/images/app-icons/auth.svg`), so nothing is fetched remotely.
+ *   present; its icon is drawn locally with the icon set.
+ *
+ * - `ente` is the optional Ente Auth binding. It is an advanced entry, not a
+ *   requirement, and its mark is Ente's own file shipped with the app
+ *   (`/images/app-icons/auth.svg`), so nothing is fetched remotely. If that file
+ *   is ever missing, the tile falls back to a drawn glyph instead of the
+ *   browser's broken-image box.
  */
 export type DataSourceID = "kv" | "ente";
 
 const enteLogoSrc = "/images/app-icons/auth.svg";
 
 /**
- * Source mark at list size. KV uses the app's own glyph drawn with the icon
- * set, Ente uses the bundled Ente logo, and the surrounding tile keeps both at
- * the same optical weight.
+ * Source mark at list size. KV uses the app's own glyph, Ente uses the bundled
+ * Ente logo, and the surrounding tile keeps both at the same optical weight.
  */
 export const DataSourceIcon: React.FC<{
     source: DataSourceID;
@@ -29,6 +31,7 @@ export const DataSourceIcon: React.FC<{
     size?: "list" | "inline";
 }> = ({ source, active = true, size = "list" }) => {
     const dimension = size == "list" ? 36 : 20;
+    const [logoFailed, setLogoFailed] = useState(false);
     return (
         <Box
             aria-hidden
@@ -51,9 +54,9 @@ export const DataSourceIcon: React.FC<{
                 }),
             })}
         >
-            {source == "kv" ? (
+            {source != "ente" || logoFailed ? (
                 <HugeiconsIcon
-                    icon={VaultIcon}
+                    icon={source == "kv" ? VaultIcon : ShieldKeyIcon}
                     size={size == "list" ? 19 : 13}
                     strokeWidth={1.8}
                 />
@@ -63,6 +66,7 @@ export const DataSourceIcon: React.FC<{
                     src={enteLogoSrc}
                     alt=""
                     draggable={false}
+                    onError={() => setLogoFailed(true)}
                     sx={{
                         width: size == "list" ? 22 : 14,
                         height: size == "list" ? 22 : 14,

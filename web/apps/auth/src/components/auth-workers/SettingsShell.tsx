@@ -7,24 +7,30 @@ import { t } from "i18next";
 import { useRouter } from "next/router";
 import React, { useCallback } from "react";
 import { groundDark, groundLight } from "../AuthLayout";
+import { AppNav } from "./AppNav";
 import { appBrandName } from "./brand";
+import { backTargetFor, type AppRoute } from "./navigation";
 import { SettingsMenu } from "./primitives";
 
 interface SettingsShellProps extends React.PropsWithChildren {
     /** Already localized page title, also used for the document title. */
     title: string;
     subtitle?: string;
-    /** Route to return to; the browser history is the default. */
-    backTo?: string;
+    /**
+     * Route to return to. Defaults to the parent the navigation model gives
+     * this screen, so a back control cannot point somewhere the hierarchy does
+     * not.
+     */
+    backTo?: AppRoute;
 }
 
 /**
- * Frame for the secondary screens (welcome, data sources, export, about). It
+ * Frame for the secondary screens (settings, data sources, export, about). It
  * reuses the main screen's ground colours and card rounding so light and dark
  * themes stay consistent without a second layout implementation for mobile.
  *
- * The overflow menu here is the app-level menu: on these screens it is the
- * only way back to settings or back out to the login screen.
+ * The navigation bars live here too, so every secondary screen carries the same
+ * way home and the same current-page highlight as the code list.
  */
 export const SettingsShell: React.FC<SettingsShellProps> = ({
     title,
@@ -34,12 +40,13 @@ export const SettingsShell: React.FC<SettingsShellProps> = ({
 }) => {
     const router = useRouter();
 
-    // The back control is a plain callback so the same button works for the
-    // router and the browser history.
+    // The back control follows the hierarchy, not the browser history: a link
+    // opened in a new tab has no history to go back to, and the history can
+    // hold a screen from a different level.
+    const parent = backTo ?? backTargetFor(router.pathname);
     const goBack = useCallback(() => {
-        if (backTo) void router.push(backTo);
-        else router.back();
-    }, [backTo, router]);
+        if (parent) void router.push(parent);
+    }, [parent, router]);
 
     return (
         <Stack
@@ -103,6 +110,7 @@ export const SettingsShell: React.FC<SettingsShellProps> = ({
                     onLogout={() => void router.push("/logout")}
                 />
             </Stack>
+            <AppNav pathname={router.pathname} />
             <Stack
                 component="main"
                 sx={(theme) => ({
@@ -111,7 +119,7 @@ export const SettingsShell: React.FC<SettingsShellProps> = ({
                     width: "100%",
                     maxWidth: 720,
                     px: { xs: 2, sm: 3 },
-                    pb: { xs: 2, sm: 3 },
+                    pb: { xs: 10, sm: 4 },
                     gap: 2,
                     [theme.breakpoints.up("sm")]: { borderRadius: "20px" },
                 })}

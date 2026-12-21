@@ -12,6 +12,7 @@ import {
     upstreamProductURL,
     upstreamProjectURL,
 } from "./brand";
+import { backTargetFor } from "./navigation";
 import { AuthWorkersCard, InfoHint, SectionHeader } from "./primitives";
 import { SettingsShell } from "./SettingsShell";
 
@@ -22,7 +23,7 @@ import { SettingsShell } from "./SettingsShell";
  * none exist in this build.
  */
 const AboutPage: React.FC = () => (
-    <SettingsShell title={t("aw_about_title")} backTo="/settings">
+    <SettingsShell title={t("aw_about_title")} backTo={backTargetFor("/about")}>
         <AuthWorkersCard>
             <Stack direction="row" sx={{ gap: 1.5, alignItems: "center" }}>
                 <Stack sx={{ gap: 0.25 }}>

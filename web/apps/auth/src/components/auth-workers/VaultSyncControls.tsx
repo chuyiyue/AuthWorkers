@@ -1,3 +1,5 @@
+import type { SyncResult } from "@/services/auth-workers/sync/engine";
+import type { EnteRestoration } from "@/services/auth-workers/vault/ente-sessions";
 import {
     getEnteRestoration,
     getProviders,
@@ -8,8 +10,6 @@ import {
     setEnteSessionSyncEnabled,
     waitForEnteRestoration,
 } from "@/services/auth-workers/vault/vault-session";
-import type { EnteRestoration } from "@/services/auth-workers/vault/ente-sessions";
-import type { SyncResult } from "@/services/auth-workers/sync/engine";
 import {
     Button,
     Checkbox,
@@ -18,9 +18,9 @@ import {
     TextField,
     Typography,
 } from "@mui/material";
-import { DataSourceIcon } from "./DataSourceIdentity";
 import { t } from "i18next";
 import React, { useEffect, useState } from "react";
+import { DataSourceIcon } from "./DataSourceIdentity";
 
 export const VaultSyncControls: React.FC<{ onChange: () => void }> = ({
     onChange,
@@ -98,7 +98,7 @@ const EnteSource: React.FC<{
         >
             <Stack direction="row" sx={{ gap: 1, alignItems: "center" }}>
                 <DataSourceIcon source="ente" size="inline" />
-                <Typography>{name} · Ente Cloud</Typography>
+                <Typography>{`${name} · ${t("aw_source_ente")}`}</Typography>
             </Stack>
             {note && <Typography>{note}</Typography>}
             <Typography role="status">

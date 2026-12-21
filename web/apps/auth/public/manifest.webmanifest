@@ -1,7 +1,7 @@
 {
-    "name": "OnMe",
-    "short_name": "OnMe",
-    "start_url": "/",
+    "name": "onme",
+    "short_name": "onme",
+    "start_url": "/vault",
     "display": "standalone",
     "icons": [
         {
