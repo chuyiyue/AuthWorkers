@@ -15,6 +15,7 @@ export interface EnteRestoration {
     status: "restored" | "expired" | "revoked" | "never-bound" | "error";
     syncEnabled?: boolean;
     failure?: "decrypt" | "vault";
+    message?: string;
     syncResult?: Awaited<
         ReturnType<ReturnType<typeof createVaultEnteSync>["syncNow"]>
     >;
@@ -73,6 +74,7 @@ export function createEnteSessionStore(
         if (binding.expiresAt !== undefined && binding.expiresAt <= Date.now())
             return {
                 status: "expired",
+                message: "Ente Auth 会话已过期，请重新绑定",
                 syncEnabled,
             };
 

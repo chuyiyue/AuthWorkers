@@ -104,7 +104,7 @@ export const syncEnteReadonly = async (
                 errorMessage: expired
                     ? "Ente 会话已过期，请重新登录。"
                     : error instanceof EnteReadError && error.failure.kind === "network"
-                      ? "无法连接 Ente Auth，请检查网络或跨域设置"
+                      ? "无法连接 Ente Auth，请检查网络或跨域设置（CORS）"
                       : "Ente 同步失败，请重试。",
             },
         };
