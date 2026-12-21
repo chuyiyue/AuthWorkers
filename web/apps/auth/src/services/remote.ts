@@ -60,7 +60,10 @@ export const getAuthCodesAndTimeOffset = async (
 export const authCodesFromEntities = ({
     entities,
     timeOffset,
-}: Pick<AuthenticatorEntityDiffResult, "entities" | "timeOffset">) => {
+}: {
+    entities: Pick<AuthenticatorEntity, "id" | "data">[];
+    timeOffset: number | undefined;
+}) => {
     const codes = entities
         .map((entity) => {
             try {
@@ -93,6 +96,7 @@ export const authCodesFromEntities = ({
 interface AuthenticatorEntity {
     id: string;
     data: unknown;
+    updatedAt: number;
 }
 
 const RemoteAuthenticatorEntityChange = z.object({
@@ -115,6 +119,7 @@ interface AuthenticatorEntityDiffResult {
     timeOffset: number | undefined;
     failedCount: number;
     deletedCount: number;
+    tombstones: { id: string; updatedAt: number }[];
 }
 
 export const authenticatorEntityDiff = async (
@@ -129,9 +134,9 @@ export const authenticatorEntityDiff = async (
 
     const encryptedEntities = new Map<
         string,
-        { id: string; encryptedData: string; header: string }
+        { id: string; encryptedData: string; header: string; updatedAt: number }
     >();
-    const deletedIDs = new Set<string>();
+    const deletedIDs = new Map<string, number>();
     let sinceTime = 0;
 
     let timeOffset: number | undefined = undefined;
@@ -165,13 +170,14 @@ export const authenticatorEntityDiff = async (
             sinceTime = Math.max(sinceTime, change.updatedAt);
             if (change.isDeleted) {
                 encryptedEntities.delete(change.id);
-                deletedIDs.add(change.id);
+                deletedIDs.set(change.id, change.updatedAt);
             } else {
                 deletedIDs.delete(change.id);
                 encryptedEntities.set(change.id, {
                     id: change.id,
-                    encryptedData: change.encryptedData!,
-                    header: change.header!,
+                    encryptedData: change.encryptedData,
+                    header: change.header,
+                    updatedAt: change.updatedAt,
                 });
             }
         }
@@ -183,14 +189,16 @@ export const authenticatorEntityDiff = async (
         id,
         encryptedData,
         header,
+        updatedAt,
     }: {
         id: string;
-        encryptedData: string;
-        header: string;
+        encryptedData: string | null;
+        header: string | null;
+        updatedAt: number;
     }) => {
-        if (options && (encryptedData == null || header == null))
+        if (encryptedData == null || header == null)
             throw new Error("Missing encrypted Auth entity data");
-        return { id, data: await decrypt(encryptedData, header) };
+        return { id, updatedAt, data: await decrypt(encryptedData, header) };
     };
     const pending = [...encryptedEntities.values()].map(decryptEntity);
     let entities: AuthenticatorEntity[];
@@ -205,7 +213,16 @@ export const authenticatorEntityDiff = async (
         entities = await Promise.all(pending);
     }
 
-    return { entities, timeOffset, failedCount, deletedCount: deletedIDs.size };
+    return {
+        entities,
+        timeOffset,
+        failedCount,
+        deletedCount: deletedIDs.size,
+        tombstones: [...deletedIDs].map(([id, updatedAt]) => ({
+            id,
+            updatedAt,
+        })),
+    };
 };
 
 export const AuthenticatorEntityKey = z.object({
@@ -230,11 +247,13 @@ export const decryptAuthenticatorKey = async (
     remote: AuthenticatorEntityKey,
     masterKey: string,
 ) =>
-    decryptBox(
-        {
-            encryptedData: remote.encryptedKey,
-            // Remote calls this field the header, but it really is the nonce.
-            nonce: remote.header,
-        },
-        masterKey,
+    ensureString(
+        await decryptBox(
+            {
+                encryptedData: remote.encryptedKey,
+                // Remote calls this field the header, but it really is the nonce.
+                nonce: remote.header,
+            },
+            masterKey,
+        ),
     );

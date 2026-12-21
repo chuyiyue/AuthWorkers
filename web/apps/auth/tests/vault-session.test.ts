@@ -7,9 +7,13 @@ import type {
 import {
     addEntry,
     getEntries,
+    getTrashedEntries,
     isUnlocked,
     lock,
+    purgeEntry,
+    restoreEntry,
     setPendingPassword,
+    trashEntry,
     unlock,
     updateMetadata,
 } from "../src/services/auth-workers/vault/vault-session";
@@ -65,6 +69,34 @@ test("consumes the pending password, keeps requests opaque, and reloads after un
                 missing: [],
             });
         }
+        if (
+            typeof url === "string" &&
+            url.startsWith("/api/v1/vault/entries/") &&
+            encrypted
+        ) {
+            if (typeof init?.body !== "string")
+                throw new Error("Expected JSON body");
+            const { baseRevision, ...box } = JSON.parse(init.body) as Pick<
+                EncryptedEntry,
+                "nonce" | "ciphertext"
+            > & { baseRevision: number };
+            expect(baseRevision).toEqual(encrypted.revision);
+            if (init?.method === "PUT") {
+                encrypted = {
+                    ...encrypted,
+                    ...box,
+                    revision: baseRevision + 1,
+                };
+                return respond({
+                    entry: encrypted,
+                    vaultRevision: encrypted!.revision,
+                });
+            }
+            if (init?.method === "DELETE") {
+                encrypted = undefined;
+                return respond({ vaultRevision: baseRevision + 1 });
+            }
+        }
         throw new Error("Unexpected vault request");
     });
     vi.stubGlobal("fetch", fetch);
@@ -79,6 +111,17 @@ test("consumes the pending password, keeps requests opaque, and reloads after un
     await expect(unlock()).rejects.toThrow("Enter your password");
     await unlock(password);
     expect(getEntries()).toEqual([entry]);
+    await expect(purgeEntry(entry.id)).rejects.toThrow("Trash the entry first");
+    await trashEntry(entry.id);
+    expect(getEntries()).toEqual([]);
+    expect(getTrashedEntries()[0]?.id).toBe(entry.id);
+    expect(typeof getTrashedEntries()[0]?.trashedAt).toBe("number");
+    await restoreEntry(entry.id);
+    expect(getEntries()).toMatchObject([{ id: entry.id, trashedAt: null }]);
+    await trashEntry(entry.id);
+    await purgeEntry(entry.id);
+    expect(getTrashedEntries()).toEqual([]);
+    expect(encrypted).toBeUndefined();
 });
 
 test("edits vault metadata with the administrator session while locked", async () => {

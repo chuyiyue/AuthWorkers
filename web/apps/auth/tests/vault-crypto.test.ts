@@ -12,6 +12,7 @@ import type {
 
 const password = "synthetic vault passphrase";
 const entry: VaultEntry = {
+    sourceId: "kv",
     id: crypto.randomUUID(),
     issuer: "Fixture",
     account: "test@example.test",
@@ -21,6 +22,9 @@ const entry: VaultEntry = {
     period: 30,
     algorithm: "SHA1",
     createdAt: 1,
+    syncWithEnte: true,
+    syncState: "pending",
+    origin: "kv",
     updatedAt: 2,
     extra: { unknown: [1, 2] },
 };

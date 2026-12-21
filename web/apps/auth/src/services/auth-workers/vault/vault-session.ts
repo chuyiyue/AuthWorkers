@@ -5,10 +5,19 @@ import {
     unwrapVaultKey,
 } from "./crypto";
 import { normalizeOtp } from "./otp";
-import { MAX_BATCH, type VaultEntry, type VaultOtp } from "./types";
+import {
+    MAX_BATCH,
+    LOCAL_SOURCE_ID,
+    type EnteProvider,
+    type VaultProvider,
+    type EnteDetachChoice,
+    type VaultEntry,
+    type VaultOtp,
+} from "./types";
 import { vaultApi } from "./vault-api";
 
 interface UnlockedVault {
+    providers: Map<string, VaultProvider>;
     key: Uint8Array;
     vaultId: string;
     entries: Map<string, { entry: VaultEntry; revision: number }>;
@@ -35,15 +44,49 @@ export function lock() {
 export const updateMetadata = vaultApi.updateMetadata;
 
 export const isUnlocked = () => active !== undefined;
-export const getEntries = (): VaultEntry[] =>
-    [...(active?.entries.values() ?? [])].map(({ entry }) =>
-        structuredClone(entry),
-    );
+export const getEntries = (sourceId?: string): VaultEntry[] => listEntries(false, sourceId);
+export const getTrashedEntries = (sourceId?: string): VaultEntry[] => listEntries(true, sourceId);
+export const getProviders = (): VaultProvider[] =>
+    [...(active?.providers.values() ?? [])].map((provider) => ({ ...provider }));
+
+export const getVaultBackup = () => ({
+    sources: getProviders().map(({ id, displayName }) => ({ id, displayName })),
+    entries: getSyncEntries().map(({ entry }) => entry),
+});
+
+export function updateProviderSyncStatus(
+    id: string, syncStatus: VaultProvider["syncStatus"], lastSyncedAt?: number,
+) {
+    const provider = active?.providers.get(id);
+    if (provider) {
+        provider.syncStatus = syncStatus;
+        provider.lastSyncedAt = lastSyncedAt;
+    }
+}
+
+export const saveEnteProvider = (provider: Omit<EnteProvider, "type">) =>
+    change(async (vault) => {
+        const saved = await vaultApi.saveProvider(provider);
+        assertActive(vault);
+        vault.providers.set(saved.id, { ...vault.providers.get(saved.id), ...saved,
+            syncStatus: vault.providers.get(saved.id)?.syncStatus ?? "idle" });
+        return { ...vault.providers.get(saved.id)! };
+    });
+
+function listEntries(trashed: boolean, sourceId?: string) {
+    return getSyncEntries()
+        .filter(({ entry }) => (entry.trashedAt != null) === trashed && (sourceId === undefined || entry.sourceId === sourceId))
+        .map(({ entry }) => entry);
+}
+
+export const getSyncEntries = () =>
+    [...(active?.entries.values() ?? [])].map((row) => structuredClone(row));
 
 async function load(
     vault: UnlockedVault,
     snapshot: Awaited<ReturnType<typeof vaultApi.get>>,
     check: () => void,
+    sourceId = LOCAL_SOURCE_ID,
 ) {
     const entries: UnlockedVault["entries"] = new Map();
     for (
@@ -52,7 +95,8 @@ async function load(
         offset += MAX_BATCH
     ) {
         const page = snapshot.index.entries.slice(offset, offset + MAX_BATCH);
-        const batch = await vaultApi.batch(page.map(({ id }) => id));
+        const ids = page.map(({ id }) => id);
+        const batch = await (sourceId === LOCAL_SOURCE_ID ? vaultApi.batch(ids) : vaultApi.batch(ids, sourceId));
         check();
         const byId = new Map(batch.entries.map((entry) => [entry.id, entry]));
         for (const metadata of page) {
@@ -66,6 +110,7 @@ async function load(
                 vault.key,
             );
             check();
+            if (decrypted.sourceId !== sourceId) throw new Error("Vault source mismatch");
             entries.set(entry.id, {
                 entry: decrypted,
                 revision: entry.revision,
@@ -73,6 +118,31 @@ async function load(
         }
     }
     return entries;
+}
+
+async function loadSources(
+    vault: UnlockedVault,
+    snapshot: Awaited<ReturnType<typeof vaultApi.get>>,
+    check: () => void,
+) {
+    const entries = await load(vault, snapshot, check);
+    const providers = new Map<string, VaultProvider>([[LOCAL_SOURCE_ID, {
+        id: LOCAL_SOURCE_ID, type: "kv", displayName: snapshot.displayName ?? "KV",
+        note: snapshot.note, syncStatus: "idle",
+    }]]);
+    for (const provider of snapshot.providers ?? []) {
+        const partition = await vaultApi.get(provider.id);
+        check();
+        if (partition.envelope.vaultId !== vault.vaultId) throw new Error("Vault identity changed");
+        for (const [id, row] of await load(vault, partition, check, provider.id)) {
+            if (entries.has(id)) throw new Error("Duplicate vault entry ID");
+            entries.set(id, row);
+        }
+        providers.set(provider.id, { syncStatus: "idle", ...vault.providers.get(provider.id), ...provider });
+    }
+    check();
+    vault.providers = providers;
+    vault.entries = entries;
 }
 
 export async function unlock(password = pendingPassword) {
@@ -85,6 +155,7 @@ export async function unlock(password = pendingPassword) {
         key,
         vaultId: snapshot.envelope.vaultId,
         entries: new Map(),
+        providers: new Map(),
     };
     const check = () => {
         if (attempt !== generation)
@@ -92,7 +163,7 @@ export async function unlock(password = pendingPassword) {
     };
     try {
         check();
-        vault.entries = await load(vault, snapshot, check);
+        await loadSources(vault, snapshot, check);
         check();
         active = vault;
     } catch (error) {
@@ -142,17 +213,21 @@ export const refreshEntries = () =>
             lock();
             throw new Error("Vault identity changed. Unlock again.");
         }
-        const entries = await load(vault, snapshot, () => assertActive(vault));
-        assertActive(vault);
-        vault.entries = entries;
+        await loadSources(vault, snapshot, () => assertActive(vault));
     });
 
-export const addEntry = (otp: VaultOtp) =>
+export const addEntry = (otp: VaultOtp, syncWithEnte = true, syncTargetSourceId?: string) =>
     change(async (vault) => {
+        assertTarget(vault, syncTargetSourceId);
         const now = Date.now();
         const entry: VaultEntry = {
             ...normalizeOtp(structuredClone(otp)),
             id: crypto.randomUUID(),
+            sourceId: LOCAL_SOURCE_ID,
+            syncTargetSourceId,
+            syncWithEnte,
+            syncState: syncWithEnte ? "pending" : "local-only",
+            origin: "kv",
             createdAt: now,
             updatedAt: now,
         };
@@ -166,37 +241,151 @@ export const addEntry = (otp: VaultOtp) =>
         return structuredClone(entry);
     });
 
-export const updateEntry = (id: string, otp: VaultOtp) =>
+async function saveEntry(
+    vault: UnlockedVault,
+    entry: VaultEntry,
+    expectedRevision: number,
+) {
+    const box = await encryptEntry(
+        entry,
+        vault.vaultId,
+        expectedRevision + 1,
+        vault.key,
+    );
+    assertActive(vault);
+    const result = expectedRevision
+        ? await vaultApi.update(entry.id, box, expectedRevision, entry.sourceId)
+        : await vaultApi.create(entry.id, box, entry.sourceId);
+    assertActive(vault);
+    vault.entries.set(entry.id, { entry, revision: result.entry.revision });
+    return structuredClone(entry);
+}
+
+export const saveSyncEntry = (entry: VaultEntry, expectedRevision: number) =>
     change(async (vault) => {
-        const current = vault.entries.get(id);
-        if (!current) throw new Error("Vault entry not found");
-        const entry = {
-            ...current.entry,
-            ...normalizeOtp(structuredClone(otp)),
-            id,
-            updatedAt: Date.now(),
-        };
-        if (entry.type !== "hotp") delete entry.counter;
-        const box = await encryptEntry(
-            entry,
-            vault.vaultId,
-            current.revision + 1,
-            vault.key,
-        );
-        assertActive(vault);
-        const {
-            entry: { revision },
-        } = await vaultApi.update(id, box, current.revision);
-        assertActive(vault);
-        vault.entries.set(id, { entry, revision });
-        return structuredClone(entry);
+        if ((vault.entries.get(entry.id)?.revision ?? 0) !== expectedRevision)
+            throw new Error("Vault entry changed during sync");
+        return saveEntry(vault, structuredClone(entry), expectedRevision);
     });
 
-export const deleteEntry = (id: string) =>
+function editEntry(id: string, edit: (entry: VaultEntry) => VaultEntry) {
+    return change(async (vault) => {
+        const current = vault.entries.get(id);
+        if (!current) throw new Error("Vault entry not found");
+        const entry = edit(structuredClone(current.entry));
+        return saveEntry(vault, entry, current.revision);
+    });
+}
+
+const nextTime = (entry: VaultEntry) =>
+    Math.max(Date.now(), entry.updatedAt + 1);
+
+export const updateEntry = (id: string, otp: VaultOtp) =>
+    editEntry(id, (current) => {
+        const entry = {
+            ...current,
+            ...normalizeOtp(structuredClone(otp)),
+            updatedAt: nextTime(current),
+            syncState: current.syncWithEnte
+                ? ("pending" as const)
+                : current.syncState,
+        };
+        if (entry.type !== "hotp") delete entry.counter;
+        return entry;
+    });
+
+function setTrashed(id: string, trashed: boolean) {
+    return editEntry(id, (entry) => {
+        if (!trashed && entry.enteTombstone)
+            throw new Error(
+                "A permanently deleted Ente entry cannot be restored in place",
+            );
+        if ((entry.trashedAt != null) !== trashed) {
+            entry.updatedAt = nextTime(entry);
+            entry.trashedAt = trashed ? entry.updatedAt : null;
+            if (entry.syncWithEnte) entry.syncState = "pending";
+        }
+        return entry;
+    });
+}
+
+export const trashEntry = (id: string) => setTrashed(id, true);
+export const restoreEntry = (id: string) => setTrashed(id, false);
+export const deleteEntry = trashEntry;
+
+export const setSyncWithEnte = (
+    id: string,
+    enabled: boolean,
+    choice?: EnteDetachChoice,
+) =>
+    editEntry(id, (entry) => {
+        if (enabled === entry.syncWithEnte && choice === undefined)
+            return entry;
+        if (choice && (enabled || !entry.enteEntityId))
+            throw new Error("Detach choice requires a disabled Ente mapping");
+        entry.syncWithEnte = enabled;
+        entry.enteDetach = enabled ? undefined : choice;
+        entry.syncState =
+            enabled || (entry.enteEntityId && choice !== "keep")
+                ? "pending"
+                : "local-only";
+        return entry;
+    });
+
+function assertTarget(vault: UnlockedVault | undefined, sourceId?: string) {
+    if (sourceId !== undefined && vault?.providers.get(sourceId)?.type !== "ente")
+        throw new Error("Unknown Ente source");
+}
+
+export const setSyncTargetSourceId = (id: string, sourceId?: string) =>
+    editEntry(id, (entry) => {
+        assertTarget(active, sourceId);
+        if (entry.syncTargetSourceId === sourceId) return entry;
+        const oldSourceId = entry.syncTargetSourceId;
+        const links = entry.retiredEnteLinks ?? [];
+        if (entry.enteEntityId && oldSourceId && !entry.enteTombstone) {
+            links.push({
+                sourceId: oldSourceId, entityId: entry.enteEntityId,
+                version: entry.syncBase?.enteVersion, choice: entry.enteDetach,
+            });
+        }
+        const previous = links.find((link) => link.sourceId === sourceId);
+        entry.retiredEnteLinks = links.filter((link) => link !== previous);
+        entry.syncTargetSourceId = sourceId;
+        entry.enteEntityId = previous?.entityId;
+        entry.syncBase = undefined;
+        entry.lastSyncedAt = undefined;
+        entry.enteTombstone = undefined;
+        entry.enteDetach = undefined;
+        entry.syncState = entry.syncWithEnte ? "pending" : "local-only";
+        return entry;
+    });
+
+export const confirmEnteTargetChange = (id: string, sourceId: string, choice: EnteDetachChoice) =>
+    editEntry(id, (entry) => {
+        const link = entry.retiredEnteLinks?.find((link) => link.sourceId === sourceId);
+        if (!link) throw new Error("Old Ente mapping not found");
+        link.choice = choice;
+        return entry;
+    });
+
+export const purgeEntry = (id: string) =>
     change(async (vault) => {
         const current = vault.entries.get(id);
         if (!current) throw new Error("Vault entry not found");
-        await vaultApi.remove(id, current.revision);
+        if (current.entry.trashedAt == null)
+            throw new Error("Trash the entry first");
+        if (current.entry.retiredEnteLinks?.length || (current.entry.enteEntityId && !current.entry.enteTombstone))
+            throw new Error(
+                "Ente still has this entry and would import it again",
+            );
+        await vaultApi.remove(id, current.revision, current.entry.sourceId);
         assertActive(vault);
         vault.entries.delete(id);
     });
+
+export function bindSyncSession() {
+    const vault = active;
+    if (!vault) throw new Error("Unlock the vault first");
+    return () => assertActive(vault);
+}

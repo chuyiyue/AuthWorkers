@@ -1,5 +1,6 @@
 import type {
     CipherBox,
+    EnteProvider,
     VaultBatch,
     VaultEnvelope,
     VaultMetadata,
@@ -59,25 +60,30 @@ async function request<T>(
     );
 }
 
+const scoped = (path: string, sourceId?: string) =>
+    !sourceId || sourceId === "kv" ? path : `${path}?sourceId=${encodeURIComponent(sourceId)}`;
+
 export const vaultApi = {
     status: () => request<VaultStatus>("/status"),
     init: (envelope: VaultEnvelope) =>
         request<VaultStatus>("/init", "POST", { envelope }),
-    get: () => request<VaultSnapshot>(""),
+    get: (sourceId?: string) => request<VaultSnapshot>(scoped("", sourceId)),
+    saveProvider: ({ id, displayName, note, icon }: Omit<EnteProvider, "type">) =>
+        request<EnteProvider>("/sources", "PATCH", { id, displayName, note, icon }),
     updateMetadata: (patch: VaultMetadata) =>
         request<VaultMetadata>("/meta", "PATCH", patch),
-    batch: (ids: string[]) =>
-        request<VaultBatch>("/entries/batch", "POST", { ids }),
-    create: (id: string, box: CipherBox) =>
-        request<VaultMutation>("/entries", "POST", { id, ...box }),
-    update: (id: string, box: CipherBox, baseRevision: number) =>
-        request<VaultMutation>(`/entries/${encodeURIComponent(id)}`, "PUT", {
+    batch: (ids: string[], sourceId?: string) =>
+        request<VaultBatch>(scoped("/entries/batch", sourceId), "POST", { ids }),
+    create: (id: string, box: CipherBox, sourceId?: string) =>
+        request<VaultMutation>(scoped("/entries", sourceId), "POST", { id, ...box }),
+    update: (id: string, box: CipherBox, baseRevision: number, sourceId?: string) =>
+        request<VaultMutation>(scoped(`/entries/${encodeURIComponent(id)}`, sourceId), "PUT", {
             ...box,
             baseRevision,
         }),
-    remove: (id: string, baseRevision: number) =>
+    remove: (id: string, baseRevision: number, sourceId?: string) =>
         request<{ vaultRevision: number }>(
-            `/entries/${encodeURIComponent(id)}`,
+            scoped(`/entries/${encodeURIComponent(id)}`, sourceId),
             "DELETE",
             { baseRevision },
         ),

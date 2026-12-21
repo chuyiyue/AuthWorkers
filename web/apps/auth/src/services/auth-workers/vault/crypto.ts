@@ -5,6 +5,7 @@ import {
 } from "ente-base/crypto/xchacha";
 import {
     isVaultEnvelope,
+    LOCAL_SOURCE_ID,
     MAX_MEMORY,
     MIN_OPS,
     SCHEMA_VERSION,
@@ -106,9 +107,21 @@ export async function decryptEntry(
         try {
             const decoded = JSON.parse(
                 new TextDecoder("utf-8", { fatal: true }).decode(bytes),
-            ) as VaultEntry;
+            ) as Omit<VaultEntry, "syncWithEnte" | "syncState" | "origin"> &
+                Partial<
+                    Pick<VaultEntry, "syncWithEnte" | "syncState" | "origin">
+                >;
             if (decoded.id !== entry.id) throw new Error("Entry ID mismatch");
-            return decoded;
+            const syncWithEnte = decoded.syncWithEnte ?? true;
+            return {
+                ...decoded,
+                sourceId: decoded.sourceId ?? LOCAL_SOURCE_ID,
+                syncWithEnte,
+                syncState:
+                    decoded.syncState ??
+                    (syncWithEnte ? "pending" : "local-only"),
+                origin: decoded.origin ?? "kv",
+            };
         } finally {
             bytes.fill(0);
         }

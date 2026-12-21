@@ -21,8 +21,47 @@ export interface VaultOtp {
     extra?: Record<string, unknown>;
 }
 
-export interface VaultEntry extends VaultOtp {
+export type SyncState = "synced" | "pending" | "conflict" | "local-only";
+export type EnteDetachChoice = "keep" | "trash";
+
+export const LOCAL_SOURCE_ID = "kv";
+export const isSourceId = (value: unknown): value is string =>
+    value === LOCAL_SOURCE_ID || isVaultId(value);
+
+export interface VaultProvider {
     id: string;
+    type: "kv" | "ente";
+    displayName: string;
+    note?: string;
+    icon?: string;
+    syncStatus: "idle" | "running" | "complete" | "error";
+    lastSyncedAt?: number;
+}
+
+export type EnteProvider = Omit<VaultProvider, "syncStatus" | "lastSyncedAt"> & { type: "ente" };
+
+export interface RetiredEnteLink {
+    sourceId: string;
+    entityId: string;
+    version?: number;
+    choice?: EnteDetachChoice;
+}
+
+export interface VaultEntry extends VaultOtp {
+    sourceId: string;
+    syncTargetSourceId?: string;
+    retiredEnteLinks?: RetiredEnteLink[];
+    id: string;
+    syncWithEnte: boolean;
+    enteEntityId?: string;
+    trashedAt?: number | null;
+    syncState: SyncState;
+    lastSyncedAt?: number;
+    origin: "kv" | "ente";
+    syncBase?: { kvUpdatedAt: number; kvRevision: number; enteVersion: number };
+    enteDetach?: EnteDetachChoice;
+    enteTombstone?: boolean;
+    syncCopyOf?: string;
     createdAt: number;
     updatedAt: number;
 }
@@ -66,6 +105,7 @@ export interface VaultMetadata {
 }
 
 export interface VaultSnapshot extends VaultMetadata {
+    providers?: EnteProvider[];
     envelope: VaultEnvelope;
     index: VaultIndex;
     vaultRevision: number;

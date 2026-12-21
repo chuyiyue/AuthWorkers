@@ -4,6 +4,9 @@ import {
     isIntegerIn,
     isVaultEnvelope,
     isVaultId,
+    isSourceId,
+    LOCAL_SOURCE_ID,
+    type EnteProvider,
     MAX_BATCH,
     MAX_CIPHERTEXT_LENGTH,
     MAX_VAULT_DISPLAY_NAME_LENGTH,
@@ -24,6 +27,7 @@ const entryKey = (id: string) => `vault:entry:${id}`;
 const MAX_BODY_BYTES = 24 * 1024;
 
 interface VaultMeta extends VaultMetadata {
+    providers?: EnteProvider[];
     envelope: VaultEnvelope;
     schemaVersion: typeof SCHEMA_VERSION;
     createdAt: number;
@@ -138,11 +142,15 @@ function metadataPatch(body: unknown): VaultMetadata {
     return patch;
 }
 
-function readIndex(kv: VaultKV) {
-    return kv.get<VaultIndex>(INDEX_KEY, "json");
+function sourceKeys(sourceId: string) {
+    const prefix = sourceId === LOCAL_SOURCE_ID ? "vault" : `vault:source:${sourceId}`;
+    return {
+        indexKey: sourceId === LOCAL_SOURCE_ID ? INDEX_KEY : `${prefix}:index`,
+        entryKey: sourceId === LOCAL_SOURCE_ID ? entryKey : (id: string) => `${prefix}:entry:${id}`,
+    };
 }
 
-async function batch(kv: VaultKV, index: VaultIndex, ids: string[]) {
+async function batch(kv: VaultKV, index: VaultIndex, ids: string[], entryKey: (id: string) => string) {
     const indexed = new Map(index.entries.map((entry) => [entry.id, entry]));
     const entries: EncryptedEntry[] = [];
     const missing: string[] = [];
@@ -177,11 +185,14 @@ export function createVaultHandler() {
 
     async function route(request: Request, path: string, kv: VaultKV) {
         const { method } = request;
+        const sourceId = new URL(request.url).searchParams.get("sourceId") ?? LOCAL_SOURCE_ID;
+        if (!isSourceId(sourceId)) throw invalid();
+        const keys = sourceKeys(sourceId);
         const idMatch = /^\/vault\/entries\/([^/]+)$/.exec(path);
         const allowed =
             path === "/vault" || path === "/vault/status"
                 ? ["GET"]
-                : path === "/vault/meta"
+                : path === "/vault/meta" || path === "/vault/sources"
                   ? ["PATCH"]
                   : path === "/vault/init" ||
                       path === "/vault/entries" ||
@@ -215,6 +226,9 @@ export function createVaultHandler() {
             );
         if (mutate) writing = true;
         try {
+            if (sourceId !== LOCAL_SOURCE_ID && path !== "/vault" &&
+                path !== "/vault/entries" && path !== "/vault/entries/batch" && !idMatch)
+                throw invalid();
             const meta = await kv.get<VaultMeta>(META_KEY, "json");
             if (path === "/vault/init") {
                 if (
@@ -260,7 +274,35 @@ export function createVaultHandler() {
                 });
             }
 
-            const index = await readIndex(kv);
+            if (path === "/vault/sources") {
+                if ((!hasFields(body, "id", "displayName", "note", "icon") &&
+                    !hasFields(body, "id", "displayName", "note") &&
+                    !hasFields(body, "id", "displayName", "icon") &&
+                    !hasFields(body, "id", "displayName")) ||
+                    !isVaultId(body.id) ||
+                    (body.icon !== undefined && (typeof body.icon !== "string" || body.icon.length > 100)))
+                    throw invalid();
+                const labels = metadataPatch(Object.hasOwn(body, "note")
+                    ? { displayName: body.displayName, note: body.note }
+                    : { displayName: body.displayName });
+                const provider: EnteProvider = {
+                    id: body.id, type: "ente", displayName: labels.displayName!,
+                    note: labels.note, icon: body.icon as string | undefined,
+                };
+                const providers = meta.providers ?? [];
+                if (!providers.some(({ id }) => id === provider.id)) {
+                    const { indexKey } = sourceKeys(provider.id);
+                    if (!await kv.get(indexKey))
+                        await kv.put(indexKey, JSON.stringify({ vaultRevision: 0, entries: [] }));
+                }
+                await kv.put(META_KEY, JSON.stringify({
+                    ...meta, providers: [...providers.filter(({ id }) => id !== provider.id), provider],
+                }));
+                return respond(provider);
+            }
+            if (sourceId !== LOCAL_SOURCE_ID && !meta.providers?.some(({ id }) => id === sourceId))
+                throw new VaultError(404, "SOURCE_NOT_FOUND", "Vault source not found");
+            const index = await kv.get<VaultIndex>(keys.indexKey, "json");
             if (!index) throw unavailable();
 
             if (path === "/vault/status")
@@ -273,6 +315,7 @@ export function createVaultHandler() {
                 });
             if (path === "/vault")
                 return respond({
+                    providers: meta.providers,
                     envelope: meta.envelope,
                     displayName: meta.displayName,
                     note: meta.note,
@@ -288,10 +331,10 @@ export function createVaultHandler() {
                     new Set(body.ids).size !== body.ids.length
                 )
                     throw invalid();
-                return await batch(kv, index, body.ids);
+                return await batch(kv, index, body.ids, keys.entryKey);
             }
 
-            return await writeEntry(kv, method, idMatch?.[1], body, index);
+            return await writeEntry(kv, method, idMatch?.[1], body, index, keys);
         } finally {
             if (mutate) writing = false;
         }
@@ -326,6 +369,7 @@ async function writeEntry(
     pathId: string | undefined,
     body: unknown,
     index: VaultIndex,
+    { indexKey, entryKey }: ReturnType<typeof sourceKeys>,
 ) {
     const creating = method === "POST";
     const deleting = method === "DELETE";
@@ -360,7 +404,7 @@ async function writeEntry(
     const vaultRevision = index.vaultRevision + 1;
     const entries = index.entries.filter((entry) => entry.id !== id);
     const saveIndex = () =>
-        kv.put(INDEX_KEY, JSON.stringify({ vaultRevision, entries }));
+        kv.put(indexKey, JSON.stringify({ vaultRevision, entries }));
     if (deleting) {
         await saveIndex();
         await kv.delete(entryKey(id));
