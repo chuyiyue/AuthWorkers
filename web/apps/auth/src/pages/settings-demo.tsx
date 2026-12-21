@@ -1,5 +1,5 @@
 import SettingsPage from "@/components/auth-workers/SettingsPage";
-import { setPendingPassword } from "@/services/auth-workers/vault/vault-session";
+import { startSession } from "@/services/auth-workers/vault/vault-session";
 import React, { useEffect, useState } from "react";
 
 /**
@@ -15,14 +15,12 @@ const DemoSettingsPage: React.FC = () => {
     useEffect(() => {
         if (!enabled) return;
         void (async () => {
-            const { installVaultDemo, demoVaultPassword } = await import(
-                "@/components/auth-workers/vault-demo"
-            );
+            const { installVaultDemo, demoVaultPassword } =
+                await import("@/components/auth-workers/vault-demo");
             await installVaultDemo();
-            setPendingPassword(demoVaultPassword);
-            const { getUiSettings, prepareVault } = await import(
-                "@/services/auth-workers/vault/ui-session"
-            );
+            startSession({ password: demoVaultPassword });
+            const { getUiSettings, prepareVault } =
+                await import("@/services/auth-workers/vault/ui-session");
             await prepareVault();
             const locale = getUiSettings().locale;
             if (locale) {

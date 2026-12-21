@@ -1,7 +1,5 @@
 import DataSourcesPage from "@/components/auth-workers/DataSourcesPage";
-import {
-    setPendingPassword,
-} from "@/services/auth-workers/vault/vault-session";
+import { startSession } from "@/services/auth-workers/vault/vault-session";
 import React, { useEffect, useState } from "react";
 
 /**
@@ -20,17 +18,15 @@ const DemoDataSourcesPage: React.FC = () => {
     useEffect(() => {
         if (!enabled) return;
         void (async () => {
-            const { installVaultDemo, demoVaultPassword } = await import(
-                "@/components/auth-workers/vault-demo"
-            );
+            const { installVaultDemo, demoVaultPassword } =
+                await import("@/components/auth-workers/vault-demo");
             await installVaultDemo();
-            // Unlock the same way the vault screen does — status, then the
-            // hand-over password — so the page reads a real unlocked vault
-            // instead of guessing at its own state.
-            setPendingPassword(demoVaultPassword);
-            const { getUiSettings, prepareVault } = await import(
-                "@/services/auth-workers/vault/ui-session"
-            );
+            // Unlock the same way the vault screen does — a session holding the
+            // password, then the status read — so the page reads a real unlocked
+            // vault instead of guessing at its own state.
+            startSession({ password: demoVaultPassword });
+            const { getUiSettings, prepareVault } =
+                await import("@/services/auth-workers/vault/ui-session");
             await prepareVault();
             const locale = getUiSettings().locale;
             if (locale) {

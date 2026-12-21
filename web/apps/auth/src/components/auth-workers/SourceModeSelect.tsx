@@ -1,10 +1,10 @@
+import type { SourceMode } from "@/services/auth-workers/vault/types";
 import { ArrowDown01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Box, Menu, MenuItem, Typography, type Theme } from "@mui/material";
 import { FocusVisibleButton } from "ente-base/components/mui/FocusVisibleButton";
 import { t } from "i18next";
 import React, { useState } from "react";
-import type { SourceMode } from "@/services/auth-workers/vault/types";
 
 /**
  * A source's write policy, as one dropdown with two plain choices:
@@ -58,13 +58,21 @@ export const SourceModeSelect: React.FC<{
                 anchorEl={anchorEl}
                 open={!!anchorEl}
                 onClose={close}
+                // Opens below the trigger, right edges aligned so the menu grows
+                // leftwards on a phone and can never leave the viewport. The
+                // paper width is capped against the viewport as a second guard.
                 anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
                 transformOrigin={{ vertical: "top", horizontal: "right" }}
+                marginThreshold={8}
                 slotProps={{
                     paper: {
                         sx: (theme) => ({
                             mt: 0.5,
-                            minWidth: 240,
+                            minWidth: {
+                                xs: "min(260px, calc(100vw - 24px))",
+                                sm: 240,
+                            },
+                            maxWidth: "calc(100vw - 24px)",
                             borderRadius: "12px",
                             border: "1px solid",
                             borderColor: "stroke.faint",
@@ -88,7 +96,8 @@ export const SourceModeSelect: React.FC<{
                         }}
                         sx={{
                             gap: 1,
-                            alignItems: "flex-start",
+                            alignItems: "center",
+                            justifyContent: "space-between",
                             py: 1,
                             fontSize: 13.5,
                             fontWeight: 600,
@@ -97,21 +106,14 @@ export const SourceModeSelect: React.FC<{
                         <Box
                             sx={{
                                 display: "flex",
-                                width: 16,
-                                mt: "2px",
-                                color: "accent.main",
+                                flexDirection: "column",
+                                flex: 1,
+                                minWidth: 0,
                             }}
                         >
-                            {mode === value && (
-                                <HugeiconsIcon
-                                    icon={Tick02Icon}
-                                    size={15}
-                                    strokeWidth={2.6}
-                                />
-                            )}
-                        </Box>
-                        <Box sx={{ display: "flex", flexDirection: "column" }}>
-                            <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>
+                            <Typography
+                                sx={{ fontSize: 13.5, fontWeight: 600 }}
+                            >
                                 {labelFor(mode)}
                             </Typography>
                             <Typography
@@ -125,6 +127,25 @@ export const SourceModeSelect: React.FC<{
                             >
                                 {descriptionFor(mode)}
                             </Typography>
+                        </Box>
+                        <Box
+                            aria-hidden
+                            sx={{
+                                display: "flex",
+                                width: 16,
+                                ml: 1,
+                                flexShrink: 0,
+                                justifyContent: "flex-end",
+                                color: "accent.main",
+                            }}
+                        >
+                            {mode === value && (
+                                <HugeiconsIcon
+                                    icon={Tick02Icon}
+                                    size={15}
+                                    strokeWidth={2.6}
+                                />
+                            )}
                         </Box>
                     </MenuItem>
                 ))}

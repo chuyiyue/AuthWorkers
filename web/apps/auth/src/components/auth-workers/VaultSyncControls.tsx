@@ -1,6 +1,7 @@
 import type { SyncResult } from "@/services/auth-workers/sync/engine";
 import type { EnteRestoration } from "@/services/auth-workers/vault/ente-sessions";
 import type { SourceMode } from "@/services/auth-workers/vault/types";
+import { getUiSettings } from "@/services/auth-workers/vault/ui-session";
 import {
     getEnteRestoration,
     getProviders,
@@ -21,7 +22,6 @@ import {
 } from "@mui/material";
 import { t } from "i18next";
 import React, { useEffect, useState } from "react";
-import { getUiSettings } from "@/services/auth-workers/vault/ui-session";
 import { DataSourceIcon } from "./DataSourceIdentity";
 import { SourceModeControl } from "./SourceModeControl";
 import { sourceIconSrc } from "./source-icons";
@@ -133,7 +133,6 @@ const EnteSource: React.FC<{
     // The provider row can outlive a broken session (expired, revoked, never
     // restored). Unbinding must stay available in exactly that state, otherwise
     // the only way out is a working connection.
-    const disconnected = state?.status === "never-bound";
 
     return (
         <Stack
@@ -235,9 +234,12 @@ const EnteSource: React.FC<{
                 </Button>
                 <Button
                     // Deliberately never disabled by connection state: unbinding
-                    // is how a broken or expired source is removed.
+                    // is how a broken or expired source is removed. `critical`
+                    // gives the contained button its own contrast text in both
+                    // themes; overriding `color` with "inherit" is what made the
+                    // label white on the white dark-mode fill.
+                    color="critical"
                     disabled={busy}
-                    sx={{ color: disconnected ? "text.muted" : "inherit" }}
                     onClick={() => {
                         if (window.confirm(t("aw_vault_unbind_confirm"))) {
                             void run(async () => {

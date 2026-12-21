@@ -380,7 +380,10 @@ const VaultPage: React.FC = () => {
                     flexDirection: "column",
                     gap: 2,
                     px: { xs: 0, sm: 3 },
-                    pb: { xs: 3, sm: 4 },
+                    pb: {
+                        xs: "calc(24px + env(safe-area-inset-bottom))",
+                        sm: 4,
+                    },
                     [theme.breakpoints.up("sm")]: { pt: 1 },
                 })}
             >

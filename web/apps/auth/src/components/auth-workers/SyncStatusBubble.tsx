@@ -10,57 +10,76 @@ import {
 } from "./sync-badges";
 
 /**
- * The sync bubble: one dot, a fixed-width label and a number/time line.
+ * The sync bubble: one dot and one line, "Synced · 3 codes · 09:41".
  *
  * It is a `span` with `aria-live="polite"`, so a screen reader hears the state
- * change without the layout moving for everyone else. `minWidth` is fixed per
- * state rather than by content: three lines of different lengths in a row would
- * otherwise make two neighbouring bubbles different widths.
+ * change without the layout moving for everyone else. The width follows the
+ * text instead of a fixed `minWidth`: stacking state and count in a narrow box
+ * is what made two lines collide on a phone. The timestamp stays in the tooltip
+ * on a phone, where the row has no room for it, and is drawn inline once there
+ * is a desktop row to hold it.
  */
 export const SyncStatusBubble: React.FC<{ summary: SyncSummary }> = ({
     summary,
 }) => {
     const [state, ...rest] = syncBubbleText(summary);
     const color = syncBubbleColor(summary.state);
+    // `syncBubbleText` always puts the time last; hiding it with CSS keeps the
+    // same markup at both sizes.
+    const timeIndex = summary.at === undefined ? -1 : rest.length - 1;
     return (
         <Stack
             component="span"
             direction="row"
             aria-live="polite"
-            title={
-                summary.at === undefined ? undefined : fullStamp(summary.at)
-            }
+            title={summary.at === undefined ? undefined : fullStamp(summary.at)}
             sx={(theme) => bubbleSx(theme, summary.state, color)}
         >
-            <Box component="span" aria-hidden sx={dotSx(color, summary.state)} />
-            <Stack component="span" sx={{ minWidth: 0, gap: "1px" }}>
-                <Typography
+            <Box
+                component="span"
+                aria-hidden
+                sx={dotSx(color, summary.state)}
+            />
+            <Typography
+                component="span"
+                sx={{
+                    display: "inline-flex",
+                    alignItems: "baseline",
+                    minWidth: 0,
+                    fontSize: 11,
+                    fontWeight: 600,
+                    lineHeight: "16px",
+                    color: "text.muted",
+                    whiteSpace: "nowrap",
+                }}
+            >
+                <Box
                     component="span"
-                    sx={{
-                        fontSize: 11,
-                        fontWeight: 700,
-                        lineHeight: "14px",
-                        color: "text.base",
-                    }}
+                    sx={{ fontWeight: 700, color: "text.base" }}
                 >
                     {state}
-                </Typography>
-                {rest.map((line) => (
-                    <Typography
-                        key={line}
+                </Box>
+                {rest.map((line, index) => (
+                    <Box
                         component="span"
+                        key={`${index}-${line}`}
                         sx={{
-                            fontSize: 10.5,
-                            fontWeight: 500,
-                            lineHeight: "13px",
-                            color: "text.muted",
-                            whiteSpace: "nowrap",
+                            ...(index === timeIndex && {
+                                display: { xs: "none", sm: "inline" },
+                            }),
                         }}
                     >
+                        <Box
+                            component="span"
+                            aria-hidden
+                            sx={{ mx: 0.5, color: "text.faint" }}
+                        >
+                            ·
+                        </Box>
                         {line}
-                    </Typography>
+                    </Box>
                 ))}
-            </Stack>
+            </Typography>
         </Stack>
     );
 };
@@ -91,7 +110,11 @@ export const SyncStatusChip: React.FC<{ summary: SyncSummary }> = ({
                 ...theme.applyStyles("dark", { backgroundColor: "#2b2b2b" }),
             })}
         >
-            <Box component="span" aria-hidden sx={dotSx(color, summary.state)} />
+            <Box
+                component="span"
+                aria-hidden
+                sx={dotSx(color, summary.state)}
+            />
             <Typography
                 component="span"
                 noWrap
@@ -123,7 +146,6 @@ export const InlineSpinner: React.FC<{ size?: number }> = ({ size = 12 }) => (
 const dotSx = (color: string, state: SyncSummary["state"]) => ({
     width: 7,
     height: 7,
-    mt: "4px",
     flexShrink: 0,
     borderRadius: "50%",
     backgroundColor: color,
@@ -138,15 +160,14 @@ const bubbleSx = (
     color: string,
 ) => ({
     display: "inline-flex",
-    alignItems: "flex-start",
+    alignItems: "center",
     gap: 0.75,
-    // One width for all three states; the text is allowed to wrap the number,
-    // not to resize the bubble.
-    minWidth: state == "synced" ? 108 : 92,
-    maxWidth: 148,
+    flexShrink: 0,
+    minWidth: 0,
+    maxWidth: "100%",
     px: 1,
-    py: 0.5,
-    borderRadius: "10px",
+    height: 24,
+    borderRadius: "999px",
     border: "1px solid",
     borderColor: state == "failed" ? `${color}55` : "stroke.faint",
     backgroundColor: state == "failed" ? `${color}0f` : "fill.faint",

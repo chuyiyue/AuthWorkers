@@ -121,7 +121,12 @@ export const SettingsShell: React.FC<SettingsShellProps> = ({
                     width: "100%",
                     maxWidth: 720,
                     px: { xs: 2, sm: 3 },
-                    pb: { xs: 10, sm: 4 },
+                    // No fixed bottom bar any more, so the page ends at the
+                    // home indicator instead of reserving a bar's height.
+                    pb: {
+                        xs: "calc(24px + env(safe-area-inset-bottom))",
+                        sm: 4,
+                    },
                     gap: 2,
                     [theme.breakpoints.up("sm")]: { borderRadius: "20px" },
                 })}

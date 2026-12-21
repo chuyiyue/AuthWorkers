@@ -1,6 +1,6 @@
 import { codeFromVaultEntry } from "@/services/auth-workers/vault/otpauth";
-import { getUiSettings } from "@/services/auth-workers/vault/ui-session";
 import type { VaultEntry } from "@/services/auth-workers/vault/types";
+import { getUiSettings } from "@/services/auth-workers/vault/ui-session";
 import { generateOTPs } from "@/services/code";
 import { prettyFormatCode } from "@/utils/format";
 import {
@@ -35,8 +35,8 @@ import {
     islandSurfaceLight,
 } from "../AuthLayout";
 import { DataSourceIcon, TagChip } from "./DataSourceIdentity";
-import { sourceIconSrc } from "./source-icons";
 import { IssuerIcon } from "./IssuerIcon";
+import { sourceIconSrc } from "./source-icons";
 
 /**
  * One vault entry, drawn as the code card this app already uses: issuer and
@@ -215,10 +215,7 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
                                     minWidth: 0,
                                 }}
                             >
-                                <IssuerIcon
-                                    issuer={entry.issuer}
-                                    size={20}
-                                />
+                                <IssuerIcon issuer={entry.issuer} size={20} />
                                 <Box
                                     component="span"
                                     sx={{
@@ -358,6 +355,7 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
                 onClose={closeMenu}
                 anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
                 transformOrigin={{ vertical: "top", horizontal: "right" }}
+                marginThreshold={8}
                 slotProps={{ paper: { sx: menuPaperSx } }}
             >
                 <MenuItem
@@ -428,9 +426,7 @@ const SourceMarks: React.FC<{
                 aria-label={t("aw_vault_sources_label", {
                     count: marks.length,
                 })}
-                sx={{
-                    "& > *:not(:first-of-type)": { ml: "-6px" },
-                }}
+                sx={{ "& > *:not(:first-of-type)": { ml: "-6px" } }}
             >
                 {marks.map(({ source, markSrc }, index) => (
                     // The two marks overlap slightly; a ring in the card's own
@@ -458,11 +454,7 @@ const SourceMarks: React.FC<{
             </Stack>
             {sharedCount > 1 && (
                 <Typography
-                    sx={{
-                        fontSize: 11,
-                        fontWeight: 500,
-                        color: "text.faint",
-                    }}
+                    sx={{ fontSize: 11, fontWeight: 500, color: "text.faint" }}
                 >
                     {t("aw_vault_shared_code")}
                 </Typography>
@@ -698,7 +690,8 @@ const hotpButtonSx = (theme: Theme) => ({
 
 const menuPaperSx = (theme: Theme) => ({
     mt: 0.5,
-    minWidth: 180,
+    minWidth: { xs: "min(180px, calc(100vw - 24px))", sm: 180 },
+    maxWidth: "calc(100vw - 24px)",
     borderRadius: "12px",
     border: "1px solid",
     borderColor: "stroke.faint",

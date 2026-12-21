@@ -1,4 +1,9 @@
 import { requestEnteBinding } from "@/services/auth-workers/vault/bind-account";
+import type { VaultStatus } from "@/services/auth-workers/vault/types";
+import {
+    sourceModeOf,
+    type SourceMode,
+} from "@/services/auth-workers/vault/types";
 import {
     getEntries,
     getProviders,
@@ -8,8 +13,6 @@ import {
     mirrorSourceIntoVault,
     setProviderMode,
 } from "@/services/auth-workers/vault/ui-session";
-import type { VaultStatus } from "@/services/auth-workers/vault/types";
-import { sourceModeOf, type SourceMode } from "@/services/auth-workers/vault/types";
 import { Refresh03Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Box, Stack, Typography, type Theme } from "@mui/material";
@@ -28,14 +31,14 @@ import { backTargetFor } from "./navigation";
 import { AuthWorkersCard } from "./primitives";
 import { useAdminSession } from "./session";
 import { SettingsShell } from "./SettingsShell";
-import { SourceModeSelect } from "./SourceModeSelect";
 import { sourceIconSrc } from "./source-icons";
+import { SourceModeSelect } from "./SourceModeSelect";
+import type { SyncSummary } from "./sync-badges";
 import {
     InlineSpinner,
     SyncAnimations,
     SyncStatusBubble,
 } from "./SyncStatusBubble";
-import type { SyncSummary } from "./sync-badges";
 import { VaultSyncControls } from "./VaultSyncControls";
 
 /**
@@ -47,8 +50,9 @@ import { VaultSyncControls } from "./VaultSyncControls";
  * different sizes, that a row grew when it was edited, and that the sync button
  * changed its own label while it worked. Hence:
  *
- * - one `DataSourceRow`, `minHeight` 96 with the sub-line, so two rows are always
- *   the same height whatever they contain;
+ * - one `DataSourceRow`: one line on a desktop, two on a phone, with the action
+ *   line reserved even when a row has no actions, so a mixed list always lines
+ *   up and a long account name truncates instead of pushing a control offscreen;
  * - the title is the source's name (Ente Auth, or whatever the user called it)
  *   and the line under it is the account or the code count — never the other way
  *   round;
@@ -135,7 +139,10 @@ const DataSourcesPage: React.FC = () => {
                             <Box sx={{ pb: 1.25 }}>
                                 <DataSourceEdit
                                     source="kv"
-                                    name={status?.displayName || t("aw_datasource_kv_name")}
+                                    name={
+                                        status?.displayName ||
+                                        t("aw_datasource_kv_name")
+                                    }
                                     iconId={icons.kv}
                                     onDone={() => setEditingVault(false)}
                                     onSaved={() => {
@@ -266,20 +273,39 @@ const DataSourceRow: React.FC<DataSourceRowProps> = ({
     <Stack
         data-testid="source-row"
         sx={(theme) => ({
-            px: 2,
-            // Fixed: a row with a one-word name and a row with a wrapped one are
-            // the same height, and opening the editor grows the card, not the row.
-            minHeight: 72,
+            position: "relative",
+            px: { xs: 1.5, sm: 2 },
+            // Phone rows use two lines (mark, name, status, pen / actions), so
+            // they need a little more height than the one-line desktop row. Every
+            // row reserves the action line, even the vault row with no actions,
+            // so a mixed list still lines up.
+            minHeight: { xs: 76, sm: 72 },
             justifyContent: "center",
-            borderBottom: "1px solid",
-            borderColor: "stroke.faint",
-            "&:last-of-type": { borderBottom: "none" },
-            ...theme.applyStyles("dark", { borderColor: "#2b2b2b" }),
+            // A border would add its own height to every row but the last, which
+            // is exactly how two rows that should match ended a pixel apart. The
+            // line is drawn on a pseudo-element, outside layout.
+            "&:not(:last-of-type)::after": {
+                content: '""',
+                position: "absolute",
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: "1px",
+                backgroundColor: "stroke.faint",
+                ...theme.applyStyles("dark", { backgroundColor: "#2b2b2b" }),
+            },
         })}
     >
         <Stack
             direction="row"
-            sx={{ gap: 1.5, alignItems: "center", minWidth: 0, py: 1.25 }}
+            sx={{
+                flexWrap: { xs: "wrap", sm: "nowrap" },
+                alignItems: "center",
+                columnGap: { xs: 1, sm: 1.5 },
+                rowGap: "2px",
+                minWidth: 0,
+                py: { xs: 0.5, sm: 1.25 },
+            }}
         >
             <DataSourceIcon source={source} markSrc={markSrc} />
             <Stack sx={{ flex: 1, minWidth: 0, gap: "2px" }}>
@@ -291,8 +317,32 @@ const DataSourceRow: React.FC<DataSourceRowProps> = ({
                 </Typography>
             </Stack>
             <SyncStatusBubble summary={summary} />
-            {trailing}
-            {onEdit && <DataSourceEditButton onClick={onEdit} />}
+            {onEdit && (
+                <Box
+                    sx={{
+                        display: "flex",
+                        flexShrink: 0,
+                        order: { xs: 2, sm: 3 },
+                    }}
+                >
+                    <DataSourceEditButton onClick={onEdit} />
+                </Box>
+            )}
+            {/* On a phone the row actions get their own line; the empty line is
+                still drawn for rows without actions so heights stay equal. */}
+            <Box
+                sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "flex-end",
+                    flexShrink: 0,
+                    order: { xs: 3, sm: 2 },
+                    flexBasis: { xs: "100%", sm: "auto" },
+                    minHeight: { xs: 30, sm: 0 },
+                }}
+            >
+                {trailing}
+            </Box>
         </Stack>
         {editor}
     </Stack>

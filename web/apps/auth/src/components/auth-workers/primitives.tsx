@@ -326,11 +326,16 @@ export const AppMenu: React.FC<AppMenuProps> = ({
                 onClose={close}
                 anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
                 transformOrigin={{ vertical: "top", horizontal: "right" }}
+                marginThreshold={8}
                 slotProps={{
                     paper: {
                         sx: (theme) => ({
                             mt: 1,
-                            minWidth: 208,
+                            minWidth: {
+                                xs: "min(208px, calc(100vw - 24px))",
+                                sm: 208,
+                            },
+                            maxWidth: "calc(100vw - 24px)",
                             borderRadius: "12px",
                             border: "1px solid",
                             borderColor: "stroke.faint",

@@ -1,7 +1,5 @@
 import VaultPage from "@/components/auth-workers/VaultPage";
-import {
-    setPendingPassword,
-} from "@/services/auth-workers/vault/vault-session";
+import { startSession } from "@/services/auth-workers/vault/vault-session";
 import React, { useEffect, useState } from "react";
 
 /**
@@ -24,20 +22,18 @@ const DemoVaultPage: React.FC = () => {
     useEffect(() => {
         if (!enabled) return;
         void (async () => {
-            const { installVaultDemo, demoVaultPassword } = await import(
-                "@/components/auth-workers/vault-demo"
-            );
+            const { installVaultDemo, demoVaultPassword } =
+                await import("@/components/auth-workers/vault-demo");
             await installVaultDemo();
             // The vault unlocks with the same password a visitor would type;
             // nothing here is a real credential.
-            setPendingPassword(demoVaultPassword);
+            startSession({ password: demoVaultPassword });
             // The screens read their language from the vault's settings record,
             // so it has to be unlocked (and its preferences applied) before the
             // first screen renders — the real app's order, arrived at the same
             // way: unlock, then read the account's preferences.
-            const { getUiSettings, prepareVault } = await import(
-                "@/services/auth-workers/vault/ui-session"
-            );
+            const { getUiSettings, prepareVault } =
+                await import("@/services/auth-workers/vault/ui-session");
             await prepareVault();
             const locale = getUiSettings().locale;
             if (locale) {

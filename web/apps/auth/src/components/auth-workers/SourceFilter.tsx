@@ -102,11 +102,16 @@ export const SourceFilter: React.FC<SourceFilterProps> = ({
                 onClose={() => setAnchorEl(null)}
                 anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
                 transformOrigin={{ vertical: "top", horizontal: "left" }}
+                marginThreshold={8}
                 slotProps={{
                     paper: {
                         sx: (theme) => ({
                             mt: 0.5,
-                            minWidth: 240,
+                            minWidth: {
+                                xs: "min(240px, calc(100vw - 24px))",
+                                sm: 240,
+                            },
+                            maxWidth: "calc(100vw - 24px)",
                             borderRadius: "12px",
                             border: "1px solid",
                             borderColor: "stroke.faint",

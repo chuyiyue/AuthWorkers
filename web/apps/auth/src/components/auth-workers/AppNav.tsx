@@ -7,16 +7,18 @@ import React, { useCallback } from "react";
 import { activeNavRoute, navDestinations, type AppRoute } from "./navigation";
 
 /**
- * The app's navigation, in one component for both form factors.
+ * The app's navigation, as a row under the header on screens wide enough to
+ * hold it.
  *
- * Desktop and mobile differ only in where the same row of entries is drawn
- * (top bar versus bottom bar) and in how much of it is labelled; the entries,
- * their order, their targets and the current-page highlight come from
- * `navigation.ts` once, so the two cannot drift apart.
+ * A phone gets no bottom bar: the four entries here were a second copy of the
+ * header menu, and the bar covered the bottom of every page. The header menu
+ * already carries data sources, export, about and sign-out, so the phone
+ * navigates from there and the content reaches the home indicator safely.
  *
- * It is rendered as a `nav` landmark with `aria-current="page"` on the active
- * entry, and every entry keeps a press state (`:active`) besides its hover
- * style, so a tap on a phone gives visible feedback before the route changes.
+ * The entries, their order, their targets and the current-page highlight come
+ * from `navigation.ts` once, so the bar and the menu cannot drift apart. It is
+ * rendered as a `nav` landmark with `aria-current="page"` on the active entry,
+ * and every entry keeps a press state (`:active`) besides its hover style.
  */
 export const AppNav: React.FC<{ pathname?: string }> = ({ pathname }) => {
     const router = useRouter();
@@ -31,72 +33,34 @@ export const AppNav: React.FC<{ pathname?: string }> = ({ pathname }) => {
     );
 
     return (
-        <>
-            {/* Desktop and tablet: a bar under the header. */}
-            <Stack
-                component="nav"
-                aria-label={t("aw_nav_label")}
-                direction="row"
-                sx={(theme) => ({
-                    display: { xs: "none", sm: "flex" },
-                    flexShrink: 0,
-                    justifyContent: "center",
-                    gap: 0.5,
-                    px: { sm: 3 },
-                    pb: 1,
-                    [theme.breakpoints.up("md")]: {
-                        justifyContent: "flex-start",
-                        mx: "auto",
-                        width: "100%",
-                        maxWidth: 1280,
-                    },
-                })}
-            >
-                {navDestinations.map((destination) => (
-                    <NavEntry
-                        key={destination.href}
-                        {...destination}
-                        selected={current === destination.href}
-                        onSelect={go}
-                    />
-                ))}
-            </Stack>
-            {/* Mobile: the same entries, as a bar docked at the bottom. */}
-            <Stack
-                component="nav"
-                aria-label={t("aw_nav_label")}
-                direction="row"
-                sx={(theme) => ({
-                    display: { xs: "flex", sm: "none" },
-                    position: "fixed",
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    zIndex: 15,
-                    justifyContent: "space-around",
-                    alignItems: "stretch",
-                    px: 1,
-                    pt: 0.75,
-                    pb: "calc(8px + env(safe-area-inset-bottom))",
-                    borderTop: "1px solid",
-                    borderColor: "stroke.faint",
-                    backgroundColor: "#fff",
-                    ...theme.applyStyles("dark", {
-                        backgroundColor: "#1b1b1b",
-                    }),
-                })}
-            >
-                {navDestinations.map((destination) => (
-                    <NavEntry
-                        key={destination.href}
-                        {...destination}
-                        selected={current === destination.href}
-                        onSelect={go}
-                        compact
-                    />
-                ))}
-            </Stack>
-        </>
+        <Stack
+            component="nav"
+            aria-label={t("aw_nav_label")}
+            direction="row"
+            sx={(theme) => ({
+                display: { xs: "none", sm: "flex" },
+                flexShrink: 0,
+                justifyContent: "center",
+                gap: 0.5,
+                px: { sm: 3 },
+                pb: 1,
+                [theme.breakpoints.up("md")]: {
+                    justifyContent: "flex-start",
+                    mx: "auto",
+                    width: "100%",
+                    maxWidth: 1280,
+                },
+            })}
+        >
+            {navDestinations.map((destination) => (
+                <NavEntry
+                    key={destination.href}
+                    {...destination}
+                    selected={current === destination.href}
+                    onSelect={go}
+                />
+            ))}
+        </Stack>
     );
 };
 
@@ -106,8 +70,6 @@ interface NavEntryProps {
     icon: typeof import("@hugeicons/core-free-icons").ShieldKeyIcon;
     selected: boolean;
     onSelect: (href: AppRoute) => void;
-    /** Bottom-bar shape: icon above a small label. */
-    compact?: boolean;
 }
 
 const NavEntry: React.FC<NavEntryProps> = ({
@@ -116,7 +78,6 @@ const NavEntry: React.FC<NavEntryProps> = ({
     icon,
     selected,
     onSelect,
-    compact,
 }) => {
     const label = t(labelKey);
     return (
@@ -128,12 +89,12 @@ const NavEntry: React.FC<NavEntryProps> = ({
             onClick={() => onSelect(href)}
             sx={(theme) => ({
                 minWidth: 0,
-                flex: compact ? 1 : "0 0 auto",
-                height: compact ? 52 : 38,
-                px: compact ? 0.5 : 1.25,
+                flex: "0 0 auto",
+                height: 38,
+                px: 1.25,
                 py: 0,
-                gap: compact ? 0.25 : 0.75,
-                flexDirection: compact ? "column" : "row",
+                gap: 0.75,
+                flexDirection: "row",
                 borderRadius: "10px",
                 fontSize: 13,
                 fontWeight: 700,
@@ -178,14 +139,14 @@ const NavEntry: React.FC<NavEntryProps> = ({
             <Box sx={{ display: "flex" }}>
                 <HugeiconsIcon
                     icon={icon}
-                    size={compact ? 20 : 17}
+                    size={17}
                     strokeWidth={selected ? 2.2 : 1.8}
                 />
             </Box>
             <Typography
                 component="span"
                 sx={{
-                    fontSize: compact ? 10.5 : 13,
+                    fontSize: 13,
                     fontWeight: 700,
                     lineHeight: "14px",
                     whiteSpace: "nowrap",
