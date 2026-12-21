@@ -46,7 +46,8 @@ import { t } from "i18next";
 import { useRouter } from "next/router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { groundDark, groundLight } from "../AuthLayout";
-import { appBrandName } from "./brand";
+import { BrandLogo } from "./BrandLogo";
+import { BrandWordmark } from "./BrandWordmark";
 import { TagChip } from "./DataSourceIdentity";
 import { SettingsMenu } from "./primitives";
 import { useAdminLogout } from "./session";
@@ -621,20 +622,10 @@ const VaultToolbar: React.FC<{
                 py: { xs: 1.5, sm: 2 },
             }}
         >
-            <Box
-                component="img"
-                src="/images/app-icons/auth-workers.svg"
-                alt=""
-                draggable={false}
-                sx={{ width: 30, height: 30, flexShrink: 0 }}
-            />
-            <Typography
-                component="h1"
-                sx={{ flex: 1, fontSize: 16, fontWeight: 700 }}
-                noWrap
-            >
-                {appBrandName}
-            </Typography>
+            <BrandLogo size={30} />
+            <Box component="h1" sx={{ display: "flex", flex: 1, m: 0 }}>
+                <BrandWordmark />
+            </Box>
             <FocusVisibleButton
                 color="primary"
                 aria-label={t("aw_vault_add_action")}
