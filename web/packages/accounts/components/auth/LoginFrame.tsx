@@ -49,10 +49,14 @@ export function LoginFrame({
 }
 
 const Root = styled("div")({
+    // Fills the page it is placed in (the shell that owns the viewport height),
+    // instead of asking for a viewport of its own. `align-self: stretch` keeps
+    // the browser from shrinking it to its minimum width when the shell centres
+    // its content, which would collapse the form to zero width.
     width: "100%",
-    // Leave room for the desktop app's titlebar, which Photos renders above
-    // the page with the same height (and which is 0 on the web).
-    minHeight: "calc(100svh - env(titlebar-area-height, 0px))",
+    alignSelf: "stretch",
+    flex: 1,
+    minHeight: 0,
     display: "flex",
     flexDirection: "column",
 });
