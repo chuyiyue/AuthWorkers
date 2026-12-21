@@ -96,7 +96,7 @@ const EnteSource: React.FC<{
     const status = working
         ? t("aw_vault_sync_running")
         : state?.status === "expired" || state?.status === "revoked"
-          ? t("aw_vault_rebind")
+          ? t("aw_vault_sync_expired")
           : failed
             ? t("aw_vault_sync_vault_error")
             : failure?.kind === "http"

@@ -244,3 +244,33 @@ test("old target requests confirmation and queues confirmed trash with flags off
     expect(f.write).not.toHaveBeenCalled();
     expect(f.kv.size).toBe(1);
 });
+
+test("counts only applied Ente changes in the four result categories", async () => {
+    const f = fixture(false);
+    f.remote("updated", "Before");
+    f.remote("deleted", "Before");
+    f.remote("trashed", "Before");
+    expect((await f.syncNow()).counts).toEqual({
+        added: 3,
+        updated: 0,
+        deleted: 0,
+        trashed: 0,
+    });
+    f.remote("added", "New");
+    f.remote("updated", "After");
+    f.remote("trashed", "In trash", true);
+    f.ente.set("deleted", { id: "deleted", version: 10, deleted: true });
+    f.ente.set("unmapped", { id: "unmapped", version: 11, deleted: true });
+    expect((await f.syncNow()).counts).toEqual({
+        added: 1,
+        updated: 1,
+        deleted: 1,
+        trashed: 1,
+    });
+    expect((await f.syncNow()).counts).toEqual({
+        added: 0,
+        updated: 0,
+        deleted: 0,
+        trashed: 0,
+    });
+});
