@@ -1,6 +1,9 @@
+import { pinLength } from "@/services/auth-workers/vault/pin";
 import {
     createVaultWithPassword,
     unlockWithPassword,
+    unlockWithPinCode,
+    type PinFailure,
     type VaultFailure,
 } from "@/services/auth-workers/vault/ui-session";
 import { LockPasswordIcon, ShieldKeyIcon } from "@hugeicons/core-free-icons";
@@ -38,14 +41,57 @@ const failureMessage = (failure: VaultFailure) => {
     }
 };
 
+/** A 6-digit PIN, or the master password. The PIN is offered, never forced. */
 export const VaultLocked: React.FC<{
     /** The login screen handed over a password the vault refused. */
     warnVaultPasswordDiffers: boolean;
+    /** This device has a PIN record and was not locked by hand. */
+    pinAvailable?: boolean;
+    /** Set when the vault was locked by hand: only the password opens it. */
+    masterOnly?: boolean;
     onUnlocked: () => void;
-}> = ({ warnVaultPasswordDiffers, onUnlocked }) => {
+}> = ({
+    warnVaultPasswordDiffers,
+    pinAvailable = false,
+    masterOnly = false,
+    onUnlocked,
+}) => {
     const [password, setPassword] = useState("");
     const [busy, setBusy] = useState(false);
     const [failure, setFailure] = useState<VaultFailure>();
+    const [withPin, setWithPin] = useState(pinAvailable && !masterOnly);
+    const [pin, setPin] = useState("");
+    const [pinFailure, setPinFailure] = useState<PinFailure>();
+    const [attemptsLeft, setAttemptsLeft] = useState<number | undefined>(
+        undefined,
+    );
+    const [lockedUntil, setLockedUntil] = useState<number | undefined>(
+        undefined,
+    );
+
+    const submitPin = useCallback(async () => {
+        if (pin.length < pinLength.min || busy) return;
+        setBusy(true);
+        setPinFailure(undefined);
+        try {
+            const result = await unlockWithPinCode(pin);
+            setPin("");
+            if (result.ok) {
+                onUnlocked();
+                return;
+            }
+            setPinFailure(result.failure);
+            setAttemptsLeft(result.attemptsRemaining);
+            setLockedUntil(result.lockedUntil);
+            if (result.failure == "master_required") setWithPin(false);
+        } catch (e) {
+            log.error("PIN unlock threw", e);
+            setPin("");
+            setPinFailure("unknown");
+        } finally {
+            setBusy(false);
+        }
+    }, [busy, onUnlocked, pin]);
 
     const submit = useCallback(async () => {
         if (!password || busy) return;
@@ -69,23 +115,98 @@ export const VaultLocked: React.FC<{
         }
     }, [busy, onUnlocked, password]);
 
+    if (withPin && !lockedUntil)
+        return (
+            <UnlockCard
+                icon={LockPasswordIcon}
+                title={t("aw_vault_locked_title")}
+                body={t("aw_vault_pin_unlock_body")}
+                hint={t("aw_vault_pin_unlock_hint")}
+                pinMode
+                footer={pinFailureText(pinFailure, attemptsLeft)}
+                {...{ password: pin, busy }}
+                setPassword={(value) => setPin(digitsOnly(value))}
+                failure={pinFailure == "invalid" ? "invalid" : undefined}
+                pinFailure={pinFailure}
+                submitLabel={t("aw_vault_pin_unlock_submit")}
+                submittingLabel={t("aw_vault_unlock_submitting")}
+                onSubmit={() => void submitPin()}
+                altLabel={t("aw_vault_pin_use_password")}
+                onAlt={() => {
+                    setPin("");
+                    setPinFailure(undefined);
+                    setWithPin(false);
+                }}
+            />
+        );
+
     return (
         <UnlockCard
             icon={LockPasswordIcon}
             title={t("aw_vault_locked_title")}
-            body={t("aw_vault_locked_body")}
-            hint={t("aw_vault_locked_hint")}
+            body={
+                masterOnly
+                    ? t("aw_vault_locked_body_manual")
+                    : t("aw_vault_locked_body")
+            }
+            hint={
+                masterOnly
+                    ? t("aw_vault_locked_hint_manual")
+                    : warnVaultPasswordDiffers
+                      ? t("aw_vault_locked_hint")
+                      : t("aw_vault_locked_hint")
+            }
             footer={
-                warnVaultPasswordDiffers
-                    ? t("aw_vault_password_differs")
-                    : undefined
+                lockedUntil
+                    ? t("aw_vault_pin_locked_until", {
+                          time: new Date(lockedUntil).toLocaleTimeString(),
+                      })
+                    : warnVaultPasswordDiffers
+                      ? t("aw_vault_password_differs")
+                      : undefined
             }
             {...{ password, setPassword, busy, failure }}
             submitLabel={t("aw_vault_unlock_submit")}
             submittingLabel={t("aw_vault_unlock_submitting")}
             onSubmit={() => void submit()}
+            altLabel={
+                pinAvailable && !masterOnly
+                    ? t("aw_vault_pin_use_pin")
+                    : undefined
+            }
+            onAlt={() => {
+                setWithPin(true);
+                setLockedUntil(undefined);
+            }}
         />
     );
+};
+
+const digitsOnly = (value: string) => value.replace(/\D/gu, "");
+
+const pinFailureText = (
+    failure: PinFailure | undefined,
+    attemptsLeft: number | undefined,
+) => {
+    switch (failure) {
+        case "invalid":
+            return attemptsLeft === undefined
+                ? t("aw_vault_pin_invalid")
+                : t("aw_vault_pin_invalid_left", { count: attemptsLeft });
+        case "locked":
+            return t("aw_vault_pin_locked");
+        case "master_required":
+            return t("aw_vault_pin_needs_password");
+        case "network":
+            return t("aw_vault_error_network");
+        case "format":
+            return t("aw_vault_pin_format", {
+                min: pinLength.min,
+                max: pinLength.max,
+            });
+        default:
+            return undefined;
+    }
 };
 
 export const VaultNotInitialized: React.FC<{
@@ -149,6 +270,12 @@ interface UnlockCardProps {
     allowEmpty?: boolean;
     submittingLabel: string;
     onSubmit: () => void;
+    /** Renders a numeric field and hides the password affordances. */
+    pinMode?: boolean;
+    pinFailure?: PinFailure;
+    /** Optional second path, e.g. "use the PIN instead". */
+    altLabel?: string;
+    onAlt?: () => void;
 }
 
 const UnlockCard: React.FC<UnlockCardProps> = ({
@@ -166,6 +293,10 @@ const UnlockCard: React.FC<UnlockCardProps> = ({
     allowEmpty = false,
     submittingLabel,
     onSubmit,
+    pinMode = false,
+    pinFailure,
+    altLabel,
+    onAlt,
 }) => (
     <Stack
         component="form"
@@ -250,15 +381,32 @@ const UnlockCard: React.FC<UnlockCardProps> = ({
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            label={t("aw_vault_password_label")}
+            label={
+                pinMode ? t("aw_vault_pin_label") : t("aw_vault_password_label")
+            }
             size="small"
             fullWidth
             autoFocus
-            autoComplete="current-password"
-            disabled={busy}
-            error={!!failure}
-            helperText={failure ? failureMessage(failure) : undefined}
-            slotProps={{ inputLabel: { shrink: true } }}
+            autoComplete={pinMode ? "off" : "current-password"}
+            disabled={busy || (!pinMode && pinFailure == "locked")}
+            error={!!failure || !!pinFailure}
+            helperText={
+                failure
+                    ? failureMessage(failure)
+                    : pinMode && pinFailure
+                      ? pinFailureText(pinFailure, undefined)
+                      : undefined
+            }
+            slotProps={{
+                htmlInput: pinMode
+                    ? {
+                          inputMode: "numeric",
+                          maxLength: pinLength.max,
+                          pattern: "[0-9]*",
+                      }
+                    : {},
+                inputLabel: { shrink: true },
+            }}
             sx={{
                 "& .MuiFormHelperText-root": {
                     mx: 0,
@@ -277,6 +425,33 @@ const UnlockCard: React.FC<UnlockCardProps> = ({
         >
             {busy ? submittingLabel : submitLabel}
         </FocusVisibleButton>
+
+        {altLabel && onAlt && (
+            <Box
+                component="button"
+                type="button"
+                onClick={onAlt}
+                disabled={busy}
+                sx={{
+                    border: "none",
+                    background: "transparent",
+                    font: "inherit",
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                    color: "accent.main",
+                    cursor: "pointer",
+                    p: 0,
+                    textAlign: "center",
+                    "&:focus-visible": {
+                        outline: "2px solid",
+                        outlineColor: "accent.main",
+                        outlineOffset: 2,
+                    },
+                }}
+            >
+                {altLabel}
+            </Box>
+        )}
 
         {footer && (
             <Typography

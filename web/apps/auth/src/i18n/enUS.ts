@@ -20,10 +20,45 @@ export const enUS = {
         "KV and Ente Cloud work independently. KV keeps a complete backup of synced codes by account",
     aw_ente_back: "Back",
     aw_ente_passkey_title: "This account requires a passkey",
+    aw_ente_passkey_for: "Passkey for {{email}}",
     aw_ente_passkey_body:
-        "Passkey verification hands off to Ente Accounts and calls back to this domain, which is not on its allowed callback list, so it is not supported here",
+        "Ente Accounts verifies passkeys on its own domain and only calls back to Ente addresses, so this site reads the result by polling instead of receiving a callback",
     aw_ente_passkey_reason:
-        "To continue, turn off passkeys for this account in the Ente app and try again",
+        "Ente will not call this site back, so the passkey step cannot complete here",
+    aw_ente_passkey_handoff_title: "Verify the passkey with Ente",
+    aw_ente_passkey_handoff_for: "Passkey for {{email}}",
+    aw_ente_passkey_handoff_subtitle: "The passkey step happens on the Ente site",
+    aw_ente_passkey_handoff_why:
+        "The Ente Accounts page runs the passkey check on its own domain and this site reads the result back every few seconds, the same way the Ente Auth browser extension signs in. No token passes through a URL",
+    aw_ente_passkey_status_waiting: "Waiting for the Ente site",
+    aw_ente_passkey_status_checking: "Checking the result",
+    aw_ente_passkey_status_pending: "Not verified yet",
+    aw_ente_passkey_status_auto:
+        "Finish the passkey prompt in the Ente tab, this screen updates by itself",
+    aw_ente_passkey_status_pending_hint: "If the Ente tab is gone, reopen it or check the result again",
+    aw_ente_passkey_check: "Check the result",
+    aw_ente_passkey_reopen: "Open the Ente passkey page again",
+    aw_ente_passkey_alternatives: "If the passkey does not work",
+    aw_ente_passkey_recovery: "Use the recovery key",
+    aw_ente_passkey_recovery_hint:
+        "The recovery key verifies the second factor on the Ente site without a passkey; use Recover account on that page if you have it",
+    aw_ente_passkey_copy_link: "Copy the Ente link",
+    aw_ente_passkey_copied: "Copied",
+    aw_ente_passkey_copy_failed: "Could not copy here, use the Ente link instead",
+    aw_ente_passkey_opened: "Ente page opened in a new tab",
+    aw_ente_passkey_change_email: "Use another account",
+    aw_ente_passkey_other_account: "Use another account",
+    aw_ente_passkey_expired: "Start over",
+    aw_ente_passkey_no_accounts_url:
+        "This browser did not keep the Ente session. Start the sign-in again from the Ente site",
+    aw_ente_passkey_option_recover_title: "Verify with the recovery key",
+    aw_ente_passkey_option_recover_body:
+        "On the Ente site, Recover account accepts the recovery key for this passkey second factor",
+    aw_ente_passkey_option_recover_action: "Open the Ente recovery step",
+    aw_ente_passkey_option_web_title: "Sign in on the Ente Auth web app",
+    aw_ente_passkey_option_web_body:
+        "The official Ente Auth web app completes the passkey step on its own domain; sign in there, then open this list with the same account",
+    aw_ente_passkey_option_web_action: "Open the Ente Auth web app",
     aw_welcome_signed_in_as: "Signed in as {{username}}",
     aw_welcome_version: "Version {{version}}",
     aw_entry_ente_title: "Link Ente Cloud",

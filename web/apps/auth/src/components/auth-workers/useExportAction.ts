@@ -15,6 +15,7 @@ import {
     failureMessage,
     formatDisabledReason,
     formatLabelKey,
+    loadCrossOriginPasskeyEnabled,
     scopedFormat,
     type ExportCapabilities,
     type ExportFormatID,
@@ -23,6 +24,7 @@ import {
 import type { ExportSourceReading } from "./export-sources";
 import type { ActionStatus } from "./ExportControls";
 import { minBackupPasswordLength } from "./password-strength";
+import { useEffect } from "react";
 
 /**
  * Reader for the Worker's `/config` capability snapshot.
@@ -284,5 +286,18 @@ export const useFormatRows = (capabilities: ExportCapabilities) =>
             })),
         [capabilities],
     );
+
+/**
+ * Whether the passkey second factor may use the polling hand-off. Starts at
+ * `false` until `/config` says otherwise, so the conservative screen paints
+ * first instead of being swapped in later.
+ */
+export const useExportCapabilities = () => {
+    const [enteCrossOriginPasskey, setEnteCrossOriginPasskey] = useState(false);
+    useEffect(() => {
+        void loadCrossOriginPasskeyEnabled().then(setEnteCrossOriginPasskey);
+    }, []);
+    return { enteCrossOriginPasskey };
+};
 
 export { loadCapabilities };

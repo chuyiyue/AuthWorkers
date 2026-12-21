@@ -204,6 +204,32 @@ export const loadExportCapabilities = async (): Promise<ExportCapabilities> => {
     }
 };
 
+/**
+ * The Worker's `enteCrossOriginPasskey` flag, read on its own because the email
+ * verification step needs it before any export screen exists.
+ *
+ * On: the passkey hand-off polls Ente Accounts rather than expecting a callback
+ * on this origin. Off, or unreadable: the hand-off screen explains that the
+ * callback is refused, which is where a deployment stands until the polling
+ * branch has been accepted on a real account.
+ */
+export const loadCrossOriginPasskeyEnabled = async (): Promise<boolean> => {
+    try {
+        const response = await fetch("/api/v1/config", {
+            credentials: "same-origin",
+            cache: "no-store",
+            headers: { Accept: "application/json" },
+        });
+        if (!response.ok) return false;
+        const body = (await response.json()) as {
+            data?: { capabilities?: Record<string, { enabled?: boolean }> };
+        };
+        return !!body.data?.capabilities?.enteCrossOriginPasskey?.enabled;
+    } catch {
+        return false;
+    }
+};
+
 /** Whether the format needs a backup password before it can be written. */
 export const needsPassword = (id: ExportFormatID) =>
     id == "authbackup" || id == "ente-encrypted";

@@ -12,6 +12,11 @@ import React from "react";
 import { AuthWorkersCard } from "./primitives";
 import { useAdminSession } from "./session";
 import { SettingsShell } from "./SettingsShell";
+import {
+    LockPolicySettings,
+    VaultPasswordSettings,
+    VaultPinSettings,
+} from "./VaultSecuritySettings";
 
 /**
  * Settings hub for the signed-in app. Every destination is reachable from here,
@@ -25,6 +30,11 @@ const SettingsPage: React.FC = () => {
 
     return (
         <SettingsShell title={t("settings")} backTo="/vault">
+            {/* The vault's own settings sit first: they are what a signed-in
+                user looks for on this screen. */}
+            <LockPolicySettings />
+            <VaultPinSettings />
+            <VaultPasswordSettings />
             <AuthWorkersCard sx={{ p: 0, overflow: "hidden" }}>
                 <Stack>
                     <SettingsLink

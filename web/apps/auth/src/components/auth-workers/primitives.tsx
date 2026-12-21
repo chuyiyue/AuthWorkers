@@ -1,5 +1,6 @@
 import {
     InformationCircleIcon,
+    LockKeyholeIcon,
     Logout03Icon,
     MoreVerticalIcon,
     Settings01Icon,
@@ -19,6 +20,39 @@ import {
 import { FocusVisibleButton } from "ente-base/components/mui/FocusVisibleButton";
 import { t } from "i18next";
 import React, { useState } from "react";
+
+/**
+ * Heading for one settings section: a mark, the name, and the ⓘ that holds the
+ * explanation too long to sit under the control.
+ */
+export const SettingsSectionTitle: React.FC<{
+    icon: typeof InformationCircleIcon;
+    title: string;
+    hint?: string;
+}> = ({ icon, title, hint }) => (
+    <Stack direction="row" sx={{ gap: 1, alignItems: "center" }}>
+        <Box
+            aria-hidden
+            sx={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: 28,
+                height: 28,
+                flexShrink: 0,
+                borderRadius: "8px",
+                color: "accent.main",
+                backgroundColor: "rgba(150, 16, 214, 0.09)",
+            }}
+        >
+            <HugeiconsIcon icon={icon} size={16} strokeWidth={1.8} />
+        </Box>
+        <Typography sx={{ fontSize: 13.5, fontWeight: 700 }}>
+            {title}
+        </Typography>
+        {hint && <InfoHint text={hint} />}
+    </Stack>
+);
 
 /**
  * Explanatory copy that does not deserve permanent screen space. Rendered as a
@@ -227,6 +261,8 @@ const menuItemSx = {
 interface SettingsMenuProps {
     onSettings: () => void;
     onLogout: () => void;
+    /** Present only when the vault is open and can be locked by hand. */
+    onLock?: () => void;
 }
 
 /**
@@ -236,6 +272,7 @@ interface SettingsMenuProps {
 export const SettingsMenu: React.FC<SettingsMenuProps> = ({
     onSettings,
     onLogout,
+    onLock,
 }) => {
     const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
 
@@ -296,6 +333,16 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                     />
                     {t("settings")}
                 </MenuItem>
+                {onLock && (
+                    <MenuItem onClick={run(onLock)} sx={menuItemSx}>
+                        <HugeiconsIcon
+                            icon={LockKeyholeIcon}
+                            size={18}
+                            strokeWidth={1.8}
+                        />
+                        {t("aw_vault_lock_now")}
+                    </MenuItem>
+                )}
                 <Divider sx={{ my: "4px !important" }} />
                 <MenuItem
                     onClick={run(onLogout)}
