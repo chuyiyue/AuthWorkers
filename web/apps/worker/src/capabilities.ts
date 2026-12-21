@@ -1,0 +1,85 @@
+/**
+ * Capability flags for the v0.1 scaffold.
+ *
+ * Every flag is hard-coded to `false` here and can only be enabled by editing
+ * this file. There is deliberately no environment, KV or request-based override:
+ * a flag flips only inside a reviewed change that also records the acceptance
+ * evidence for its `enableWhen` condition. See `docs/upstream-audit.md`
+ * ("阻塞和默认关闭能力") for the source table.
+ */
+
+export interface CapabilityFlag {
+    enabled: boolean;
+    enableWhen: string;
+}
+
+export type CapabilityFlags = Record<string, CapabilityFlag>;
+
+const allDisabled = {
+    enabled: false,
+} as const;
+
+/**
+ * Declaration order matches the table in `docs/upstream-audit.md`. Grouped
+ * entries in that table are listed here as separate flags so that each one can
+ * be enabled independently.
+ */
+export const capabilities: CapabilityFlags = {
+    workersStaticAssetsVerified: {
+        ...allDisabled,
+        enableWhen: "完成原版构建并验证本地 Workers 的静态路由和 WASM。",
+    },
+    enteCloudCustomOrigin: {
+        ...allDisabled,
+        enableWhen: "用 https://auth.oonn.me 验证浏览器 CORS 和官方的认证回调。",
+    },
+    enteCloudRead: {
+        ...allDisabled,
+        enableWhen:
+            "使用专用测试账号验证官方二次验证、解密一致性、多页及删除。",
+    },
+    enteIncrementalSync: {
+        ...allDisabled,
+        enableWhen: "使用专用测试账号验证增量重试与一致性。",
+    },
+    enteSessionRefresh: {
+        ...allDisabled,
+        enableWhen: "确认上游提供续期契约并验证失效行为。",
+    },
+    enteWrite: {
+        ...allDisabled,
+        enableWhen: "完成双向互操作验收。",
+    },
+    enteDelete: {
+        ...allDisabled,
+        enableWhen: "完成删除验收。",
+    },
+    enteCrossOriginPasskey: {
+        ...allDisabled,
+        enableWhen: "确认官方支持回调与 RP 配置，并完成真实浏览器二次验证。",
+    },
+    enteSelfHosted: {
+        ...allDisabled,
+        enableWhen: "验证指定 Museum/Accounts 版本、端点、CORS、回调和解密。",
+    },
+    steamOtp: {
+        ...allDisabled,
+        enableWhen: "使用官方客户端与合成测试条目验证参数及验证码一致。",
+    },
+    enteOfficialExport: {
+        ...allDisabled,
+        enableWhen: "验证明文及加密导出往返。",
+    },
+    enteCompleteExport: {
+        ...allDisabled,
+        enableWhen: "核对回收站、损坏条目及全量覆盖。",
+    },
+};
+
+/**
+ * Returns a detached copy so a caller can never mutate the module-level flags.
+ */
+export const snapshotCapabilities = (): CapabilityFlags =>
+    Object.fromEntries(
+        Object.entries(capabilities).map(([name, flag]) => [name, { ...flag }]),
+    );
