@@ -1,25 +1,55 @@
-import type { EnteBinding } from "./ente-session-storage";
-import type { EnteRestoration, createEnteSessionStore } from "./ente-sessions";
+import {
+    decryptTorig,
+    deriveAccountKey,
+    deviceId as deriveDeviceId,
+    deviceMarker,
+    encryptTorig,
+    freshAccountKdf,
+    torigLabel,
+} from "./account-key";
+import { forgetDevice, purgeLegacyVaultStorage } from "./device-storage";
 import {
     createVaultEnvelope,
     decryptEntry,
     encryptEntry,
+    rewrapVaultEnvelope,
     unwrapVaultKey,
 } from "./crypto";
+import type { EnteBinding } from "./ente-session-storage";
+import type { EnteRestoration, createEnteSessionStore } from "./ente-sessions";
 import { normalizeOtp } from "./otp";
+import {
+    createPinBox,
+    derivePinKey,
+    freshPinKdf,
+    isPinFormat,
+    openPinBox,
+    pinTag,
+    type PinTagLabels,
+} from "./pin";
 import {
     LOCAL_SOURCE_ID,
     MAX_BATCH,
+    normalizeLockPolicy,
+    PIN_MAX_ITERATIONS,
+    PIN_MIN_ITERATIONS,
     type EnteDetachChoice,
     type EnteProvider,
     type VaultEntry,
+    type VaultEnvelope,
+    type VaultLockPolicy,
     type VaultOtp,
+    type VaultPinBox,
     type VaultProvider,
+    type VaultRuntimeState,
 } from "./types";
+import { isLockedOut, policyDeadline } from "./unlock-policy";
 import { vaultApi } from "./vault-api";
 
 interface UnlockedVault {
     abort: AbortController;
+    /** The envelope this session unwrapped, needed for a rewrap. */
+    envelope: VaultEnvelope;
     enteSessions?: Promise<ReturnType<typeof createEnteSessionStore>>;
     restoration?: Promise<Record<string, EnteRestoration>>;
     providers: Map<string, VaultProvider>;
@@ -28,10 +58,265 @@ interface UnlockedVault {
     entries: Map<string, { entry: VaultEntry; revision: number }>;
 }
 
+/**
+ * The vault password, in memory only.
+ *
+ * It is the one secret this tab holds between calls. The vault keys everything
+ * that is not the data key off it — the account key, the device name, the PIN
+ * treats it as the root — and this browser stores none of it, so the password
+ * arrives from the login screen (or from the session endpoint, when the page
+ * offers it back) and is dropped when the session ends. A fresh page load has
+ * none, which is why a reload asks for the master password and a route change
+ * does not.
+ */
+let vaultPassword: string | undefined;
+
+/**
+ * Every credit the login screen has already proved this page load. Changing the
+ * vault password starts a fresh verification, so the vault may hold a different
+ * password from the administrator one.
+ */
+const verifiedPasswords: string[] = [];
+
+/**
+ * The account kdf is public and shared, and it has to be *stable*: the device
+ * name is derived from it, so a different salt on the next page load would name
+ * a different browser and lose the PIN. It is a fixed, well-known salt on
+ * purpose — it is not there to slow anyone down, the password's own entropy and
+ * the PBKDF2 work factor are, and the value has to survive a reload with nothing
+ * stored in the browser.
+ */
+let accountKdf = freshAccountKdf();
+
+/**
+ * Adopts the kdf the Worker reports. The Worker hands back the one it stored on
+ * the first login, so an older browser and a newer one agree on the names.
+ */
+export function adoptAccountKdf(kdf: { salt: string; iterations: number }) {
+    if (typeof kdf.salt === "string" && Number.isSafeInteger(kdf.iterations))
+        accountKdf = { salt: kdf.salt, iterations: kdf.iterations };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Identity                                                                   */
+/* -------------------------------------------------------------------------- */
+
+/** The account key for the password held in memory, if there is one. */
+async function currentAccountKey() {
+    if (!vaultPassword) return undefined;
+    return await deriveAccountKey(vaultPassword, accountKdf);
+}
+
+/**
+ * The device id is derived from the account, so a browser with no password in
+ * memory can still be told what KV knows about it. It is only a name: the
+ * routes that hand out ciphertext also want the account proof.
+ */
+async function currentDeviceId() {
+    const key = await currentAccountKey();
+    return key ? await deriveDeviceId(key) : undefined;
+}
+
+/* -------------------------------------------------------------------------- */
+/* The vault, once open                                                       */
+/* -------------------------------------------------------------------------- */
+
 let active: UnlockedVault | undefined;
 let pendingPassword: string | undefined;
 let generation = 0;
 let mutating = false;
+
+/**
+ * Why the vault is locked, which decides what can open it again.
+ *
+ * - `session`: fresh page load or a session that ended. A PIN may unlock it.
+ * - `idle` / `hidden`: the lock policy fired. A PIN may unlock it.
+ * - `manual`: the user pressed lock. Only the master password may unlock it,
+ *   because that is what an explicit lock has to mean.
+ */
+export type LockReason = "session" | "idle" | "hidden" | "manual";
+
+let lockReason: LockReason = "session";
+/**
+ * When this tab last interacted, and when it confirms the vault was opened.
+ * Both feed the idle rule; neither is a secret, so neither needs storage, and
+ * the Worker's `lockAt` still wins when the tab was asleep.
+ */
+let lastActivityAt = Date.now();
+let openedAt = Date.now();
+let idleTimer: ReturnType<typeof setTimeout> | undefined;
+let listeners: [string, () => void][] | undefined;
+const lockListeners = new Set<() => void>();
+
+export const whyLocked = () => lockReason;
+
+const notifyLock = () => {
+    for (const listener of lockListeners) listener();
+};
+
+/** Fires when the vault locks itself, so the screens can re-render. */
+export function subscribeToLock(listener: () => void) {
+    lockListeners.add(listener);
+    return () => {
+        lockListeners.delete(listener);
+    };
+}
+
+/**
+ * The password this tab can use without asking: the vault password while it is
+ * open, otherwise the administrator password. `pendingPassword` is what the
+ * login screen handed over for a vault that refused it.
+ */
+const usablePassword = () =>
+    verifiedPasswords.at(-1) ?? vaultPassword ?? pendingPassword;
+
+/**
+ * Called when the login screen receives a password. Stores it for the page
+ * load only, so the vault can be opened without a second prompt, and drops any
+ * state from a previous sign-in.
+ */
+export function startSession({ password }: { password?: string } = {}) {
+    purgeLegacyVaultStorage();
+    adoptVaultPassword(password);
+    verifiedPasswords.length = 0;
+    if (password) verifiedPasswords.push(password);
+    lock("session");
+    // A new sign-in starts a new clock: the previous session's deadline must not
+    // decide when this one ends.
+    openedAt = Date.now();
+    lastActivityAt = openedAt;
+}
+
+/** The password this page still holds, offered as proof to the session route. */
+export const heldVaultPassword = () => vaultPassword;
+
+/** The password the session endpoint handed over, kept for this page load. */
+export function adoptVaultPassword(password: string | undefined) {
+    vaultPassword = password;
+    if (password) rememberVerifiedPassword(password);
+}
+
+/** Sign-out: forget the password and the browser's PIN identity. */
+export function endSession() {
+    stopIdleWatch();
+    lock("manual");
+    vaultPassword = undefined;
+    pendingPassword = undefined;
+    verifiedPasswords.length = 0;
+    forgetDevice();
+}
+
+const stopIdleWatch = () => {
+    if (idleTimer !== undefined) clearTimeout(idleTimer);
+    idleTimer = undefined;
+    if (listeners) {
+        for (const [type, listener] of listeners)
+            window.removeEventListener(type, listener);
+    }
+    listeners = undefined;
+};
+
+export const markActivity = () => {
+    lastActivityAt = Date.now();
+    scheduleIdleLock();
+};
+
+/**
+ * The idle rule, as configured for the account. The Worker also publishes a
+ * `lockAt`; the timer is only the tab's own copy of the same deadline so the
+ * vault closes on time rather than on the next request.
+ */
+function scheduleIdleLock() {
+    if (idleTimer !== undefined) clearTimeout(idleTimer);
+    idleTimer = undefined;
+    if (!active) return;
+    const policy = lockPolicy();
+    if (!policy.idleMinutes) return;
+    const deadline = policyDeadline(policy, Math.max(openedAt, lastActivityAt));
+    if (deadline === undefined) return;
+    idleTimer = setTimeout(
+        () => {
+            if (!lockedByPolicyNow()) {
+                scheduleIdleLock();
+                return;
+            }
+            void lockForReason("idle");
+        },
+        Math.max(0, deadline - Date.now()),
+    );
+}
+
+const lockedByPolicyNow = () =>
+    isLockedOut(lockPolicy(), {
+        openedAt,
+        lastActivityAt,
+        now: Date.now(),
+        ...(lockAtHint !== undefined && { lockAt: lockAtHint }),
+    });
+
+/**
+ * The Worker's deadline for this browser, refreshed whenever the vault opens or
+ * the state is fetched. `undefined` means the tab has no value yet.
+ */
+let lockAtHint: number | undefined;
+
+/**
+ * Watches interaction and tab visibility for the two optional rules. Installed
+ * once per unlock; `lock()` removes it, so a locked vault costs nothing.
+ */
+function startAutoLock() {
+    stopIdleWatch();
+    const activity = [
+        "pointerdown",
+        "keydown",
+        "touchstart",
+        "wheel",
+        "focus",
+    ];
+    listeners = activity.map((type): [string, () => void] => [
+        type,
+        () => markActivity(),
+    ]);
+    for (const [type, listener] of listeners)
+        window.addEventListener(type, listener, { passive: true });
+    scheduleIdleLock();
+}
+
+export const currentActivity = () => lastActivityAt;
+
+/** Applies the policy now: used on visibility change and after settings change. */
+export async function applyLockPolicy() {
+    if (!active) return;
+    const policy = lockPolicy();
+    if (policy.lockOnHidden && document.visibilityState === "hidden") {
+        await lockForReason("hidden");
+        return;
+    }
+    if (lockedByPolicyNow()) {
+        await lockForReason("idle");
+        return;
+    }
+    scheduleIdleLock();
+}
+
+/** Replaces what the settings screen shows, after a policy change. */
+export function adoptLockPolicy(policy: VaultLockPolicy) {
+    storedPolicy = normalizeLockPolicy(policy);
+    void applyLockPolicy();
+}
+
+let storedPolicy: VaultLockPolicy = normalizeLockPolicy(undefined);
+
+export const lockPolicy = (): VaultLockPolicy => storedPolicy;
+
+/**
+ * Locks and records why. `manual` and a sign-out also tell KV, so the next
+ * master-password unlock is required and the PIN record cannot be used, which
+ * is what an explicit lock has to mean.
+ */
+export async function lockForReason(reason: LockReason) {
+    await lock(reason);
+}
 
 export const hasPendingPassword = () => pendingPassword !== undefined;
 
@@ -39,13 +324,48 @@ export const setPendingPassword = (password: string | undefined) => {
     pendingPassword = password;
 };
 
-export function lock() {
+/**
+ * Drops the key and every derived copy.
+ *
+ * Nothing on the device has to be cleaned up — there is no stored key — but the
+ * policy lock does have one server-side consequence: a `manual` lock marks the
+ * device `masterOnly` in KV, and a `session` lock (sign-out, expired session)
+ * is written by `endSession`.
+ */
+export async function lock(reason: LockReason = "session") {
     generation++;
+    const wasOpen = active !== undefined;
     pendingPassword = undefined;
     active?.abort.abort();
     active?.key.fill(0);
     active?.entries.clear();
     active = undefined;
+    stopIdleWatch();
+    lockReason = reason;
+    if (reason === "manual") {
+        lockAtHint = undefined;
+        await markMasterOnly();
+    }
+    if (wasOpen || reason === "manual") notifyLock();
+}
+
+/**
+ * Tells KV this browser locked by hand. Best effort: a network failure must not
+ * keep the vault open, and the tab is already locked when this runs.
+ */
+async function markMasterOnly() {
+    try {
+        const device = await currentDeviceId();
+        if (device) await vaultApi.lockNow(device);
+    } catch {
+        // The tab is locked either way; the next unlock re-syncs the record.
+    }
+}
+
+/** The password change proof: this tab knows the current vault password. */
+export function rememberVerifiedPassword(password: string) {
+    if (!verifiedPasswords.includes(password)) verifiedPasswords.push(password);
+    if (verifiedPasswords.length > 4) verifiedPasswords.shift();
 }
 
 // Metadata editing uses the administrator session, even while the vault is locked.
@@ -187,16 +507,98 @@ async function loadSources(
     vault.entries = entries;
 }
 
-export async function unlock(password = pendingPassword) {
-    lock();
+/**
+ * Opens the vault with the master password.
+ *
+ * This is the root of everything: a correct password re-derives the account
+ * key, proves the browser to KV, and clears any `masterOnly` flag left by a
+ * proactive lock, so the PIN becomes usable again. `remember` is the switch a
+ * sign-out uses to keep the device unknown.
+ */
+export async function unlock(
+    password = usablePassword(),
+    { remember = true }: { remember?: boolean } = {},
+) {
     if (!password) throw new Error("Enter your password to unlock the vault");
-    const attempt = generation;
+    const attempt = ++generation;
+    // Keep the previous reason when a lock just happened, so a failed attempt
+    // does not silently turn an explicit lock into a PIN-able one.
+    const reason = lockReason;
+    releaseVault();
+    lockReason = reason;
     const snapshot = await vaultApi.get();
     const key = await unwrapVaultKey(password, snapshot.envelope);
+    pendingPassword = undefined;
+    rememberVerifiedPassword(password);
+    if (remember) await registerDevice(password);
+    await recordUnlocked();
+    await mount(snapshot, key, attempt);
+}
+
+/**
+ * Files this browser with KV, under the administrator session.
+ *
+ * The row holds the account key's name for this browser, the label the PIN tags
+ * are built on, and the seed label sealed for the account — no key, no password,
+ * no PIN. It is what lets a later page load recognise the browser and offer its
+ * PIN, and it is written only while the session proves the caller.
+ */
+async function registerDevice(password: string) {
+    const accountKey = await deriveAccountKey(password, accountKdf);
+    try {
+        const [device, marker] = await Promise.all([
+            deriveDeviceId(accountKey),
+            deviceMarker(accountKey),
+        ]);
+        const torig = await encryptTorig(accountKey);
+        await vaultApi.registerDevice({ device, marker, torig });
+    } catch {
+        // A browser KV does not know simply gets the master password next time.
+    } finally {
+        accountKey.fill(0);
+    }
+}
+
+/**
+ * Tells KV that this browser opened the vault, and picks up the policy that
+ * decides when it closes again.
+ *
+ * Failing here does not fail the unlock: the vault is open in this tab, and the
+ * only cost is that the next reload asks again.
+ */
+async function recordUnlocked() {
+    try {
+        const device = await currentDeviceId();
+        if (!device) return;
+        const runtime = await vaultApi.setUnlockState(device, {
+            unlocked: true,
+            keep: true,
+            masterOnly: false,
+        });
+        adoptRuntime(runtime);
+    } catch {
+        // See above.
+    }
+}
+
+/** Applies the Worker's view of the policy and deadline to this tab. */
+export function adoptRuntime(runtime: VaultRuntimeState) {
+    storedPolicy = normalizeLockPolicy(runtime.policy);
+    lockAtHint = runtime.lockAt > 0 ? runtime.lockAt : undefined;
+    if (runtime.openedAt) openedAt = runtime.openedAt;
+}
+
+/** Shared tail of every unlock path: load the entries, then publish. */
+async function mount(
+    snapshot: Awaited<ReturnType<typeof vaultApi.get>>,
+    key: Uint8Array,
+    attempt: number,
+) {
     const vault: UnlockedVault = {
         key,
         abort: new AbortController(),
         vaultId: snapshot.envelope.vaultId,
+        envelope: snapshot.envelope,
         entries: new Map(),
         providers: new Map(),
     };
@@ -209,6 +611,10 @@ export async function unlock(password = pendingPassword) {
         await loadSources(vault, snapshot, check);
         check();
         active = vault;
+        lockReason = "session";
+        openedAt = Date.now();
+        lastActivityAt = openedAt;
+        startAutoLock();
         const ids = [...vault.providers.values()]
             .filter(({ type }) => type === "ente")
             .map(({ id }) => id);
@@ -220,23 +626,31 @@ export async function unlock(password = pendingPassword) {
                     } catch {
                         return [
                             id,
-                            {
-                                status: "error",
-                                failure: "vault",
-                            },
+                            { status: "error", failure: "vault" },
                         ] as const;
                     }
                 }),
             ).then((rows) => Object.fromEntries(rows));
         }
+        return vault;
     } catch (error) {
         key.fill(0);
+        if (active === vault) active = undefined;
         throw error;
     }
 }
 
+/** Drops the open vault without touching local unlock material. */
+function releaseVault() {
+    active?.abort.abort();
+    active?.key.fill(0);
+    active?.entries.clear();
+    active = undefined;
+    stopIdleWatch();
+}
+
 export async function initialize(password = pendingPassword) {
-    lock();
+    lock("session");
     if (!password)
         throw new Error("Enter your password to initialize the vault");
     const attempt = generation;
@@ -504,3 +918,401 @@ export const setEnteSessionSyncEnabled = async (id: string, enabled: boolean) =>
     (await enteSessions()).setEnabled(id, enabled);
 export const removeEnteSession = async (id: string) =>
     (await enteSessions()).remove(id);
+
+/* -------------------------------------------------------------------------- */
+/* Reload survival                                                            */
+/* -------------------------------------------------------------------------- */
+
+export interface ResumedUnlock {
+    /** True when the vault reopened without asking for the password again. */
+    resumed: boolean;
+    /** True when a lock exists that only the master password may clear. */
+    masterOnly: boolean;
+    /** True when this browser could offer its PIN. */
+    pinAvailable: boolean;
+}
+
+/** The account password held for this page load, for the unlock screen. */
+export const sessionPassword = () => vaultPassword;
+export const hasSessionPassword = () => vaultPassword !== undefined;
+
+/**
+ * What the vault screen shows after a reload.
+ *
+ * There is no sealed key to reopen any more: the browser keeps nothing. The
+ * page loads fresh, `prepareVault` calls this, and the answer comes from two
+ * facts the server already has — the administrator session is alive (the caller
+ * proved that by reaching here at all) and KV says this browser may keep the key
+ * bound to that session. When both hold, the key is re-derived from the session
+ * password, which the session endpoint hands this page load, and the vault opens
+ * without a prompt. When the session has ended the caller never gets here, which
+ * is what "locks with the session" means.
+ *
+ * A proactive lock sets `masterOnly` in KV, and that is the one case where the
+ * key is refused: the answer says so and the screen asks for the master
+ * password.
+ */
+export async function resumeUnlocked(): Promise<ResumedUnlock> {
+    if (active) return { resumed: false, masterOnly: false, pinAvailable: false };
+    const password = vaultPassword;
+    if (!password)
+        return { resumed: false, masterOnly: true, pinAvailable: false };
+    const snapshot = await vaultApi.get().catch(() => undefined);
+    if (!snapshot)
+        return { resumed: false, masterOnly: true, pinAvailable: false };
+    try {
+        const device = await currentDeviceId();
+        if (!device) throw new Error("No account key");
+        const runtime = await vaultApi.setUnlockState(device, {
+            unlocked: true,
+            keep: true,
+            masterOnly: false,
+        });
+        adoptRuntime(runtime);
+        if (runtime.masterOnly) {
+            lockReason = "manual";
+            return { resumed: false, masterOnly: true, pinAvailable: false };
+        }
+        const key = await unwrapVaultKey(password, snapshot.envelope);
+        try {
+            const attempt = ++generation;
+            await mount(snapshot, key, attempt);
+        } catch (error) {
+            key.fill(0);
+            throw error;
+        }
+        return { resumed: true, masterOnly: false, pinAvailable: false };
+    } catch {
+        // The material did not open or the entries did not load: fall through
+        // to the prompt instead of reporting a broken vault.
+        return { resumed: false, masterOnly: false, pinAvailable: await pinAvailable() };
+    }
+}
+
+/**
+ * The policy, read from KV. The settings screen calls this when it opens; the
+ * open vault calls it after every lock, so the effective rule is always the one
+ * the account stored, not a copy this tab made.
+ */
+export async function readLockPolicy(): Promise<VaultLockPolicy> {
+    try {
+        const { policy } = await vaultApi.lockPolicy();
+        storedPolicy = normalizeLockPolicy(policy);
+    } catch {
+        // Keep whatever the vault already adopted.
+    }
+    return storedPolicy;
+}
+
+/** Stores a new policy in KV and applies it to the open vault at once. */
+export async function saveLockPolicy(policy: VaultLockPolicy) {
+    const { policy: saved } = await vaultApi.saveLockPolicy(policy);
+    adoptLockPolicy(saved);
+    return storedPolicy;
+}
+
+/* -------------------------------------------------------------------------- */
+/* PIN unlock                                                                 */
+/* -------------------------------------------------------------------------- */
+
+export interface PinStatus {
+    configured: boolean;
+    attemptsRemaining: number;
+    lockedUntil: number;
+    blocked: boolean;
+    tainted: boolean;
+}
+
+const pinStatus = async (device: string): Promise<PinStatus> => {
+    const state = await vaultApi.securityState(device);
+    return {
+        configured: state.pin.configured,
+        attemptsRemaining: state.pin.attemptsRemaining,
+        lockedUntil: state.pin.lockedUntil,
+        blocked: state.pin.blocked,
+        tainted: state.pin.tainted,
+    };
+};
+
+/**
+ * Whether the unlock screen should offer the PIN.
+ *
+ * Two gates, both server-side: KV must know this browser, and it must hold a
+ * usable PIN record for it. `masterOnly` and a blocking attempt count both say
+ * no, which is why the screen then asks for the master password.
+ */
+export async function pinAvailable(): Promise<boolean> {
+    if (active) return false;
+    if (lockReason === "manual") return false;
+    const accountKey = await currentAccountKey();
+    if (!accountKey) return false;
+    const [device, marker] = await Promise.all([
+        deriveDeviceId(accountKey),
+        deviceMarker(accountKey),
+    ]);
+    try {
+        const state = await vaultApi.securityState(device);
+        adoptRuntime(state.runtime);
+        if (state.runtime.masterOnly) return false;
+        if (!state.pin.configured || state.pin.blocked) return false;
+        if (state.pin.lockedUntil >= Date.now()) return false;
+        // The device row belongs to the account, so a second browser on the same
+        // account resolves the same row and the same record name. The marker is
+        // what tells them apart, and only a browser holding the account key can
+        // compute it: a PIN set on another machine must not be offered here.
+        return state.pin.deviceMarker === marker && Boolean(state.pin.kdf.salt);
+    } catch {
+        return false;
+    }
+}
+
+/** Status for the settings section, always available while signed in. */
+export async function readPinStatus() {
+    const device = await currentDeviceId();
+    if (!device) return undefined;
+    return await pinStatus(device);
+}
+
+const pinLabels = (marker: string, torig: string): PinTagLabels => ({
+    mode: "pin",
+    marker,
+    torig,
+});
+
+/**
+ * Unlocks with the PIN.
+ *
+ * The PIN is only ever a guess against KV: the record is fetched by
+ * `HMAC(pin, marker)` and the Worker compares a one-time tag before it returns
+ * the sealed key, so a wrong PIN costs a counted attempt and gets nothing back.
+ * The device record is created on the first master-password unlock of this
+ * browser, which is why a fresh browser has no PIN to offer.
+ */
+export async function unlockWithPin(pin: string) {
+    if (!isPinFormat(pin))
+        return { ok: false as const, failure: "format" as const };
+    if (lockReason === "manual")
+        return { ok: false as const, failure: "master_required" as const };
+    if (!vaultPassword)
+        return { ok: false as const, failure: "master_required" as const };
+    const accountKey = await currentAccountKey();
+    const device = accountKey ? await deriveDeviceId(accountKey) : undefined;
+    if (!accountKey || !device)
+        return { ok: false as const, failure: "master_required" as const };
+    const state = await vaultApi
+        .securityState(device)
+        .catch(() => undefined);
+    if (!state || !state.pin.configured)
+        return { ok: false as const, failure: "master_required" as const };
+    if (state.runtime.masterOnly)
+        return { ok: false as const, failure: "master_required" as const };
+    if (state.pin.blocked)
+        return { ok: false as const, failure: "master_required" as const };
+    if (state.pin.lockedUntil > Date.now())
+        return {
+            ok: false as const,
+            failure: "locked" as const,
+            lockedUntil: state.pin.lockedUntil,
+        };
+    const { salt, iterations } = state.pin.kdf;
+    // No record, no derivation: a browser with no PIN record has kdf 0 and must
+    // be sent to the master password instead of deriving a key from nothing.
+    if (!salt || !Number.isSafeInteger(iterations) || iterations <= 0)
+        return { ok: false as const, failure: "master_required" as const };
+    const marker = state.pin.deviceMarker;
+    if (!marker)
+        return { ok: false as const, failure: "master_required" as const };
+    // The record lives under the account's device row, so another browser on the
+    // same account sees it too. The marker names this browser alone; when it is
+    // not ours the PIN was set elsewhere and cannot be used here.
+    if (marker !== (await deviceMarker(accountKey)))
+        return { ok: false as const, failure: "master_required" as const };
+    // The labels are the record's own: the marker names it, and the seed label
+    // goes inside the one-time tag. Both come back with the account key.
+    const torig = state.pin.torig
+        ? await decryptTorig(state.pin.torig, accountKey).catch(() => undefined)
+        : undefined;
+    if (!torig)
+        return { ok: false as const, failure: "master_required" as const };
+    const derived = await derivePinKey(pin, { salt, iterations });
+    let box: VaultPinBox;
+    try {
+        const tag = await pinTag(derived, pinLabels(marker, torig));
+        box = await vaultApi.readPin(device, tag);
+    } catch (error) {
+        const code = (error as { code?: string } | undefined)?.code;
+        const lockedUntil = (
+            error as { lockedUntil?: number } | undefined
+        )?.lockedUntil;
+        const attemptsRemaining = (
+            error as { attemptsRemaining?: number } | undefined
+        )?.attemptsRemaining;
+        if (code === "PIN_LOCKED")
+            return {
+                ok: false as const,
+                failure: "locked" as const,
+                lockedUntil,
+            };
+        if (code === "PIN_BLOCKED")
+            return { ok: false as const, failure: "master_required" as const };
+        if (code === "CHALLENGE_NOT_FOUND" || code === "PIN_INVALID")
+            return {
+                ok: false as const,
+                failure: "invalid" as const,
+                attemptsRemaining,
+            };
+        return { ok: false as const, failure: "network" as const };
+    } finally {
+        derived.fill(0);
+    }
+    const snapshot = await vaultApi.get().catch(() => undefined);
+    if (!snapshot) return { ok: false as const, failure: "network" as const };
+    const key = await openPinBox(
+        pin,
+        { ...box, salt, iterations },
+        snapshot.envelope.vaultId,
+    ).catch(() => undefined);
+    if (!key) return { ok: false as const, failure: "invalid" as const };
+    try {
+        await recordUnlocked();
+        const attempt = ++generation;
+        releaseVault();
+        await mount(snapshot, key, attempt);
+        return { ok: true as const };
+    } catch {
+        key.fill(0);
+        return { ok: false as const, failure: "network" as const };
+    }
+}
+
+/**
+ * Creates or replaces the PIN. Only allowed while the vault is open, so the
+ * caller has already proved the master password in this tab.
+ */
+export async function setPin(pin: string) {
+    const vault = active;
+    if (!vault) throw new Error("Unlock the vault first");
+    if (!isPinFormat(pin)) throw new Error("Invalid PIN length");
+    const accountKey = await currentAccountKey();
+    if (!accountKey) throw new Error("Unlock the vault first");
+    const device = await deriveDeviceId(accountKey);
+    const known = await vaultApi.securityState(device);
+    const marker = known.pin.deviceMarker;
+    if (!marker) throw new Error("This browser needs the master password first");
+    const torig = await encryptTorig(accountKey);
+    // The kdf comes from KV when the record already exists, so a changed PIN
+    // keeps the same derivation parameters; the first PIN picks fresh ones.
+    const kdf = known.pin.kdf.salt
+        ? {
+              salt: known.pin.kdf.salt,
+              iterations: clampIterations(known.pin.kdf.iterations),
+          }
+        : freshPinKdf();
+    const box = await createPinBox(
+        pin,
+        vault.key,
+        vault.vaultId,
+        pinLabels(marker, torigLabel()),
+        kdf,
+    );
+    // The record is filed under its own tag, which is what a guess computes:
+    // the marker is only the label mixed into that tag, never the name.
+    return await vaultApi.writePin(device, box.tag, torig, box, box);
+}
+
+/** Turns PIN unlock off for this browser and deletes the record from KV. */
+export async function removePin() {
+    const accountKey = await currentAccountKey();
+    if (!accountKey) throw new Error("Unlock the vault first");
+    const device = await deriveDeviceId(accountKey);
+    const known = await vaultApi.securityState(device);
+    // The record is named by its own tag; without one there is nothing to
+    // delete and the next master-password unlock files a fresh record anyway.
+    if (!known.pin.pinName) return;
+    await vaultApi.deletePin(device, known.pin.pinName);
+}
+
+const clampIterations = (value: number) =>
+    Number.isSafeInteger(value)
+        ? Math.min(Math.max(value, PIN_MIN_ITERATIONS), PIN_MAX_ITERATIONS)
+        : PIN_MIN_ITERATIONS;
+
+/* -------------------------------------------------------------------------- */
+/* Change password                                                            */
+/* -------------------------------------------------------------------------- */
+
+export type ChangePasswordFailure =
+    | "invalid"
+    | "mismatch"
+    | "weak"
+    | "locked"
+    | "conflict"
+    | "network";
+
+/**
+ * Changes the master password by re-wrapping the data key under a new one.
+ *
+ * Entry ciphertext is untouched: the data key does not change, only the KEK
+ * that protects it. Nothing on the server is written until the new envelope is
+ * fully built, and the Worker swaps it in one write guarded by the base vault
+ * id, so a failure leaves the old password working. The PIN box wraps the same
+ * data key under the PIN, so it stays valid across the change.
+ */
+export async function changePassword(
+    oldPassword: string,
+    newPassword: string,
+): Promise<{ ok: true } | { ok: false; failure: ChangePasswordFailure }> {
+    const vault = active;
+    if (!vault) return { ok: false, failure: "locked" };
+    if (!newPassword) return { ok: false, failure: "weak" };
+    // The old password must open the very envelope this tab loaded; checking it
+    // against the live envelope keeps a second tab's change from being undone.
+    const snapshot = await vaultApi.get();
+    if (snapshot.envelope.vaultId !== vault.vaultId)
+        return { ok: false, failure: "conflict" };
+    const key = await unwrapVaultKey(oldPassword, snapshot.envelope).catch(
+        () => undefined,
+    );
+    if (!key) return { ok: false, failure: "invalid" };
+    try {
+        if (key.length !== vault.key.length) {
+            return { ok: false, failure: "invalid" };
+        }
+        if (!equalBytes(key, vault.key))
+            return { ok: false, failure: "invalid" };
+        const envelope = await rewrapVaultEnvelope(
+            newPassword,
+            snapshot.envelope,
+            vault.key,
+        );
+        try {
+            await vaultApi.replaceEnvelope(envelope, snapshot.envelope.vaultId);
+        } catch (error) {
+            const status = (error as { status?: number } | undefined)?.status;
+            return {
+                ok: false,
+                failure:
+                    status === 409
+                        ? "conflict"
+                        : status === 401 || status === 403
+                          ? "locked"
+                          : "network",
+            };
+        }
+        vault.envelope = envelope;
+        // The account key follows the new password, so the browser asks for it
+        // again next time; the open tab re-seats it now.
+        adoptVaultPassword(newPassword);
+        await recordUnlocked();
+        return { ok: true };
+    } finally {
+        key.fill(0);
+    }
+}
+
+const equalBytes = (a: Uint8Array, b: Uint8Array) => {
+    if (a.length !== b.length) return false;
+    let diff = 0;
+    for (let i = 0; i < a.length; i++) diff |= (a[i] ?? 0) ^ (b[i] ?? 0);
+    return diff === 0;
+};

@@ -1,4 +1,4 @@
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
     createVaultEnvelope,
     encryptEntry,
@@ -35,6 +35,16 @@ const otp: VaultOtp = {
     period: 30,
     algorithm: "SHA1",
 };
+
+beforeEach(() => {
+    // The lock watcher subscribes on unlock, so the browser globals it uses have
+    // to exist even though these fixtures are not rendering anything.
+    vi.stubGlobal("window", {
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+    });
+    vi.stubGlobal("document", { visibilityState: "visible" });
+});
 
 afterEach(() => {
     lock();
@@ -115,7 +125,12 @@ test("consumes the pending password, keeps requests opaque, and reloads after un
     lock();
     expect(isUnlocked()).toBe(false);
     expect(getEntries()).toEqual([]);
-    await expect(unlock()).rejects.toThrow("Enter your password");
+    // The password proved earlier in this page load is still held in memory, so
+    // a lock and a reopen within one tab needs no second prompt; the page has
+    // stored nothing, which is what a real reload would prove.
+    await unlock();
+    expect(isUnlocked()).toBe(true);
+    lock();
     await unlock(password);
     expect(getEntries()).toEqual([entry]);
     await expect(purgeEntry(entry.id)).rejects.toThrow("Trash the entry first");

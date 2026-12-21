@@ -34,20 +34,22 @@ const derive = (password: string, kdf: VaultEnvelope["kdf"]) =>
         kdf.memLimit,
     );
 
+const freshKdf = () =>
+    ({
+        algorithm: "argon2id",
+        salt: btoa(
+            String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))),
+        ),
+        opsLimit: MIN_OPS,
+        memLimit: MAX_MEMORY,
+    }) as const;
+
 export async function createVaultEnvelope(
     password: string,
 ): Promise<VaultEnvelope> {
     if (!password) throw new Error("Vault password is required");
     const vaultId = crypto.randomUUID();
-    const salt = btoa(
-        String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))),
-    );
-    const kdf = {
-        algorithm: "argon2id",
-        salt,
-        opsLimit: MIN_OPS,
-        memLimit: MAX_MEMORY,
-    } as const;
+    const kdf = freshKdf();
     const kek = await derive(password, kdf);
     const key = crypto.getRandomValues(new Uint8Array(32));
     try {
@@ -70,6 +72,39 @@ export async function unwrapVaultKey(
         return await openXChaCha(envelope, envelopeAAD(envelope.vaultId), kek);
     } catch {
         throw new Error("Incorrect vault password or damaged vault envelope");
+    } finally {
+        kek.fill(0);
+    }
+}
+
+/**
+ * Re-wraps an already unwrapped data key under a new password.
+ *
+ * The key itself is unchanged, so every entry keeps its ciphertext and
+ * revision; only the envelope's salt and sealed box move. The vault id and the
+ * schema version stay, which is what the entry AAD and the stored data depend
+ * on. The caller is expected to send the result with the vault id it read, so
+ * the Worker can reject a rewrap that raced another change.
+ */
+export async function rewrapVaultEnvelope(
+    password: string,
+    envelope: VaultEnvelope,
+    key: Uint8Array,
+): Promise<VaultEnvelope> {
+    if (!password) throw new Error("Vault password is required");
+    if (!isVaultEnvelope(envelope))
+        throw new Error("Invalid or unsupported vault envelope");
+    if (key.length !== 32) throw new Error("Invalid vault key");
+    const kdf = freshKdf();
+    const kek = await derive(password, kdf);
+    try {
+        const box = await sealXChaCha(key, envelopeAAD(envelope.vaultId), kek);
+        return {
+            version: SCHEMA_VERSION,
+            vaultId: envelope.vaultId,
+            kdf,
+            ...box,
+        };
     } finally {
         kek.fill(0);
     }

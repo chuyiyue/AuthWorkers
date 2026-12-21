@@ -1,35 +1,37 @@
 import {
-    addEntry,
-    confirmEnteTargetChange,
-    getProviders,
-    getTrashedEntries,
-    hasPendingPassword,
-    purgeEntry,
-    restoreEntry,
-    getEntries,
-    setSyncTargetSourceId,
-    setSyncWithEnte,
-    waitForEnteRestoration,
-} from "@/services/auth-workers/vault/vault-session";
-import {
-    advanceHotpCounter,
-    deleteVaultEntry,
-    getVaultStatusIfAvailable,
-    updateVaultEntry,
-} from "@/services/auth-workers/vault/ui-session";
-import {
     allTags,
     entryMatchesQuery,
     sortVaultEntries,
 } from "@/services/auth-workers/vault/otpauth";
 import type { VaultEntry } from "@/services/auth-workers/vault/types";
 import {
+    advanceHotpCounter,
+    applyLockPolicy,
+    deleteVaultEntry,
+    getVaultStatusIfAvailable,
+    isUnlocked,
     lock,
+    lockForReason,
+    pinAvailableNow,
+    prepareVault,
+    updateVaultEntry,
+    whyLocked,
     type VaultEntryInput,
     type VaultStatus,
-    prepareVault,
-    isUnlocked,
 } from "@/services/auth-workers/vault/ui-session";
+import {
+    addEntry,
+    confirmEnteTargetChange,
+    getEntries,
+    getProviders,
+    getTrashedEntries,
+    hasPendingPassword,
+    purgeEntry,
+    restoreEntry,
+    setSyncTargetSourceId,
+    setSyncWithEnte,
+    waitForEnteRestoration,
+} from "@/services/auth-workers/vault/vault-session";
 import { Add01Icon, Search01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -66,6 +68,8 @@ const VaultPage: React.FC = () => {
     const [view, setView] = useState<View>("loading");
     const [, setStatus] = useState<VaultStatus | undefined>();
     const [unlockFailed, setUnlockFailed] = useState(false);
+    const [pinAvailable, setPinAvailable] = useState(false);
+    const [masterOnly, setMasterOnly] = useState(false);
     const [entries, setEntries] = useState<VaultEntry[]>([]);
     const [loadError, setLoadError] = useState(false);
     const [section, setSection] = useState<"codes" | "trash" | "sync">("codes");
@@ -108,6 +112,8 @@ const VaultPage: React.FC = () => {
                 if (cancelled) return;
                 setStatus(prepared.status);
                 setUnlockFailed(prepared.unlockFailed);
+                setPinAvailable(prepared.pinAvailable);
+                setMasterOnly(prepared.masterOnly);
                 if (!prepared.status?.initialized) {
                     setView("uninitialized");
                     return;
@@ -267,6 +273,28 @@ const VaultPage: React.FC = () => {
         }
     }, []);
 
+    // The hidden-tab rule is a page-level event: the session module exposes the
+    // decision so the rule and its storage stay in one place.
+    useEffect(() => {
+        if (!isUnlocked()) return;
+        const onVisibility = () => {
+            if (document.visibilityState != "hidden") return;
+            applyLockPolicy();
+            if (!isUnlocked()) {
+                setMasterOnly(whyLocked() == "manual");
+                setPinAvailable(true);
+                void pinAvailableNow().then((available) => {
+                    setPinAvailable(available);
+                    setMasterOnly(whyLocked() == "manual");
+                });
+                setView("locked");
+            }
+        };
+        document.addEventListener("visibilitychange", onVisibility);
+        return () =>
+            document.removeEventListener("visibilitychange", onVisibility);
+    }, [view]);
+
     useEffect(() => {
         if (!banner) return;
         const timeout = setTimeout(() => setBanner(undefined), 3000);
@@ -318,6 +346,12 @@ const VaultPage: React.FC = () => {
                         setForm({ mode: "add" });
                     }}
                     onSettings={() => void router.push("/settings")}
+                    onLock={() => {
+                        lockForReason("manual");
+                        setMasterOnly(true);
+                        setPinAvailable(false);
+                        setView("locked");
+                    }}
                     onLogout={() => {
                         lock();
                         void logout();
@@ -347,6 +381,8 @@ const VaultPage: React.FC = () => {
                     ) : view == "locked" ? (
                         <VaultLocked
                             warnVaultPasswordDiffers={unlockFailed}
+                            pinAvailable={pinAvailable}
+                            masterOnly={masterOnly}
                             onUnlocked={() => {
                                 setUnlockFailed(false);
                                 setView("list");
@@ -607,8 +643,9 @@ const conflictMessage = (e: unknown, t: typeof import("i18next").t) => {
 const VaultToolbar: React.FC<{
     onAdd: () => void;
     onSettings: () => void;
+    onLock: () => void;
     onLogout: () => void;
-}> = ({ onAdd, onSettings, onLogout }) => {
+}> = ({ onAdd, onSettings, onLock, onLogout }) => {
     const [adding, setAdding] = useState(false);
     return (
         <Stack
@@ -681,7 +718,7 @@ const VaultToolbar: React.FC<{
                     {t("aw_vault_add_short")}
                 </Box>
             </FocusVisibleButton>
-            <SettingsMenu {...{ onSettings, onLogout }} />
+            <SettingsMenu {...{ onSettings, onLogout, onLock }} />
         </Stack>
     );
 };
