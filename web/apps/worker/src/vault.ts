@@ -1,0 +1,208 @@
+import {
+    hasFields, isBase64, isIntegerIn, isVaultEnvelope, isVaultId,
+    MAX_BATCH, MAX_CIPHERTEXT_LENGTH, SCHEMA_VERSION,
+    type EncryptedEntry, type EntryRevision, type VaultEnvelope, type VaultIndex,
+} from "../../auth/src/services/auth-workers/vault/types";
+import { sameOrigin } from "./login";
+import { failure, success } from "./response";
+
+const META_KEY = "vault:meta";
+const INDEX_KEY = "vault:index";
+const entryKey = (id: string) => `vault:entry:${id}`;
+const MAX_BODY_BYTES = 24 * 1024;
+
+interface VaultMeta {
+    envelope: VaultEnvelope;
+    schemaVersion: typeof SCHEMA_VERSION;
+    createdAt: number;
+}
+
+/** Only direct key operations are needed. */
+export type VaultKV = Pick<KVNamespace, "get" | "put" | "delete">;
+
+class VaultError extends Error {
+    constructor(readonly status: number, readonly code: string, message: string, readonly revision?: number) {
+        super(message);
+    }
+}
+
+const invalid = () => new VaultError(400, "INVALID_REQUEST", "Invalid vault request fields");
+const uninitialized = () => new VaultError(404, "VAULT_NOT_INITIALIZED", "Vault is not initialized");
+const unavailable = () => new VaultError(503, "VAULT_UNAVAILABLE", "Vault storage is temporarily unavailable");
+const conflict = (revision: number) => new VaultError(409, "REVISION_CONFLICT", "Entry revision has changed", revision);
+
+async function readBody(request: Request): Promise<unknown> {
+    if (request.headers.get("Content-Type")?.split(";")[0]?.trim().toLowerCase() !== "application/json") {
+        throw new VaultError(415, "UNSUPPORTED_MEDIA_TYPE", "Expected application/json");
+    }
+    const reader = request.body?.getReader();
+    if (!reader) throw invalid();
+    const buffer = new Uint8Array(MAX_BODY_BYTES);
+    let offset = 0;
+    try {
+        for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            if (offset + value.byteLength > buffer.length) {
+                void reader.cancel().catch(() => undefined);
+                throw new VaultError(413, "BODY_TOO_LARGE", "Vault request is too large");
+            }
+            buffer.set(value, offset);
+            offset += value.byteLength;
+        }
+        return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(buffer.subarray(0, offset))) as unknown;
+    } catch (error) {
+        if (error instanceof VaultError) throw error;
+        throw invalid();
+    }
+}
+
+const respond = (data: unknown, status = 200) => Response.json(success(data), { status });
+const validBox = (body: Record<string, unknown>) =>
+    isBase64(body.ciphertext, 16, MAX_CIPHERTEXT_LENGTH / 4 * 3) && isBase64(body.nonce, 24);
+
+function readIndex(kv: VaultKV) {
+    return kv.get<VaultIndex>(INDEX_KEY, "json");
+}
+
+async function batch(kv: VaultKV, index: VaultIndex, ids: string[]) {
+    const indexed = new Map(index.entries.map((entry) => [entry.id, entry]));
+    const entries: EncryptedEntry[] = [];
+    const missing: string[] = [];
+    // Bulk direct reads keep a 500-entry batch within the subrequest budget.
+    for (let offset = 0; offset < ids.length; offset += 100) {
+        const page = ids.slice(offset, offset + 100);
+        const keys = page.filter((id) => indexed.has(id)).map(entryKey);
+        const records = keys.length
+            ? await kv.get<Omit<EncryptedEntry, "id">>(keys, "json")
+            : new Map();
+        for (const id of page) {
+            const record = records.get(entryKey(id));
+            const metadata = indexed.get(id);
+            if (!record || !metadata || record.revision !== metadata.revision ||
+                record.updatedAt !== metadata.updatedAt) {
+                missing.push(id);
+            } else {
+                entries.push({ id, ...record });
+            }
+        }
+    }
+    return respond({ entries, missing });
+}
+
+export function createVaultHandler() {
+    // KV has no CAS. This guard only covers concurrent writes in this isolate.
+    let writing = false;
+
+    async function route(request: Request, path: string, kv: VaultKV) {
+        const { method } = request;
+        const idMatch = /^\/vault\/entries\/([^/]+)$/.exec(path);
+        const allowed = path === "/vault" || path === "/vault/status" ? ["GET"]
+            : path === "/vault/init" || path === "/vault/entries" || path === "/vault/entries/batch" ? ["POST"]
+            : idMatch ? ["PUT", "DELETE"] : undefined;
+        if (!allowed) throw new VaultError(404, "NOT_FOUND", "Unknown vault API route");
+        if (!allowed.includes(method)) {
+            return Response.json(failure("METHOD_NOT_ALLOWED", "Unsupported vault method"), {
+                status: 405, headers: { Allow: allowed.join(", ") },
+            });
+        }
+        if (method !== "GET" && !sameOrigin(request)) {
+            throw new VaultError(403, "FORBIDDEN", "Same-origin request required");
+        }
+        const body = method === "GET" ? undefined : await readBody(request);
+        const mutate = method !== "GET" && path !== "/vault/entries/batch";
+        if (mutate && writing) throw new VaultError(409, "VAULT_BUSY", "A vault write is in progress");
+        if (mutate) writing = true;
+        try {
+            const meta = await kv.get<VaultMeta>(META_KEY, "json");
+            if (path === "/vault/init") {
+                if (!hasFields(body, "envelope") || !isVaultEnvelope(body.envelope)) throw invalid();
+                if (meta) throw new VaultError(409, "VAULT_ALREADY_INITIALIZED", "Vault already exists");
+                const index: VaultIndex = { vaultRevision: 0, entries: [] };
+                const initial: VaultMeta = { envelope: body.envelope, schemaVersion: SCHEMA_VERSION, createdAt: Date.now() };
+                // The meta record marks initialization complete.
+                await kv.put(INDEX_KEY, JSON.stringify(index));
+                await kv.put(META_KEY, JSON.stringify(initial));
+                return respond({ initialized: true, entryCount: 0, vaultRevision: 0 }, 201);
+            }
+            if (!meta) {
+                if (path === "/vault/status") return respond({ initialized: false, entryCount: 0, vaultRevision: 0 });
+                throw uninitialized();
+            }
+            const index = await readIndex(kv);
+            if (!index) throw unavailable();
+
+            if (path === "/vault/status") return respond({
+                initialized: true, entryCount: index.entries.length, vaultRevision: index.vaultRevision,
+            });
+            if (path === "/vault") return respond({ envelope: meta.envelope, index, vaultRevision: index.vaultRevision });
+            if (path === "/vault/entries/batch") {
+                if (!hasFields(body, "ids") || !Array.isArray(body.ids) ||
+                    body.ids.length > MAX_BATCH || !body.ids.every(isVaultId) ||
+                    new Set(body.ids).size !== body.ids.length) throw invalid();
+                return await batch(kv, index, body.ids);
+            }
+
+            return await writeEntry(kv, method, idMatch?.[1], body, index);
+        } finally {
+            if (mutate) writing = false;
+        }
+    }
+
+    return async (request: Request, path: string, kv: VaultKV | undefined) => {
+        try {
+            if (!kv) throw unavailable();
+            return await route(request, path, kv);
+        } catch (error) {
+            const issue = error instanceof VaultError ? error : unavailable();
+            const body = failure(issue.code, issue.message);
+            return Response.json({
+                ...body,
+                error: { ...body.error, ...(issue.revision !== undefined && { revision: issue.revision }) },
+            }, { status: issue.status });
+        }
+    };
+}
+
+async function writeEntry(kv: VaultKV, method: string, pathId: string | undefined, body: unknown, index: VaultIndex) {
+    const creating = method === "POST";
+    const deleting = method === "DELETE";
+    const fields = creating ? ["id", "ciphertext", "nonce"]
+        : deleting ? ["baseRevision"] : ["ciphertext", "nonce", "baseRevision"];
+    if (!hasFields(body, ...fields) || (!deleting && !validBox(body))) throw invalid();
+    const id = creating ? body.id : pathId;
+    if (!isVaultId(id) || (!creating && !isIntegerIn(body.baseRevision, 1, Number.MAX_SAFE_INTEGER - 1))) {
+        throw invalid();
+    }
+    const current = index.entries.find((entry) => entry.id === id);
+    if (creating && current) throw new VaultError(409, "ENTRY_EXISTS", "Vault entry already exists", current.revision);
+    if (!creating && !current) throw new VaultError(404, "ENTRY_NOT_FOUND", "Vault entry not found");
+    if (current && current.revision !== body.baseRevision) throw conflict(current.revision);
+
+    const vaultRevision = index.vaultRevision + 1;
+    const entries = index.entries.filter((entry) => entry.id !== id);
+    const saveIndex = () => kv.put(INDEX_KEY, JSON.stringify({ vaultRevision, entries }));
+    if (deleting) {
+        await saveIndex();
+        await kv.delete(entryKey(id));
+        return respond({ vaultRevision });
+    }
+
+    const revision = (current?.revision ?? 0) + 1;
+    const updatedAt = Date.now();
+    const entry: EntryRevision = { id, revision, updatedAt };
+    const previous = current ? await kv.get(entryKey(id)) : null;
+    await kv.put(entryKey(id), JSON.stringify({
+        ciphertext: body.ciphertext, nonce: body.nonce, revision, updatedAt,
+    }));
+    entries.push(entry);
+    try {
+        await saveIndex();
+    } catch (error) {
+        // Best effort only. KV can throttle the rollback or return stale data.
+        if (previous !== null) await kv.put(entryKey(id), previous);
+        else if (!current) await kv.delete(entryKey(id));
+        throw error;
+    }
+    return respond({ entry, vaultRevision }, creating ? 201 : 200);
+}

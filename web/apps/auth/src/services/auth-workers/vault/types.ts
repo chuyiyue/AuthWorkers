@@ -1,0 +1,112 @@
+export const SCHEMA_VERSION = 1;
+export const MAX_BATCH = 500;
+export const MAX_CIPHERTEXT_LENGTH = 16_384;
+export const MIN_OPS = 2;
+export const MAX_OPS = 4;
+export const MIN_MEMORY = 32 * 1024 * 1024;
+export const MAX_MEMORY = 64 * 1024 * 1024;
+
+export interface VaultOtp {
+    issuer: string;
+    account: string;
+    secret: string;
+    type: "totp" | "hotp" | "steam";
+    digits: number;
+    period: number;
+    algorithm: "SHA1" | "SHA256" | "SHA512";
+    counter?: number;
+    tags?: string[];
+    pinned?: boolean;
+    note?: string;
+    extra?: Record<string, unknown>;
+}
+
+export interface VaultEntry extends VaultOtp {
+    id: string;
+    createdAt: number;
+    updatedAt: number;
+}
+
+export interface CipherBox {
+    ciphertext: string;
+    nonce: string;
+}
+
+export interface VaultEnvelope extends CipherBox {
+    version: typeof SCHEMA_VERSION;
+    vaultId: string;
+    kdf: {
+        algorithm: "argon2id";
+        salt: string;
+        opsLimit: number;
+        memLimit: number;
+    };
+}
+
+export interface EntryRevision {
+    id: string;
+    revision: number;
+    updatedAt: number;
+}
+
+export interface EncryptedEntry extends CipherBox, EntryRevision {}
+
+export interface VaultIndex {
+    vaultRevision: number;
+    entries: EntryRevision[];
+}
+
+export interface VaultSnapshot {
+    envelope: VaultEnvelope;
+    index: VaultIndex;
+    vaultRevision: number;
+}
+
+export interface VaultStatus {
+    initialized: boolean;
+    entryCount: number;
+    vaultRevision: number;
+}
+
+export interface VaultBatch {
+    entries: EncryptedEntry[];
+    missing: string[];
+}
+
+export interface VaultMutation {
+    entry: EntryRevision;
+    vaultRevision: number;
+}
+
+export const isVaultId = (value: unknown): value is string =>
+    typeof value === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value);
+
+export const isIntegerIn = (value: unknown, min: number, max: number): value is number =>
+    typeof value === "number" && Number.isSafeInteger(value) && value >= min && value <= max;
+
+export function hasFields(value: unknown, ...fields: string[]): value is Record<string, unknown> {
+    return typeof value === "object" && value !== null && !Array.isArray(value) &&
+        Object.keys(value).length === fields.length &&
+        fields.every((key) => Object.hasOwn(value, key));
+}
+
+export function isBase64(value: unknown, minBytes: number, maxBytes = minBytes): value is string {
+    if (typeof value !== "string" || value.length > Math.ceil(maxBytes / 3) * 4 ||
+        value.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(value)) return false;
+    try {
+        const bytes = atob(value);
+        return bytes.length >= minBytes && bytes.length <= maxBytes && btoa(bytes) === value;
+    } catch {
+        return false;
+    }
+}
+
+export const isVaultEnvelope = (value: unknown): value is VaultEnvelope =>
+    hasFields(value, "version", "vaultId", "kdf", "ciphertext", "nonce") &&
+    value.version === SCHEMA_VERSION && isVaultId(value.vaultId) &&
+    isBase64(value.ciphertext, 48) && isBase64(value.nonce, 24) &&
+    hasFields(value.kdf, "algorithm", "salt", "opsLimit", "memLimit") &&
+    value.kdf.algorithm === "argon2id" && isBase64(value.kdf.salt, 16) &&
+    isIntegerIn(value.kdf.opsLimit, MIN_OPS, MAX_OPS) &&
+    isIntegerIn(value.kdf.memLimit, MIN_MEMORY, MAX_MEMORY);

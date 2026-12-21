@@ -42,7 +42,7 @@ const uintToArray = (n: number): Uint8Array => {
     const result = new Uint8Array(8);
     for (let i = 7; i >= 0; i--) {
         result[i] = n & 255;
-        n >>= 8;
+        n = Math.floor(n / 256);
     }
     return result;
 };
