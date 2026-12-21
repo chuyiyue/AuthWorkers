@@ -1,4 +1,5 @@
 /** `en-US` strings added by this project. @see ./index.ts */
+import { exportEnUS } from "@/components/auth-workers/export-strings";
 export const enUS = {
     aw_title: "Auth Workers",
     aw_app_description: "Self-hosted authenticator and data source manager",
@@ -26,7 +27,7 @@ export const enUS = {
     aw_entry_restore_title: "Restore backup",
     aw_entry_restore_body: "Recover codes from an encrypted backup file",
     aw_settings_datasource_body: "Bound sources and sync status",
-    aw_settings_export_body: "Export and backup, not available yet",
+    aw_settings_export_body: "Export, encrypted backup and restore",
     aw_settings_about_body: "Version, copyright and source",
     aw_settings_logout_body: "End this session on this browser",
     aw_about_title: "About",
@@ -74,30 +75,14 @@ export const enUS = {
     aw_datasource_add_body: "A second Ente account or a KV vault",
     aw_datasource_add_reason: "v0.1 supports exactly one read-only source",
     aw_export_title: "Export and backup",
-    aw_export_subtitle:
-        "Not available in v0.1, this screen shows the intended shape",
-    aw_export_plaintext_warning_title: "Plaintext export is risky",
-    aw_export_plaintext_warning_hint:
-        "An encrypted export needs a passphrase you choose; a plaintext one needs nothing, which is the problem",
     aw_export_plaintext_warning_body:
         "A plaintext export writes every secret to a readable file. Anyone who gets that file can generate your codes. Prefer an encrypted export, and delete a plaintext file as soon as it has been imported",
-    aw_export_scope_title: "Scope",
     aw_export_scope_body: "Which entries to include",
-    aw_export_scope_hint:
-        "A selected-entries export follows the filters on the main screen",
-    aw_export_scope_all: "All entries",
-    aw_export_scope_all_body: "Every code from every bound source",
-    aw_export_scope_selected: "Selected entries",
-    aw_export_scope_selected_body: "Only the entries you pick",
-    aw_export_format_title: "Format",
     aw_export_format_body: "How the file is written",
-    aw_export_format_hint:
-        "Encrypted exports are the default; plaintext has to be chosen deliberately",
     aw_export_format_encrypted: "Encrypted backup",
     aw_export_format_encrypted_body: "Protected by a passphrase you set",
     aw_export_format_plaintext: "Plaintext",
     aw_export_format_plaintext_body: "Readable by anyone who opens the file",
-    aw_export_run_title: "Export",
     aw_export_run_disabled: "Export",
     aw_grid_edit_in_ente: "Codes are read-only here, edit them in the Ente app",
     aw_grid_empty_not_bound:
@@ -130,4 +115,5 @@ export const enUS = {
     auth_extension_open_codes:
         "Open the extension from your browser’s Extensions menu to see your codes",
     auth_extension_signed_in: "You’re signed in",
+    ...exportEnUS,
 };
