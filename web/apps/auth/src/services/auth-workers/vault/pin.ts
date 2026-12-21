@@ -32,7 +32,19 @@ import type { CipherBox, VaultPinBox } from "./types";
 import { openXChaCha, sealXChaCha } from "ente-base/crypto/xchacha";
 
 export const pinLength = { min: 4, max: 12 } as const;
-export const pinIterations = 600_000;
+/**
+ * PBKDF2-SHA256 work factor for a new PIN box.
+ *
+ * Doubled from 600 000 by SEC-03/SEC-09: the box is the one piece of stored
+ * material that can be attacked offline (two stages of `aux` validate a
+ * candidate without the Worker), so the per-candidate cost is the only thing
+ * standing between a leaked KV and a 10 000-guess PIN. The number lives inside
+ * each box, so raising it is not a migration: an existing box still opens with
+ * the iterations it was written with, and only a new PIN pays the new cost. The
+ * length floor (4) is a product decision and is left alone, see
+ * `REPORT-SECURITY-FIX.md`.
+ */
+export const pinIterations = 1_200_000;
 
 /** A PIN is digits only: a numeric keypad cannot type anything else. */
 export const isPinFormat = (pin: string) =>

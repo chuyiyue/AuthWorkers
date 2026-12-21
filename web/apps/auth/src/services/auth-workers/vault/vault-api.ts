@@ -142,9 +142,22 @@ export const vaultApi = {
             `/security?device=${encodeURIComponent(device)}`,
         ),
     /**
-     * Files this browser, with the administrator session as the proof. Sent with
-     * the session header, so the Worker knows the caller really signed in and
-     * does not have to trust the name alone.
+     * Asks whether a name leads anywhere, before the master password is turned
+     * into one. It is the pre-check that lets the unlock screen say "this
+     * password does not match the vault" instead of a network error.
+     *
+     * The name is an HMAC under the account key, so a caller holding it already
+     * holds the password; the answer is a boolean and nothing else.
+     */
+    knownDevice: (device: string) =>
+        request<{ known: boolean }>(
+            `/unlock?device=${encodeURIComponent(device)}`,
+        ),
+    /**
+     * Files this browser. The administrator session is the proof: the Worker
+     * checks the cookie before the route runs, and the header below only marks
+     * the body as a registration. It is not, and must not be treated as, an
+     * authorization.
      */
     registerDevice: (identity: {
         device: string;
@@ -164,8 +177,9 @@ export const vaultApi = {
     readPin: (device: string, tag: string) =>
         request<VaultPinBox>("/pin", "POST", { device, tag }),
     /**
-     * Writes the PIN record. Without a session this costs one value check on
-     * the device record before the box is accepted.
+     * Writes the PIN record. The write files the record and touches nothing
+     * else: the attempt budgets that stop a guesser are only cleared by a
+     * correct PIN read or by the master password, never by a write.
      */
     writePin: (
         device: string,

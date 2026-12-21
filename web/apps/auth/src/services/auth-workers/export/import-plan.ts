@@ -3,6 +3,58 @@ import { isSourceId, localSourceId } from "./sources";
 import type { ExportEntry } from "./types";
 import { hasFields, isIntegerIn, isRecord } from "./validation";
 
+/**
+ * How many entries one import may carry.
+ *
+ * Ten thousand is well past a real vault (the whole point of an authenticator is
+ * that the list stays readable) and small enough that a hostile file cannot make
+ * the preview screen build an unbounded plan: the file limit alone allows a
+ * megabyte of tiny rows, and every row costs a validation pass and a DOM node.
+ * A file over the cap is refused as a whole — there is no sensible partial
+ * import of "the first 10 000 of them".
+ */
+export const MAX_IMPORT_ENTRIES = 10_000;
+
+/**
+ * The fields `ExportEntry` actually declares.
+ *
+ * Import used to spread the parsed object into the plan, so a file could carry
+ * any other key into the entry that later reaches the vault writer. Nothing
+ * downstream reads those keys, which is exactly what makes them worth removing:
+ * an unknown field is either a mistake or an attempt to smuggle something past a
+ * check that only looks at known names.
+ */
+const entryFields = new Set<string>([
+    "id",
+    "sourceId",
+    "syncTargetSourceId",
+    "retiredEnteLinks",
+    "syncCopyOf",
+    "issuer",
+    "account",
+    "secret",
+    "type",
+    "digits",
+    "period",
+    "algorithm",
+    "counter",
+    "tags",
+    "pinned",
+    "note",
+    "extra",
+    "createdAt",
+    "updatedAt",
+    "syncWithEnte",
+    "trashedAt",
+    "enteEntityId",
+    "syncState",
+    "lastSyncedAt",
+    "origin",
+    "syncBase",
+    "enteDetach",
+    "enteTombstone",
+]);
+
 interface ImportRow {
     index: number;
     entry: ExportEntry;
@@ -108,7 +160,14 @@ function validateEntry(value: unknown): ExportEntry {
         throw new Error("Invalid sync or trash metadata");
     }
     const entry = value as unknown as ExportEntry;
-    return normalizeOtp(entry);
+    // `extra` is the one bag the format keeps open: it is the upstream client's
+    // own corner (code display preferences), already checked as a record above,
+    // and a deep clean of it would have to know every upstream key.
+    return normalizeOtp({
+        ...Object.fromEntries(
+            Object.entries(entry).filter(([key]) => entryFields.has(key)),
+        ),
+    } as ExportEntry);
 }
 
 const identity = (entry: ExportEntry) =>
@@ -123,6 +182,12 @@ export function buildImportPlan(
     incoming: readonly unknown[],
     existing: readonly ExportEntry[],
 ): ImportPlan {
+    // The count is checked before a single row is validated, so a hostile file
+    // costs one comparison instead of ten thousand derivations.
+    if (incoming.length > MAX_IMPORT_ENTRIES)
+        throw new Error(
+            `Import holds more than ${MAX_IMPORT_ENTRIES} entries`,
+        );
     const groups = new Map<
         string,
         {

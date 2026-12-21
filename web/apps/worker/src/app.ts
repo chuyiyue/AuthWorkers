@@ -2,15 +2,12 @@ import { createVaultHandler, type VaultKV } from "./vault";
 import { Hono } from "hono";
 import { createLogin, sameOrigin, unauthorized } from "./login";
 import { PASSWORD_ITERATIONS, base64, parsePasswordHash } from "./password";
-import { readSession, sessionCookie } from "./session";
-import {
-    forgetPassword,
-    provesPassword,
-    rememberPassword,
-} from "./auth-session";
+import { checkSession, readEpoch, bumpEpoch, sessionCookie } from "./session";
+import { forgetPassword, readAccount, rememberPassword } from "./auth-session";
 import { snapshotCapabilities } from "./capabilities";
 import {
     API_VERSION,
+    HTML_SECURITY_HEADERS,
     SECURITY_HEADERS,
     SERVICE_NAME,
     failure,
@@ -140,39 +137,56 @@ const handleApi = async (
             return jsonResponse(failure("FORBIDDEN", "Same-origin request required"), 403);
         }
         if (loginRequest && hash && secret) {
-            const response = await login(request, username, hash, secret);
-            // Only after a proven password: the record that lets the session
-            // endpoint hand it back later cannot be created by guessing.
-            if (response.ok && env.AUTH_KV)
-                await rememberLogin(request, env.AUTH_KV).catch(
+            // The new cookie carries the current session generation. A KV read
+            // that fails does not stop a login: the cookie is minted in the
+            // pre-epoch shape, which is refused only once KV can answer again
+            // and the generation has moved.
+            const epoch = await readEpoch(env.AUTH_KV);
+            const { response, password } = await login(
+                request,
+                username,
+                hash,
+                secret,
+                epoch ?? undefined,
+            );
+            // Only after a proven password: the record that lets the client
+            // keep its account key stable cannot be created by guessing. It
+            // holds a public salt and a one-way verifier, never the password.
+            if (response.ok && password && env.AUTH_KV)
+                await rememberLogin(password, env.AUTH_KV).catch(
                     () => undefined,
                 );
             return response;
         }
 
-        const session = hash && secret && await readSession(request, username, secret);
-        if (!session) return jsonResponse(unauthorized(), 401);
+        const session =
+            hash && secret
+                ? await checkSession(request, username, secret, env.AUTH_KV)
+                : { status: "absent" as const };
+        // A session that KV could not check is a 503, not a 401: the caller
+        // holds a cookie this Worker issued and asking for the password again
+        // would not help.
+        if (session.status === "unavailable")
+            return jsonResponse(
+                failure("SESSION_UNAVAILABLE", "Session storage is temporarily unavailable"),
+                503,
+            );
+        if (session.status !== "valid") return jsonResponse(unauthorized(), 401);
         if (path === "/auth/session" && method === "GET") {
-            // The vault keeps nothing in the browser, so a reload has to be able
-            // to re-derive the account key again, and that key comes from the
-            // administrator password. The session is allowed to hand it back
-            // exactly when the caller can prove it already knows it; a stolen or
-            // replayed cookie alone proves nothing. The response is `no-store`
-            // and the value never reaches a log.
-            const proof = request.headers.get("x-auth-workers-proof");
-            const account =
-                proof === null
-                    ? undefined
-                    : await provesPassword(env.AUTH_KV, proof).catch(
-                          () => undefined,
-                      );
+            // The answer is the session and, when KV has one, the public
+            // account-key salt: the client needs the same salt on every page
+            // load or its device name changes. Nothing here is a secret and
+            // nothing here is a password — the vault password lives for one
+            // page load in the browser's memory, which is why a reload asks for
+            // it.
+            const account = await readAccount(env.AUTH_KV).catch(
+                () => undefined,
+            );
             return jsonResponse(
                 success({
-                    ...session,
-                    ...(account && {
-                        password: proof,
-                        kdf: account.kdf,
-                    }),
+                    username: session.username,
+                    expiresAt: session.expiresAt,
+                    ...(account && { kdf: account.kdf }),
                 }),
                 200,
             );
@@ -181,7 +195,18 @@ const handleApi = async (
             if (!sameOrigin(request)) {
                 return jsonResponse(failure("FORBIDDEN", "Same-origin request required"), 403);
             }
+            // Revocation first, and it fails closed: if the generation cannot
+            // be bumped, the old cookie still works, so answering "signed out"
+            // while keeping it valid would be a lie.
+            const epoch = await bumpEpoch(env.AUTH_KV);
+            if (epoch === undefined)
+                return jsonResponse(
+                    failure("LOGOUT_UNAVAILABLE", "Session storage is temporarily unavailable"),
+                    503,
+                );
             if (env.AUTH_KV) {
+                // The cleanup route needs no session of its own: this request
+                // already proved one, and the previous cookie is already dead.
                 const cleanup = await vault(
                     new Request(request.url, {
                         method: "DELETE",
@@ -189,6 +214,7 @@ const handleApi = async (
                     }),
                     "/vault/sessions",
                     env.AUTH_KV,
+                    session,
                 );
                 if (!cleanup.ok) return cleanup;
             }
@@ -199,10 +225,10 @@ const handleApi = async (
             response.headers.set("Set-Cookie", sessionCookie("", 0));
             return response;
         }
-    }
 
-    if (path === "/vault" || path.startsWith("/vault/")) {
-        return vault(request, path, env.AUTH_KV);
+        if (path === "/vault" || path.startsWith("/vault/")) {
+            return vault(request, path, env.AUTH_KV, session);
+        }
     }
 
     if (allowed && !allowed.includes(method)) {
@@ -219,19 +245,16 @@ const handleApi = async (
 };
 
 /**
- * Stores the password that just signed in, so a reload can ask the session
- * endpoint for it. The body was already validated by `login`, so the parse here
- * only has to agree with it.
+ * Writes the account record the session endpoint reads back: the salt the client
+ * derives its account key from, plus a one-way verifier. The password is the one
+ * `login` just checked; it is not stored — the verifier is.
  */
 async function rememberLogin(
-    request: Request,
+    password: string,
     kv: NonNullable<WorkerEnv["AUTH_KV"]>,
 ) {
-    const raw = await request.clone().text();
-    const body = JSON.parse(raw) as { password?: unknown };
-    if (typeof body.password !== "string" || body.password.length > 1024)
-        return;
-    return await rememberPassword(kv, body.password, {
+    if (password.length > 1024) return;
+    return await rememberPassword(kv, password, {
         salt: base64(crypto.getRandomValues(new Uint8Array(16))),
         iterations: PASSWORD_ITERATIONS,
     });
@@ -246,6 +269,32 @@ const jsonResponse = (body: unknown, status: number): Response =>
 const withSecurityHeaders = (response: Response): Response => {
     for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
         response.headers.set(name, value);
+    }
+
+    return response;
+};
+
+/**
+ * Headers for whatever the asset binding served.
+ *
+ * Every asset gets HSTS and nosniff. Documents also get the framing and referrer
+ * rules. They are set here rather than copied from `_headers` so a page served
+ * by this Worker is covered even if the static config is missing. A CSP is not
+ * set: the frontend's `_headers` still owns that policy, see SEC-08 in
+ * `REPORT-SECURITY-FIX.md`.
+ */
+const withAssetHeaders = (response: Response): Response => {
+    try {
+        response.headers.set("Strict-Transport-Security", SECURITY_HEADERS["Strict-Transport-Security"]!);
+        response.headers.set("X-Content-Type-Options", "nosniff");
+        if (response.headers.get("Content-Type")?.toLowerCase().startsWith("text/html")) {
+            for (const [name, value] of Object.entries(HTML_SECURITY_HEADERS)) {
+                response.headers.set(name, value);
+            }
+        }
+    } catch {
+        // An immutable response cannot be annotated; the `_headers` config is
+        // still the deployment's baseline.
     }
 
     return response;
@@ -287,7 +336,7 @@ export const createWorker = () => {
             }
 
             try {
-                return await assets.fetch(request);
+                return withAssetHeaders(await assets.fetch(request));
             } catch {
                 return withSecurityHeaders(
                     jsonResponse(

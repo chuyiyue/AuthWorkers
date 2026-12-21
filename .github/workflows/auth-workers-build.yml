@@ -15,6 +15,31 @@ permissions:
     contents: read
 
 jobs:
+    # The Worker is not part of the npm workspace (`web/package.json` excludes
+    # `apps/worker`) and has its own lock file, so it is installed and checked on
+    # its own. This job is what makes a Worker change fail on a branch instead of
+    # at deploy time.
+    worker:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version: 24
+                  cache: npm
+                  cache-dependency-path: web/apps/worker/package-lock.json
+            - name: Install Worker dependencies
+              working-directory: web/apps/worker
+              run: npx --yes npm@11.12.1 ci
+            - name: Typecheck Worker
+              working-directory: web/apps/worker
+              run: npx --yes npm@11.12.1 run typecheck
+            - name: Test Worker
+              working-directory: web/apps/worker
+              run: npx --yes npm@11.12.1 test
+
     build:
         runs-on: ubuntu-latest
         steps:

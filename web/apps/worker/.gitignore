@@ -1,5 +1,9 @@
 node_modules/
-package-lock.json
 .wrangler/
 *.tsbuildinfo
 coverage/
+
+# `wrangler dev` secrets: a plaintext file of the deployment's values. It is
+# never committed and never copied into an image.
+.dev.vars
+.dev.vars.*

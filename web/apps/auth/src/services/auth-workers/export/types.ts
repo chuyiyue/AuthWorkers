@@ -82,6 +82,7 @@ export {
 export {
     applyImportPlan,
     buildImportPlan,
+    MAX_IMPORT_ENTRIES,
     type ImportConflict,
     type ImportPlan,
     type ImportStrategy,

@@ -497,8 +497,7 @@ async function nextGen(gen: string, ciphertext: string) {
  * A write proves the writer can open the box it wrote: the ciphertext must
  * decrypt under the key named by `tag`/`gen`, and only the real PIN makes that
  * true for a record the Worker will later hand out. This is checked in the
- * client; here the Worker enforces the shape and resets the counters, because a
- * browser that can write a PIN has already proved the master password.
+ * client; here the Worker enforces the shape and files the record.
  */
 export function pinWriteFields(body: unknown): body is {
     device: string;
@@ -544,6 +543,17 @@ export async function writePin(
             "PIN_NOT_CONFIGURED",
             "No PIN is set for this browser",
         );
+    // A write leaves the attempt budgets exactly where they were.
+    //
+    // `vault:accountguess` and `vault:deviceguess:<device>` exist to stop a
+    // guesser, and nothing in this route can tell a browser that has just proved
+    // the master password from one that replayed a name it read off
+    // `/vault/security`: the fields are public, so a reset here would hand
+    // anyone a way to clear the account's budget at will and to turn "twenty
+    // tries per browser" into an unlimited number of them. The budgets are
+    // cleared only by the paths that are allowed to clear them — a correct PIN
+    // read in `readPin`, and the master-password unlock in the client.
+    //
     // The row's label has to be the one this record was built for, otherwise a
     // guesser could plant a record of their own under a name they know.
     await touchDevice(kv, device, { ...row, torig });
@@ -557,7 +567,6 @@ export async function writePin(
             ? [kv.delete(pinKey(device, previous.tag))]
             : []),
     ]);
-    await spendAttempt(kv, device, true);
     return {
         ...(await emptyStatus(kv, device, row)),
         kdf: { salt: box.salt, iterations: box.iterations },

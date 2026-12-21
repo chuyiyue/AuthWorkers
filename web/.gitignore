@@ -1,5 +1,9 @@
 .env*.local
 
+# Wrangler's local secret file, wherever a Worker app lives under web/.
+.dev.vars
+.dev.vars.*
+
 *.tsbuildinfo
 
 dist
