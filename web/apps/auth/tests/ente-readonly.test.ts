@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { syncEnteReadonly } from "../src/services/auth-workers/ente-readonly";
 
+vi.mock("@/services/code", () => import("../src/services/code"));
 vi.mock("ente-base/app", () => ({
     clientPackageName: "auth",
     isDesktop: false,

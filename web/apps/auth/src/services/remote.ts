@@ -1,3 +1,4 @@
+import { codeFromURIString, type Code } from "@/services/code";
 import { decryptBox, decryptMetadataJSON } from "ente-auth-wasm";
 import {
     authenticatedRequestHeaders,
@@ -9,7 +10,6 @@ import { apiURL } from "ente-base/origins";
 import { ensureString } from "ente-utils/ensure";
 import { nullToUndefined } from "ente-utils/transform";
 import { z } from "zod";
-import { codeFromURIString, type Code } from "./code";
 
 export interface AuthCodesAndTimeOffset {
     codes: Code[];
