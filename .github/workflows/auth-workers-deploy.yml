@@ -1,0 +1,57 @@
+name: Auth Workers deploy
+
+on:
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: auth-workers-deploy
+    cancel-in-progress: false
+
+jobs:
+    deploy:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version: 24
+                  cache: npm
+                  cache-dependency-path: web/package-lock.json
+            - name: Set up Rust
+              run: |
+                  rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+                  rustup default stable
+                  rustc --version
+                  cargo --version
+            - name: Install npm dependencies
+              working-directory: web
+              run: npx --yes npm@11.12.1 ci
+            - name: Build Web Auth
+              working-directory: web
+              run: npx --yes npm@11.12.1 run build:auth
+            - name: Verify static export
+              working-directory: web/apps/auth/out
+              run: |
+                  test -s index.html
+                  test -n "$(find _next/static -type f -name '*.js' -size +0c -print -quit)"
+                  test -n "$(find _next -type f -name '*.wasm' -size +0c -print -quit)"
+            - name: Test Worker
+              working-directory: web/apps/worker
+              run: |
+                  npm install --no-package-lock
+                  npm run typecheck
+                  npm test
+            - name: Deploy Worker and inject secrets
+              working-directory: web
+              env:
+                  ADMIN_USERNAME: ${{ vars.ADMIN_USERNAME || 'alone' }}
+                  ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+                  SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+                  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+                  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+              run: node apps/worker/scripts/deploy.mjs

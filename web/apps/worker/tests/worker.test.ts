@@ -6,26 +6,38 @@ import {
     type ConfigData,
     type HealthData,
 } from "../src/app";
+import { issueSession, SESSION_COOKIE } from "../src/session";
+import { base64, derivePassword, PASSWORD_ITERATIONS } from "../src/password";
 import { capabilities } from "../src/capabilities";
 
 const BASE = "https://auth.oonn.me";
 
+const secret = "local-worker-test-secret";
+const salt = new Uint8Array(16);
+const hash = await derivePassword("local password", salt);
 const makeEnv = (overrides: Partial<Record<string, unknown>> = {}) => ({
     APP_NAME: "Auth Workers",
     ALLOW_REGISTRATION: "false",
+    ADMIN_PASSWORD_HASH: `pbkdf2-sha256$${PASSWORD_ITERATIONS}$${base64(salt)}$${base64(new Uint8Array(hash))}`,
+    SESSION_SECRET: secret,
     ...overrides,
 });
 
 const fetchWorker = async (
     path: string,
-    init: { method?: string; env?: unknown } = {},
+    init: { method?: string; env?: unknown; anonymous?: boolean } = {},
 ) => {
     const handler = createWorker();
     const env = (init.env ?? makeEnv()) as Parameters<
         typeof handler.fetch
     >[1];
     return handler.fetch(
-        new Request(`${BASE}${path}`, { method: init.method ?? "GET" }),
+        new Request(`${BASE}${path}`, {
+            method: init.method ?? "GET",
+            headers: init.anonymous ? {} : {
+                Cookie: `${SESSION_COOKIE}=${await issueSession("alone", secret)}`,
+            },
+        }),
         env,
         {} as ExecutionContext,
     );
@@ -74,7 +86,7 @@ describe("GET /api/v1/health", () => {
 });
 
 describe("GET /api/v1/config", () => {
-    it("returns public config with registration disabled", async () => {
+    it("returns authenticated config with registration disabled", async () => {
         const response = await fetchWorker("/api/v1/config");
         expect(response.status).toBe(200);
 
@@ -308,5 +320,112 @@ describe("logging", () => {
         expect(logged).not.toContain("secret-value");
         expect(logged).not.toContain("secret-token");
         spies.forEach((spy) => spy.mockRestore());
+    });
+});
+
+describe("administrator authentication", () => {
+    const fixture = (env = makeEnv()) => {
+        const handler = createWorker();
+        return (path: string, init?: RequestInit) => handler.fetch(
+            new Request(`${BASE}/api/v1${path}`, init), env, {} as ExecutionContext,
+        );
+    };
+    const login = (username = "alone", password = "local password", origin = BASE) => ({
+        method: "POST",
+        headers: { Origin: origin, "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+    });
+
+    it("round-trips the derived password and verifies the signed session", async () => {
+        const request = fixture();
+        const response = await request("/auth/login", login());
+        expect(response.status).toBe(200);
+        expect(await response.json()).toEqual({ success: true, data: { username: "alone" } });
+        const cookie = response.headers.get("Set-Cookie")!;
+        expect(cookie).toContain("; Max-Age=28800; Path=/; HttpOnly; Secure; SameSite=Lax");
+        const session = await request("/auth/session", { headers: { Cookie: cookie } });
+        expect(await session.json()).toEqual({
+            success: true, data: { username: "alone", expiresAt: expect.any(String) },
+        });
+        expect((await request("/config", { headers: { Cookie: cookie } })).status).toBe(200);
+
+        const tampered = cookie.replace(/=./, "=a");
+        expect(tampered).not.toEqual(cookie);
+        expect((await request("/auth/session", { headers: { Cookie: tampered } })).status).toBe(401);
+
+        const logout = await request("/auth/logout", { method: "POST", headers: { Cookie: cookie, Origin: BASE } });
+        expect(logout.status).toBe(200);
+        expect(logout.headers.get("Set-Cookie")).toBe(
+            `${SESSION_COOKIE}=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax`,
+        );
+    });
+
+    it("rejects a signed session at its expiry boundary", async () => {
+        const start = Date.now();
+        const clock = vi.spyOn(Date, "now").mockReturnValue(start);
+        try {
+            const token = await issueSession("alone", secret);
+            clock.mockReturnValue(start + 8 * 60 * 60 * 1000);
+            expect((await fixture()("/auth/session", {
+                headers: { Cookie: `${SESSION_COOKIE}=${token}` },
+            })).status).toBe(401);
+        } finally {
+            clock.mockRestore();
+        }
+    });
+
+    it("returns identical failures for unequal-length usernames and incorrect passwords", async () => {
+        const request = fixture();
+        const badUser = await request("/auth/login", login("不同"));
+        const badPassword = await request("/auth/login", login("alone", "wrong"));
+        expect(badUser.status).toBe(401);
+        expect(badPassword.status).toBe(401);
+        expect(await badUser.json()).toEqual(await badPassword.json());
+    });
+
+    it("blocks anonymous API access except health and sets no-store on failures", async () => {
+        const request = fixture();
+        for (const path of ["/config", "/unknown", "/auth/session"]) {
+            const response = await request(path);
+            expect(response.status).toBe(401);
+            expect(response.headers.get("Cache-Control")).toBe("no-store");
+        }
+        expect((await request("/health")).status).toBe(200);
+    });
+
+    it("rejects cross-origin login and logout and requests without Origin", async () => {
+        const request = fixture();
+        expect((await request("/auth/login", login("alone", "local password", "https://other.invalid"))).status).toBe(403);
+        expect((await request("/auth/login", { ...login(), headers: {} })).status).toBe(403);
+        expect((await request("/auth/logout", {
+            method: "POST", headers: {
+                Origin: "https://other.invalid",
+                Cookie: `${SESSION_COOKIE}=${await issueSession("alone", secret)}`,
+            },
+        })).status).toBe(403);
+    });
+
+    it("limits simultaneous failed attempts and permits retries after the window", async () => {
+        const request = fixture();
+        const results = await Promise.all(Array.from({ length: 6 }, () =>
+            request("/auth/login", login("alone", "wrong")),
+        ));
+        expect(results.map(({ status }) => status).sort()).toEqual([401, 401, 401, 401, 401, 429]);
+        expect(results.find(({ status }) => status === 429)?.headers.get("Retry-After")).toBe("900");
+        const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 15 * 60 * 1000);
+        try {
+            expect((await request("/auth/login", login())).status).toBe(200);
+        } finally {
+            clock.mockRestore();
+        }
+    });
+
+    it.each(["ADMIN_PASSWORD_HASH", "SESSION_SECRET"])("fails closed without %s", async (binding) => {
+        const request = fixture(makeEnv({ [binding]: undefined }));
+        expect((await request("/auth/login", login())).status).toBe(503);
+        expect((await request("/auth/session")).status).toBe(503);
+        expect((await request("/auth/logout", { method: "POST", headers: { Origin: BASE } })).status).toBe(503);
+        expect((await request("/config")).status).toBe(401);
+        expect((await request("/health")).status).toBe(200);
     });
 });
