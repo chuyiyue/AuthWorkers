@@ -191,7 +191,31 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
                                 letterSpacing: "-0.011em",
                             }}
                         >
-                            {entry.issuer}
+                            <Stack
+                                component="span"
+                                direction="row"
+                                sx={{
+                                    alignItems: "center",
+                                    gap: 0.75,
+                                    minWidth: 0,
+                                }}
+                            >
+                                <DataSourceIcon
+                                    source={
+                                        entry.sourceId === "kv" ? "kv" : "ente"
+                                    }
+                                    size="inline"
+                                />
+                                <Box
+                                    component="span"
+                                    sx={{
+                                        overflow: "hidden",
+                                        textOverflow: "ellipsis",
+                                    }}
+                                >
+                                    {entry.issuer}
+                                </Box>
+                            </Stack>
                         </Typography>
                         <Typography
                             noWrap

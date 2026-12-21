@@ -18,6 +18,7 @@ import {
     TextField,
     Typography,
 } from "@mui/material";
+import { DataSourceIcon } from "./DataSourceIdentity";
 import { t } from "i18next";
 import React, { useEffect, useState } from "react";
 
@@ -95,7 +96,10 @@ const EnteSource: React.FC<{
                 borderRadius: 2,
             }}
         >
-            <Typography>{name} · Ente Cloud</Typography>
+            <Stack direction="row" sx={{ gap: 1, alignItems: "center" }}>
+                <DataSourceIcon source="ente" size="inline" />
+                <Typography>{name} · Ente Cloud</Typography>
+            </Stack>
             {note && <Typography>{note}</Typography>}
             <Typography role="status">
                 {failed || result?.state === "error"
