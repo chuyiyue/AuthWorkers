@@ -1,8 +1,8 @@
 /** `en-US` strings added by this project. @see ./index.ts */
 import { vaultEnUS } from "./vault";
+import { exportEnUS } from "@/components/auth-workers/export-strings";
 export const enUS = {
     aw_title: "OnMe",
-    aw_welcome_to: "Welcome to {{brand}}",
     aw_app_description: "Self-hosted authenticator and data source manager",
     aw_username: "Username",
     aw_login_title: "Sign in",
@@ -36,14 +36,12 @@ export const enUS = {
     aw_entry_restore_title: "Restore backup",
     aw_entry_restore_body: "Recover codes from an encrypted backup file",
     aw_settings_datasource_body: "Bound sources and sync status",
-    aw_settings_export_body: "Export and backup, not available yet",
+    aw_settings_export_body: "Export, encrypted backup and restore",
     aw_settings_about_body: "Version, copyright and source",
     aw_settings_logout_body: "End this session on this browser",
     aw_about_title: "About",
     aw_about_version: "Version {{version}}",
     aw_about_identity_title: "About this app",
-    aw_about_identity_hint:
-        "OnMe keeps its own brand so it is never mistaken for the official Ente app",
     aw_about_identity_body:
         "OnMe is an independent client that reads OTP codes from a bound Ente account and shows them here. It is not an Ente product and is not operated by Ente",
     aw_about_links_title: "Links",
@@ -83,28 +81,14 @@ export const enUS = {
     aw_datasource_add_body: "A second Ente account or a KV vault",
     aw_datasource_add_reason: "v0.1 supports exactly one read-only source",
     aw_export_title: "Export and backup",
-    aw_export_plaintext_warning_title: "Plaintext export is risky",
-    aw_export_plaintext_warning_hint:
-        "An encrypted export needs a passphrase you choose; a plaintext one needs nothing, which is the problem",
     aw_export_plaintext_warning_body:
         "A plaintext export writes every secret to a readable file. Anyone who gets that file can generate your codes. Prefer an encrypted export, and delete a plaintext file as soon as it has been imported",
-    aw_export_scope_title: "Scope",
     aw_export_scope_body: "Which entries to include",
-    aw_export_scope_hint:
-        "A selected-entries export follows the filters on the main screen",
-    aw_export_scope_all: "All entries",
-    aw_export_scope_all_body: "Every code from every bound source",
-    aw_export_scope_selected: "Selected entries",
-    aw_export_scope_selected_body: "Only the entries you pick",
-    aw_export_format_title: "Format",
     aw_export_format_body: "How the file is written",
-    aw_export_format_hint:
-        "Encrypted exports are the default; plaintext has to be chosen deliberately",
     aw_export_format_encrypted: "Encrypted backup",
     aw_export_format_encrypted_body: "Protected by a passphrase you set",
     aw_export_format_plaintext: "Plaintext",
     aw_export_format_plaintext_body: "Readable by anyone who opens the file",
-    aw_export_run_title: "Export",
     aw_export_run_disabled: "Export",
     aw_grid_edit_in_ente: "Codes are read-only here, edit them in the Ente app",
     aw_grid_empty_not_bound:
@@ -136,4 +120,5 @@ export const enUS = {
         "Open the extension from your browser’s Extensions menu to see your codes",
     auth_extension_signed_in: "You’re signed in",
     ...vaultEnUS,
+    ...exportEnUS,
 };

@@ -9,6 +9,7 @@ export interface AuthPageConfig {
     recoveryKeyCloseDestination?: string;
     recoveryKeyMnemonic?: () => Promise<string>;
     passkeyPresentation?: ComponentType<VerifyingPasskeyPresentationProps>;
+    Wordmark?: ComponentType;
     Shell: ComponentType<Pick<AuthPageShellProps, "children" | "contentWidth">>;
 }
 
@@ -16,8 +17,10 @@ const AuthPageContext = createContext<AuthPageConfig | undefined>(undefined);
 
 export const AuthPageProvider = AuthPageContext.Provider;
 
+export const useOptionalAuthPageConfig = () => useContext(AuthPageContext);
+
 export const useAuthPageConfig = (): AuthPageConfig => {
-    const config = useContext(AuthPageContext);
+    const config = useOptionalAuthPageConfig();
     if (!config)
         throw new Error("AuthPageProvider is required for account pages");
     return config;

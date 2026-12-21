@@ -19,7 +19,7 @@ import { useRouter } from "next/router";
 import React, { useEffect, useState } from "react";
 
 const Page: React.FC = () => {
-    const { recoveryKeyMnemonic } = useAuthPageConfig();
+    const { recoveryKeyMnemonic, Wordmark = EnteLogo } = useAuthPageConfig();
     const [twoFactorSecret, setTwoFactorSecret] = useState<
         TwoFactorSecret | undefined
     >();
@@ -58,7 +58,7 @@ const Page: React.FC = () => {
                     bgcolor: "transparent",
                 }}
             >
-                <EnteLogo />
+                <Wordmark />
             </NavbarBase>
             <CenteredFill>
                 <ContentsPaper>

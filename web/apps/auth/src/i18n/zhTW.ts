@@ -1,8 +1,8 @@
 /** `zh-TW` strings added by this project. @see ./index.ts */
 import { vaultZhTW } from "./vault";
+import { exportZhTW } from "@/components/auth-workers/export-strings";
 export const zhTW = {
     aw_title: "OnMe",
-    aw_welcome_to: "歡迎使用 {{brand}}",
     aw_app_description: "自架驗證碼與資料來源管理",
     aw_username: "使用者名稱",
     aw_login_title: "登入",
@@ -33,13 +33,12 @@ export const zhTW = {
     aw_entry_restore_title: "還原備份",
     aw_entry_restore_body: "從加密備份檔還原驗證碼",
     aw_settings_datasource_body: "已綁定資料來源與同步狀態",
-    aw_settings_export_body: "匯出與備份，尚未開放",
+    aw_settings_export_body: "匯出、加密備份與還原",
     aw_settings_about_body: "版本、版權與原始碼",
     aw_settings_logout_body: "在此瀏覽器結束目前工作階段",
     aw_about_title: "關於",
     aw_about_version: "版本 {{version}}",
     aw_about_identity_title: "關於本應用程式",
-    aw_about_identity_hint: "OnMe 使用自己的品牌，不會與 Ente 官方應用程式混淆",
     aw_about_identity_body:
         "OnMe 是獨立用戶端，從已綁定的 Ente 帳號讀取驗證碼並在此顯示。它並非 Ente 產品，也不由 Ente 營運",
     aw_about_links_title: "相關連結",
@@ -74,26 +73,14 @@ export const zhTW = {
     aw_datasource_add_body: "第二個 Ente 帳號或一個 KV 保險庫",
     aw_datasource_add_reason: "v0.1 僅支援一個唯讀資料來源",
     aw_export_title: "匯出與備份",
-    aw_export_plaintext_warning_title: "明文匯出有風險",
-    aw_export_plaintext_warning_hint:
-        "加密匯出需要你設定的通行短語；明文匯出什麼都不需要，這正是問題所在",
     aw_export_plaintext_warning_body:
         "明文匯出會把所有金鑰寫入可讀檔案，任何人取得該檔案就能產生你的驗證碼。請優先使用加密匯出，並在匯入後立即刪除明文檔案",
-    aw_export_scope_title: "範圍",
     aw_export_scope_body: "包含哪些項目",
-    aw_export_scope_hint: "所選項目匯出會沿用主畫面的篩選條件",
-    aw_export_scope_all: "全部項目",
-    aw_export_scope_all_body: "所有已綁定資料來源的全部驗證碼",
-    aw_export_scope_selected: "所選項目",
-    aw_export_scope_selected_body: "僅包含你挑選的項目",
-    aw_export_format_title: "格式",
     aw_export_format_body: "檔案如何寫入",
-    aw_export_format_hint: "預設使用加密匯出，明文需主動選擇",
     aw_export_format_encrypted: "加密備份",
     aw_export_format_encrypted_body: "由你設定的通行短語保護",
     aw_export_format_plaintext: "明文",
     aw_export_format_plaintext_body: "任何開啟該檔案的人都能讀取",
-    aw_export_run_title: "匯出",
     aw_export_run_disabled: "匯出",
     aw_grid_edit_in_ente: "此處驗證碼為唯讀，如需編輯請在 Ente 應用程式內操作",
     aw_grid_empty_not_bound: "尚無驗證碼，綁定 Ente 資料來源後即可載入",
@@ -123,4 +110,5 @@ export const zhTW = {
         "請從瀏覽器的擴充功能選單開啟擴充功能以查看驗證碼",
     auth_extension_signed_in: "已登入",
     ...vaultZhTW,
+    ...exportZhTW,
 };

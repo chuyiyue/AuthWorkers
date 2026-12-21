@@ -72,7 +72,7 @@ export const capabilities: CapabilityFlags = {
     },
     enteOfficialExport: {
         ...allDisabled,
-        enableWhen: "验证明文及加密导出往返。",
+        enableWhen: "移动端 TXT 与 v1 加密 JSON 已按固定源码实现。使用 Ente 测试账号验证真实往返后启用。",
     },
     enteCompleteExport: {
         ...allDisabled,
