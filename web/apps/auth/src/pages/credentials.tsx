@@ -160,15 +160,7 @@ const Page: React.FC = () => {
         void (async () => {
             const user = savedPartialLocalUser();
             const userEmail = user?.email;
-            if (passkeyRequired) {
-        return (
-            <EnteBindingShell>
-                <EntePasskeyUnavailable />
-            </EnteBindingShell>
-        );
-    }
-
-    if (!userEmail) {
+            if (!userEmail) {
                 await router.replace("/");
                 return;
             }
@@ -318,6 +310,14 @@ const Page: React.FC = () => {
     const handleRecover = useCallback(() => {
         void router.push("/recover");
     }, [router]);
+
+    if (passkeyRequired) {
+        return (
+            <EnteBindingShell>
+                <EntePasskeyUnavailable />
+            </EnteBindingShell>
+        );
+    }
 
     if (!userEmail) {
         return <LoadingIndicator />;
