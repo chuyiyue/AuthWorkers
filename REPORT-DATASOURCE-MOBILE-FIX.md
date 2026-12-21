@@ -169,3 +169,45 @@ auth 唯一失败是 `tests/extension-cache.test.ts` 的既有失败：在改动
 - `web/apps/auth/src/pages/about-demo.tsx`
 
 未改 i18n 文案：`同步` / `编辑` / `解绑` 仍是最短名词，`data-source-ui.test.ts` 的三语言断言继续通过。
+
+## 七、追加：Roye 03:38 主面板截图（来源标志并入标题行 + 卡片收紧）
+
+Roye 03:38 主面板截图指出：来源标志（小 e 图标）单独占了一行，要求放到条目标题（issuer）后面，主面板整体排版收紧。本轮只动 `VaultCodeCard` 与 `VaultPage` 的排版，不碰真实 OTP / Ente 账号，截图全部使用 `vault-demo` 合成数据。
+
+### 改动
+
+- `VaultCodeCard.tsx`：把 `SourceMarks` 从账号下方移到标题行，紧跟 issuer 标题右侧；标题改为单行 flex 行（发行方图标 → issuer 文本 → 来源标志）。issuer 文本 `minWidth: 0` + `noWrap` 可截断，来源标志 `flexShrink: 0`，不会把标题挤掉或另起一行；合并卡片的两个来源标志仍并排重叠，共享文案留在标题右侧。
+- 主面板卡片整体收紧：卡片内边距手机 `px 1.75 / pt 1.25 / pb 1.25`、桌面 `px 2 / pt 1.5 / pb 1.5`（原为四边 2 / 1.75）；卡片内段落间距手机 1（8px）、桌面 1.25（10px）（原 1.5 / 12px）；卡片网格间距手机 1（8px）、桌面 1.5（12px）（原 1.5 / 2）；主面板纵向间距手机 1.25、桌面 1.5（原 1.5）。来源标志移除原来的 `mt: 0.25`，不再额外占高。
+
+### 验证
+
+| 检查 | 结果 |
+| --- | --- |
+| `npx tsc --noEmit -p apps/auth/tsconfig.json` | 0 |
+| 相关单测（`data-source-ui` / `entry-grouping` / `vault-dedupe`） | 19/19 |
+| auth 全量单测 | 157/158（唯一失败仍是既有 `extension-cache`，与改动前 HEAD 一致） |
+| Playwright 主面板检查（`verify-main-panel.json`） | 16/16 通过 |
+
+Playwright 在 390px 与 1280px、深色与浅色四种组合实测：
+
+- 页面 `scrollWidth` 等于视口宽度，零横向溢出；
+- 9 张可见卡片全部带来源标志，且标志与 issuer 标题同一行（中心线差 ≤ 6px）、位于标题右侧（`left >= title.right - 1`）；
+- 卡片右边缘均在视口内（手机最右 374 / 390，桌面 1264 / 1280）；
+- 卡片高度手机 164px（带标签）/ 134px（无标签），桌面 174px / 142px，比改动前收紧。
+
+新增截图（合成数据，存 `/data/workspace/auth-workers/datasource-fix-shots/`）：
+
+- `mobile-390-dark-main-panel.png`、`mobile-390-light-main-panel.png`；
+- `desktop-1280-dark-main-panel.png`、`desktop-1280-light-main-panel.png`；
+- `verify-main-panel.json`。
+
+### 提交与部署
+
+| 项 | 值 |
+| --- | --- |
+| 提交 | `0b35480aa5` fix(auth): place source mark beside issuer and tighten main panel cards |
+| 分支 | `feat/source-mark-title`，已推 GitHub |
+| 合并 | 先 fetch，`feat/auth-workers-v0.1` 为 `0 ahead / 1 behind`，`--ff-only` 快进合并，无冲突；未覆盖安全审计线 |
+| 部署标签 | `deploy-20261222-14`（14 为 fetch 后下一个空闲编号） |
+| Actions | run `50889916688`，success，2m01s |
+| 线上 | `https://auth.oonn.me/` 200，`https://auth.oonn.me/api/v1/health` 200（`{"status":"ok","service":"auth-workers","version":"0.1.0"}`），`/data-sources` 200 |
