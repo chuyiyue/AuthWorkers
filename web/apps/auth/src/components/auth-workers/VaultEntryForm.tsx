@@ -1,3 +1,4 @@
+import { getProviders } from "@/services/auth-workers/vault/vault-session";
 import {
     entryInputFrom,
     normalizeSecret,
@@ -19,6 +20,9 @@ import {
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
     Box,
+    Checkbox,
+    FormControlLabel,
+    MenuItem,
     Divider,
     Stack,
     TextField,
@@ -67,7 +71,7 @@ interface VaultEntryFormProps {
     /** Existing entries, for the duplicate question when adding. */
     entries: VaultEntry[];
     submission: VaultFormSubmission;
-    onSubmit: (input: VaultEntryInput) => void;
+    onSubmit: (input: VaultEntryInput, sync: boolean, target?: string) => void;
     onCancel: () => void;
 }
 
@@ -82,6 +86,8 @@ export const VaultEntryForm: React.FC<VaultEntryFormProps> = ({
     const [fields, setFields] = useState<VaultEntryFields>(() =>
         seedFields(entry),
     );
+    const [sync, setSync] = useState(entry?.syncWithEnte ?? false);
+    const [target, setTarget] = useState(entry?.syncTargetSourceId ?? "");
     const [secret, setSecret] = useState(entry?.secret ?? "");
     const [secretVisible, setSecretVisible] = useState(false);
     const [secretTouched, setSecretTouched] = useState(false);
@@ -154,7 +160,7 @@ export const VaultEntryForm: React.FC<VaultEntryFormProps> = ({
                 return;
             }
         }
-        onSubmit(entryInputFrom(fields, secretCheck.secret));
+        onSubmit(entryInputFrom(fields, secretCheck.secret), sync, target || undefined);
     }, [
         canSubmit,
         duplicateOverride,
@@ -162,6 +168,8 @@ export const VaultEntryForm: React.FC<VaultEntryFormProps> = ({
         fields,
         mode,
         onSubmit,
+        sync,
+        target,
         secretCheck.secret,
         setAccountTouched,
         setIssuerTouched,
@@ -581,7 +589,7 @@ export const VaultEntryForm: React.FC<VaultEntryFormProps> = ({
                     onContinue={() => {
                         setDuplicateOverride(true);
                         setDuplicate(undefined);
-                        onSubmit(entryInputFrom(fields, secretCheck.secret));
+                        onSubmit(entryInputFrom(fields, secretCheck.secret), sync, target || undefined);
                     }}
                     onCancel={() => setDuplicate(undefined)}
                 />
@@ -607,6 +615,19 @@ export const VaultEntryForm: React.FC<VaultEntryFormProps> = ({
                 </Box>
             )}
 
+            <Stack sx={{ px: 2, pb: 2 }} gap={1}>
+                <FormControlLabel label={t("aw_vault_sync_entry")} control={<Checkbox
+                    disabled={isSubmitting}
+                    checked={sync}
+                    onChange={(_, checked) => setSync(checked)}
+                />} />
+                {sync && <TextField select label={t("aw_vault_sync_target")} disabled={isSubmitting}
+                    value={target} onChange={(event) => setTarget(event.target.value)}>
+                    <MenuItem value="">{t("aw_vault_sync_choose")}</MenuItem>
+                    {getProviders().filter((provider) => provider.type === "ente").map((provider) =>
+                        <MenuItem key={provider.id} value={provider.id}>{provider.displayName}</MenuItem>)}
+                </TextField>}
+            </Stack>
             <Divider />
             <Stack
                 direction="row"

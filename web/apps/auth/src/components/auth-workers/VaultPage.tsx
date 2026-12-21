@@ -1,7 +1,6 @@
-import { getProviders, hasPendingPassword } from "@/services/auth-workers/vault/vault-session";
+import { addEntry, confirmEnteTargetChange, getProviders, getTrashedEntries, hasPendingPassword, purgeEntry, restoreEntry, getEntries, setSyncTargetSourceId, setSyncWithEnte } from "@/services/auth-workers/vault/vault-session";
 import {
     advanceHotpCounter,
-    createVaultEntry,
     deleteVaultEntry,
     getVaultStatusIfAvailable,
     updateVaultEntry,
@@ -24,7 +23,7 @@ import {
 } from "@/services/auth-workers/vault/ui-session";
 import { Add01Icon, Search01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Box, InputBase, Stack, Typography, type Theme } from "@mui/material";
+import { Box, Button, InputBase, Stack, Typography, type Theme } from "@mui/material";
 import { FocusVisibleButton } from "ente-base/components/mui/FocusVisibleButton";
 import log from "ente-base/log";
 import { t } from "i18next";
@@ -39,6 +38,7 @@ import { SourceFilter } from "./SourceFilter";
 import { VaultCodeCard } from "./VaultCodeCard";
 import { VaultEmptyState } from "./VaultEmptyState";
 import { VaultEntryForm, type VaultFormSubmission } from "./VaultEntryForm";
+import { VaultSyncControls } from "./VaultSyncControls";
 import { VaultLocked, VaultNotInitialized } from "./VaultUnlock";
 
 /**
@@ -70,6 +70,7 @@ const VaultPage: React.FC = () => {
     const [unlockFailed, setUnlockFailed] = useState(false);
     const [entries, setEntries] = useState<VaultEntry[]>([]);
     const [loadError, setLoadError] = useState(false);
+    const [section, setSection] = useState<"codes" | "trash" | "sync">("codes");
     const [query, setQuery] = useState("");
     const [sourceFilter, setSourceFilter] = useState("all");
     const [selectedTag, setSelectedTag] = useState<string>();
@@ -137,7 +138,7 @@ const VaultPage: React.FC = () => {
     }, [loadEntries]);
 
     const submitEntry = useCallback(
-        async (input: VaultEntryInput) => {
+        async (input: VaultEntryInput, sync: boolean, target?: string) => {
             const password = isUnlocked();
             if (!password) {
                 setSubmission({
@@ -149,10 +150,23 @@ const VaultPage: React.FC = () => {
             setSubmission({ status: "submitting" });
             try {
                 if (form.mode == "edit") {
-                    const saved = await updateVaultEntry(
+                    let saved = await updateVaultEntry(
                         form.entry.id,
                         input,
                     );
+                    const oldTarget = saved.syncTargetSourceId;
+                    const changedTarget = oldTarget !== target;
+                    const needsChoice = saved.enteEntityId && (changedTarget || (saved.syncWithEnte && !sync));
+                    const choice = needsChoice && window.confirm(t("aw_vault_sync_detach")) ? "trash" : "keep";
+                    if (changedTarget && sync) {
+                        saved = await setSyncTargetSourceId(saved.id, target);
+                        if (oldTarget && saved.retiredEnteLinks?.some((link) => link.sourceId === oldTarget)) {
+                            saved = await confirmEnteTargetChange(saved.id, oldTarget, choice);
+                        }
+                    }
+                    if (saved.syncWithEnte !== sync) {
+                        saved = await setSyncWithEnte(saved.id, sync, !sync && saved.enteEntityId ? choice : undefined);
+                    }
                     setEntries((current) =>
                         current.map((entry) =>
                             entry.id == saved.id ? saved : entry,
@@ -160,13 +174,14 @@ const VaultPage: React.FC = () => {
                     );
                     setBanner({ tone: "ok", text: t("aw_vault_edit_success") });
                 } else {
-                    const saved = await createVaultEntry(input);
+                    const saved = await addEntry(input, sync, target);
                     setEntries((current) => [...current, saved]);
                     setBanner({ tone: "ok", text: t("aw_vault_add_success") });
                 }
                 setSubmission({ status: "success" });
                 setForm({ mode: "closed" });
             } catch (e) {
+                setEntries(getEntries());
                 log.error("Failed to save vault entry", e);
                 setSubmission({
                     status: "failed",
@@ -283,7 +298,7 @@ const VaultPage: React.FC = () => {
                 })}
             >
                 <VaultToolbar
-                    onAdd={() => setForm({ mode: "add" })}
+                    onAdd={() => { setSection("codes"); setForm({ mode: "add" }); }}
                     onSettings={() => void router.push("/settings")}
                     onLogout={() => {
                         lock();
@@ -328,7 +343,7 @@ const VaultPage: React.FC = () => {
                                 : {})}
                             entries={entries}
                             submission={submission}
-                            onSubmit={(input) => void submitEntry(input)}
+                            onSubmit={(input, sync, target) => void submitEntry(input, sync, target)}
                             onCancel={() => {
                                 setForm({ mode: "closed" });
                                 setSubmission({ status: "idle" });
@@ -357,7 +372,27 @@ const VaultPage: React.FC = () => {
                                     {t("aw_vault_load_error")}
                                 </Box>
                             )}
-                            {entries.length == 0 ? (
+                            <Stack direction="row" gap={1}>
+                                <Button onClick={() => setSection("codes")}>{t("aw_source_all")}</Button>
+                                <Button onClick={() => setSection("trash")}>{t("aw_vault_trash")}</Button>
+                                <Button onClick={() => setSection("sync")}>{t("aw_vault_sync_now")}</Button>
+                            </Stack>
+                            {section === "sync" ? <VaultSyncControls onChange={() => void loadEntries()} />
+                            : section === "trash" ? (
+                                <Stack gap={1}>
+                                    {getTrashedEntries().map((entry) => (
+                                        <Stack key={entry.id} direction="row" flexWrap="wrap" alignItems="center">
+                                            <Typography sx={{ flex: 1 }}>{entry.issuer} · {entry.account}</Typography>
+                                            <Button onClick={() => void restoreEntry(entry.id).then(loadEntries).catch((error: unknown) =>
+                                                setBanner({ tone: "error", text: conflictMessage(error, t) }))}>{t("aw_vault_restore")}</Button>
+                                            <Button color="error" onClick={() => {
+                                                if (window.confirm(t("aw_vault_purge_confirm"))) void purgeEntry(entry.id).then(loadEntries).catch((error: unknown) =>
+                                                    setBanner({ tone: "error", text: conflictMessage(error, t) }));
+                                            }}>{t("aw_vault_purge")}</Button>
+                                        </Stack>
+                                    ))}
+                                </Stack>
+                            ) : entries.length == 0 ? (
                                 <VaultEmptyState
                                     onAdd={() => setForm({ mode: "add" })}
                                 />

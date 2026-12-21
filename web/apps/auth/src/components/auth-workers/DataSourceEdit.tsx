@@ -1,20 +1,15 @@
 import {
-    getVaultMeta,
     isVaultConflictError,
     updateVaultMeta,
 } from "@/services/auth-workers/vault/ui-session";
 import type { VaultMeta } from "@/services/auth-workers/vault/ui-session";
-import {
-    prepareVault,
-    isUnlocked,
-} from "@/services/auth-workers/vault/ui-session";
 import { PencilEdit02Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Box, Stack, TextField, Typography, type Theme } from "@mui/material";
 import { FocusVisibleButton } from "ente-base/components/mui/FocusVisibleButton";
 import log from "ente-base/log";
 import { t } from "i18next";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
 import { DataSourceIcon } from "./DataSourceIdentity";
 import { writeEnteLabel } from "./ente-label";
 
@@ -56,48 +51,13 @@ export const DataSourceEdit: React.FC<DataSourceEditProps> = ({
     const [draftName, setDraftName] = useState(name);
     const [draftNote, setDraftNote] = useState(note ?? "");
     const [state, setState] = useState<SaveState>({ status: "idle" });
-    const [locked, setLocked] = useState(false);
-
-    useEffect(() => {
-        if (source != "kv") return;
-        // The vault metadata is encrypted, so it can only be read with the
-        // password. When this tab has none, the edit is refused with a reason
-        // instead of pretending the save worked.
-        const load = async () => {
-            try {
-                const prepared = await prepareVault();
-                if (
-                    !prepared.status?.initialized ||
-                    !prepared.alreadyUnlocked
-                ) {
-                    setLocked(true);
-                    return;
-                }
-                const meta = await getVaultMeta();
-                if (!meta) return;
-                setDraftName((current) => current || meta.name);
-                setDraftNote((current) => current || meta.note);
-            } catch {
-                setLocked(!isUnlocked());
-            }
-        };
-        void load();
-    }, [source]);
+    const locked = false;
 
     const save = useCallback(async () => {
         const next = { name: draftName.trim(), note: draftNote.trim() };
         setState({ status: "saving" });
         try {
             if (source == "kv") {
-                const password = isUnlocked();
-                if (!password) {
-                    setLocked(true);
-                    setState({
-                        status: "failed",
-                        message: t("aw_datasource_edit_locked"),
-                    });
-                    return;
-                }
                 const saved: VaultMeta = await updateVaultMeta(next);
                 onSaved?.(saved);
             } else {
