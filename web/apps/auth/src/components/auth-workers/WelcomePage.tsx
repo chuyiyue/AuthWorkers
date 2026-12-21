@@ -1,8 +1,10 @@
 import {
     ArrowRight01Icon,
-    CloudIcon,
+    DatabaseIcon,
     DatabaseRestoreIcon,
-    DatabaseSync01Icon,
+    FileDownloadIcon,
+    InformationCircleIcon,
+    Logout03Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Box, ButtonBase, Stack, Typography, type Theme } from "@mui/material";
@@ -11,16 +13,20 @@ import { t } from "i18next";
 import { useRouter } from "next/router";
 import React from "react";
 import { appBrandName, appVersion } from "./brand";
+import { DataSourceIcon } from "./DataSourceIdentity";
 import { ReadonlyStatusChip } from "./DataSourcePieces";
 import { demoReadonlyStatus } from "./demo";
-import { DisabledNote, InfoHint } from "./primitives";
+import { AuthWorkersCard, DisabledNote, InfoHint } from "./primitives";
 import { useAdminSession } from "./session";
 import { SettingsShell } from "./SettingsShell";
 
 /**
- * First screen after signing in. Three entries, only one of them operational in
- * v0.1: binding an Ente data source. The other two stay visible with the phase
- * that will enable them, because a disabled button on its own explains nothing.
+ * Settings.
+ *
+ * The vault is the app, so it is the first row and the way back; Ente Cloud is
+ * an optional, advanced entry underneath it. Nothing here is a chooser: signing
+ * in already lands on the vault, and this screen only exists to reach the
+ * maintenance corners (sources, export, about, sign out).
  */
 const WelcomePage: React.FC = () => {
     const router = useRouter();
@@ -29,7 +35,7 @@ const WelcomePage: React.FC = () => {
     if (state.status != "signed-in") return <></>;
 
     return (
-        <SettingsShell title={t("aw_welcome_title")}>
+        <SettingsShell title={t("aw_welcome_title")} backTo="/vault">
             <Stack
                 direction="row"
                 sx={{ gap: 1.5, alignItems: "center", flexWrap: "wrap" }}
@@ -41,10 +47,10 @@ const WelcomePage: React.FC = () => {
                     draggable={false}
                     sx={{ width: 44, height: 44 }}
                 />
-                <Stack sx={{ gap: 0.25 }}>
+                <Stack sx={{ gap: 0.25, minWidth: 0 }}>
                     <Typography
                         component="p"
-                        sx={{ fontSize: 20, fontWeight: 700 }}
+                        sx={{ fontSize: 18, fontWeight: 700 }}
                     >
                         {appBrandName}
                     </Typography>
@@ -64,21 +70,41 @@ const WelcomePage: React.FC = () => {
             </Stack>
 
             <EntryCard
-                icon={CloudIcon}
+                source="kv"
+                title={t("aw_welcome_vault_title")}
+                body={t("aw_welcome_vault_body")}
+                bodyHint={t("aw_datasource_kv_hint")}
+                onClick={() => void router.push("/vault")}
+                action={t("aw_welcome_vault_action")}
+            />
+
+            <EntryCard
+                source="ente"
+                badge={t("aw_entry_ente_advanced")}
                 title={t("aw_entry_ente_title")}
                 body={t("aw_entry_ente_body")}
+                bodyHint={t("aw_datasource_ente_hint")}
                 onClick={() => void router.push("/login-ente")}
                 action={t("aw_entry_ente_action")}
                 status={<ReadonlyStatusChip state={demoReadonlyStatus.state} />}
-                footnote={t("aw_sample_data")}
             />
-            <DisabledEntryCard
-                icon={DatabaseSync01Icon}
-                title={t("aw_entry_kv_title")}
-                body={t("aw_entry_kv_body")}
-                reason={t("aw_disabled_phase_v03")}
-                action={t("aw_common_coming_soon")}
+
+            <EntryCard
+                icon={DatabaseIcon}
+                title={t("aw_datasource_title")}
+                body={t("aw_settings_datasource_body")}
+                onClick={() => void router.push("/data-sources")}
+                action={t("aw_welcome_vault_action")}
             />
+
+            <EntryCard
+                icon={FileDownloadIcon}
+                title={t("aw_export_title")}
+                body={t("aw_settings_export_body")}
+                onClick={() => void router.push("/export")}
+                action={t("aw_welcome_vault_action")}
+            />
+
             <DisabledEntryCard
                 icon={DatabaseRestoreIcon}
                 title={t("aw_entry_restore_title")}
@@ -87,17 +113,60 @@ const WelcomePage: React.FC = () => {
                 action={t("aw_common_coming_soon")}
             />
 
-            <Typography
-                component="p"
-                sx={{
-                    m: 0,
-                    fontSize: 12,
-                    fontWeight: 500,
-                    color: "text.faint",
-                }}
-            >
-                {t("aw_welcome_version", { version: appVersion })}
-            </Typography>
+            <AuthWorkersCard sx={{ p: 0, overflow: "hidden" }}>
+                <Stack>
+                    <SettingsLink
+                        icon={
+                            <HugeiconsIcon
+                                icon={InformationCircleIcon}
+                                size={18}
+                            />
+                        }
+                        title={t("aw_about_title")}
+                        description={t("aw_settings_about_body")}
+                        onClick={() => void router.push("/about")}
+                    />
+                    <SettingsLink
+                        icon={
+                            <HugeiconsIcon
+                                icon={Logout03Icon}
+                                size={18}
+                                strokeWidth={1.8}
+                            />
+                        }
+                        title={t("logout")}
+                        description={t("aw_welcome_signed_in_as", {
+                            username: state.session.username,
+                        })}
+                        onClick={() => void router.push("/logout")}
+                    />
+                </Stack>
+            </AuthWorkersCard>
+
+            <Stack direction="row" sx={{ gap: 1, alignItems: "center" }}>
+                <Typography
+                    component="p"
+                    sx={{
+                        m: 0,
+                        fontSize: 12,
+                        fontWeight: 500,
+                        color: "text.faint",
+                    }}
+                >
+                    {t("aw_welcome_version", { version: appVersion })}
+                </Typography>
+                <Typography
+                    component="p"
+                    sx={{
+                        m: 0,
+                        fontSize: 12,
+                        fontWeight: 500,
+                        color: "text.faint",
+                    }}
+                >
+                    {t("aw_sample_data")}
+                </Typography>
+            </Stack>
         </SettingsShell>
     );
 };
@@ -105,17 +174,21 @@ const WelcomePage: React.FC = () => {
 export default WelcomePage;
 
 interface EntryCardProps {
-    icon: typeof CloudIcon;
+    /** Data source mark; omit to draw the generic icon instead. */
+    source?: "kv" | "ente";
+    icon?: typeof DatabaseIcon;
     title: string;
     body: string;
+    /** Only explanations go here; the body stays short. */
     bodyHint?: string;
     action: string;
     onClick: () => void;
     status?: React.ReactNode;
-    footnote?: string;
+    badge?: string;
 }
 
 const EntryCard: React.FC<EntryCardProps> = ({
+    source,
     icon,
     title,
     body,
@@ -123,7 +196,7 @@ const EntryCard: React.FC<EntryCardProps> = ({
     action,
     onClick,
     status,
-    footnote,
+    badge,
 }) => (
     <ButtonBase
         onClick={onClick}
@@ -149,26 +222,14 @@ const EntryCard: React.FC<EntryCardProps> = ({
             }),
         })}
     >
-        <EntryContents {...{ icon, title, body, bodyHint, action, status }} />
-        {footnote && (
-            <Typography
-                component="span"
-                sx={{
-                    display: "block",
-                    mt: 1,
-                    fontSize: 12,
-                    fontWeight: 500,
-                    color: "text.faint",
-                }}
-            >
-                {footnote}
-            </Typography>
-        )}
+        <EntryContents
+            {...{ source, icon, title, body, bodyHint, action, status, badge }}
+        />
     </ButtonBase>
 );
 
 interface DisabledEntryCardProps {
-    icon: typeof CloudIcon;
+    icon: typeof DatabaseIcon;
     title: string;
     body: string;
     reason: string;
@@ -198,7 +259,8 @@ const DisabledEntryCard: React.FC<DisabledEntryCardProps> = ({
 );
 
 interface EntryContentsProps {
-    icon: typeof CloudIcon;
+    source?: "kv" | "ente";
+    icon?: typeof DatabaseIcon;
     title: string;
     body: string;
     bodyHint?: string;
@@ -206,10 +268,12 @@ interface EntryContentsProps {
     label?: string;
     action?: string;
     status?: React.ReactNode;
+    badge?: string;
     disabled?: boolean;
 }
 
 const EntryContents: React.FC<EntryContentsProps> = ({
+    source,
     icon,
     title,
     body,
@@ -217,30 +281,44 @@ const EntryContents: React.FC<EntryContentsProps> = ({
     label,
     action,
     status,
+    badge,
     disabled,
 }) => (
     <Stack sx={{ gap: 1.5 }}>
         <Stack direction="row" sx={{ gap: 1.5, alignItems: "flex-start" }}>
-            <Box
-                aria-hidden
-                sx={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    width: 40,
-                    height: 40,
-                    flexShrink: 0,
-                    borderRadius: "12px",
-                    color: disabled ? "text.faint" : "accent.main",
-                    backgroundColor: disabled
-                        ? "fill.faint"
-                        : "rgba(150, 16, 214, 0.09)",
-                }}
-            >
-                <HugeiconsIcon icon={icon} size={20} strokeWidth={1.8} />
-            </Box>
+            {source ? (
+                <DataSourceIcon source={source} active={!disabled} />
+            ) : (
+                <Box
+                    aria-hidden
+                    sx={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        width: 36,
+                        height: 36,
+                        flexShrink: 0,
+                        borderRadius: "10px",
+                        color: disabled ? "text.faint" : "accent.main",
+                        backgroundColor: disabled
+                            ? "fill.faint"
+                            : "rgba(150, 16, 214, 0.09)",
+                    }}
+                >
+                    {icon && (
+                        <HugeiconsIcon
+                            icon={icon}
+                            size={19}
+                            strokeWidth={1.8}
+                        />
+                    )}
+                </Box>
+            )}
             <Stack sx={{ flex: 1, minWidth: 0, gap: 0.5 }}>
-                <Stack direction="row" sx={{ gap: 0.5, alignItems: "center" }}>
+                <Stack
+                    direction="row"
+                    sx={{ gap: 0.5, alignItems: "center", flexWrap: "wrap" }}
+                >
                     <Typography
                         component="h2"
                         sx={{
@@ -251,6 +329,7 @@ const EntryContents: React.FC<EntryContentsProps> = ({
                     >
                         {title}
                     </Typography>
+                    {badge && <AdvancedBadge label={badge} />}
                     {bodyHint && <InfoHint text={bodyHint} />}
                     {status}
                 </Stack>
@@ -299,6 +378,70 @@ const EntryContents: React.FC<EntryContentsProps> = ({
             </Typography>
         )}
     </Stack>
+);
+
+const AdvancedBadge: React.FC<{ label: string }> = ({ label }) => (
+    <Box
+        sx={{
+            px: 0.75,
+            height: 20,
+            display: "flex",
+            alignItems: "center",
+            borderRadius: "6px",
+            fontSize: 10.5,
+            fontWeight: 700,
+            letterSpacing: "0.02em",
+            textTransform: "uppercase",
+            flexShrink: 0,
+            color: "text.muted",
+            backgroundColor: "fill.faint",
+        }}
+    >
+        {label}
+    </Box>
+);
+
+const SettingsLink: React.FC<{
+    icon: React.ReactNode;
+    title: string;
+    description: string;
+    onClick: () => void;
+}> = ({ icon, title, description, onClick }) => (
+    <ButtonBase
+        onClick={onClick}
+        sx={(theme) => ({
+            justifyContent: "flex-start",
+            gap: 1.5,
+            px: 2,
+            py: 1.75,
+            textAlign: "left",
+            color: "text.base",
+            "&:hover": { backgroundColor: "fill.faint" },
+            "&.Mui-focusVisible": {
+                outline: "2px solid",
+                outlineColor: "accent.main",
+                outlineOffset: -2,
+            },
+            ...theme.applyStyles("dark", { color: "text.base" }),
+        })}
+    >
+        <Box aria-hidden sx={{ display: "flex", color: "text.faint" }}>
+            {icon}
+        </Box>
+        <Stack sx={{ flex: 1, minWidth: 0 }}>
+            <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
+                {title}
+            </Typography>
+            <Typography
+                sx={{ fontSize: 12, fontWeight: 500, color: "text.muted" }}
+            >
+                {description}
+            </Typography>
+        </Stack>
+        <Box aria-hidden sx={{ display: "flex", color: "text.faint" }}>
+            <HugeiconsIcon icon={ArrowRight01Icon} size={16} strokeWidth={2} />
+        </Box>
+    </ButtonBase>
 );
 
 const disabledActionSx = (theme: Theme) => ({

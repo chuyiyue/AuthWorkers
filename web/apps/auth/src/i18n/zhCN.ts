@@ -1,4 +1,5 @@
 /** `zh-CN` strings added by this project. @see ./index.ts */
+import { vaultZhCN } from "./vault";
 export const zhCN = {
     aw_title: "Auth Workers",
     aw_app_description: "自托管验证码与数据源管理",
@@ -12,7 +13,6 @@ export const zhCN = {
     aw_login_network: "无法连接服务器，请检查网络后重试",
     aw_login_no_ente_hint: "登录后再绑定 Ente 数据源",
     aw_login_independent_notice: "独立项目，非 Ente 官方运营",
-    aw_welcome_title: "欢迎",
     aw_welcome_signed_in_as: "已登录为 {{username}}",
     aw_welcome_version: "版本 {{version}}",
     aw_entry_ente_title: "绑定 Ente 数据源",
@@ -42,7 +42,6 @@ export const zhCN = {
     aw_about_derivative_notice: "基于 Ente Auth 修改，按 AGPL-3.0 用于自托管",
     aw_about_no_telemetry: "无第三方统计，无远程账号图标查询",
     aw_datasource_title: "数据源",
-    aw_datasource_subtitle: "主页面上的验证码来自这里",
     aw_datasource_ente_name: "Ente Cloud",
     aw_datasource_ente_kind: "只读绑定",
     aw_datasource_ente_hint: "验证码从你的 Ente 账号读取，此处不能修改",
@@ -66,7 +65,6 @@ export const zhCN = {
     aw_datasource_add_body: "第二个 Ente 账号或一个 KV 保险库",
     aw_datasource_add_reason: "v0.1 仅支持一个只读数据源",
     aw_export_title: "导出与备份",
-    aw_export_subtitle: "v0.1 未开放，本页仅展示预期形态",
     aw_export_plaintext_warning_title: "明文导出有风险",
     aw_export_plaintext_warning_hint:
         "加密导出需要你设置的密码短语；明文导出什么都不需要，这正是问题所在",
@@ -91,7 +89,6 @@ export const zhCN = {
     aw_grid_edit_in_ente: "此处验证码为只读，如需编辑请在 Ente 应用中操作",
     aw_grid_empty_not_bound: "暂无验证码，绑定 Ente 数据源后即可加载",
     aw_source_filter_label: "按数据源筛选",
-    aw_source_filter_single_reason: "当前仅绑定一个数据源，暂无可筛选内容",
     aw_source_all: "全部数据源",
     aw_source_ente: "Ente Cloud",
     aw_state_ready: "就绪",
@@ -115,4 +112,5 @@ export const zhCN = {
     auth_extension_restart_sign_in: "请从浏览器工具栏打开扩展以继续",
     auth_extension_open_codes: "请从浏览器的扩展菜单打开扩展以查看验证码",
     auth_extension_signed_in: "已登录",
+    ...vaultZhCN,
 };

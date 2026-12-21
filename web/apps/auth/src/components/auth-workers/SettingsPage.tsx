@@ -24,7 +24,7 @@ const SettingsPage: React.FC = () => {
     if (state.status != "signed-in") return <></>;
 
     return (
-        <SettingsShell title={t("settings")} backTo="/welcome">
+        <SettingsShell title={t("settings")} backTo="/vault">
             <AuthWorkersCard sx={{ p: 0, overflow: "hidden" }}>
                 <Stack>
                     <SettingsLink

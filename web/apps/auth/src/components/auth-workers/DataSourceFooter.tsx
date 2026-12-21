@@ -48,9 +48,7 @@ export const DataSourceFooter: React.FC<DataSourceFooterProps> = ({
                 <Typography
                     sx={{ fontSize: 13, fontWeight: 500, color: "text.muted" }}
                 >
-                    {empty
-                        ? t("aw_grid_empty_not_bound")
-                        : t("aw_grid_edit_in_ente")}
+                    {empty ? t("aw_grid_empty_vault") : t("aw_grid_vault_note")}
                 </Typography>
             </Stack>
             <Stack

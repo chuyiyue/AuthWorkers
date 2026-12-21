@@ -1,4 +1,5 @@
 /** `en-US` strings added by this project. @see ./index.ts */
+import { vaultEnUS } from "./vault";
 export const enUS = {
     aw_title: "Auth Workers",
     aw_app_description: "Self-hosted authenticator and data source manager",
@@ -13,7 +14,6 @@ export const enUS = {
         "Cannot reach the server, check the connection and try again",
     aw_login_no_ente_hint: "Ente is bound as a data source after you sign in",
     aw_login_independent_notice: "Independent project, not operated by Ente",
-    aw_welcome_title: "Welcome",
     aw_welcome_signed_in_as: "Signed in as {{username}}",
     aw_welcome_version: "Version {{version}}",
     aw_entry_ente_title: "Bind Ente data source",
@@ -47,7 +47,6 @@ export const enUS = {
     aw_about_no_telemetry:
         "No third-party analytics and no remote account lookups",
     aw_datasource_title: "Data sources",
-    aw_datasource_subtitle: "Where the codes on the main screen come from",
     aw_datasource_ente_name: "Ente Cloud",
     aw_datasource_ente_kind: "Read-only binding",
     aw_datasource_ente_hint:
@@ -74,8 +73,6 @@ export const enUS = {
     aw_datasource_add_body: "A second Ente account or a KV vault",
     aw_datasource_add_reason: "v0.1 supports exactly one read-only source",
     aw_export_title: "Export and backup",
-    aw_export_subtitle:
-        "Not available in v0.1, this screen shows the intended shape",
     aw_export_plaintext_warning_title: "Plaintext export is risky",
     aw_export_plaintext_warning_hint:
         "An encrypted export needs a passphrase you choose; a plaintext one needs nothing, which is the problem",
@@ -103,8 +100,6 @@ export const enUS = {
     aw_grid_empty_not_bound:
         "No codes yet, bind an Ente data source to load them",
     aw_source_filter_label: "Filter by source",
-    aw_source_filter_single_reason:
-        "Only one data source is bound, so there is nothing to filter yet",
     aw_source_all: "All sources",
     aw_source_ente: "Ente Cloud",
     aw_state_ready: "Ready",
@@ -130,4 +125,5 @@ export const enUS = {
     auth_extension_open_codes:
         "Open the extension from your browser’s Extensions menu to see your codes",
     auth_extension_signed_in: "You’re signed in",
+    ...vaultEnUS,
 };

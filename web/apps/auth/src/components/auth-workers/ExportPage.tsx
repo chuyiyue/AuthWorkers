@@ -32,7 +32,7 @@ const ExportPage: React.FC = () => {
         <SettingsShell
             title={t("aw_export_title")}
             subtitle={t("aw_export_subtitle")}
-            backTo="/welcome"
+            backTo="/vault"
         >
             <PlaintextWarning />
 

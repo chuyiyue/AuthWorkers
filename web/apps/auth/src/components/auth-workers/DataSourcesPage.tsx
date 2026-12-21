@@ -1,12 +1,28 @@
+import {
+    getVaultMeta,
+    getVaultStatusIfAvailable,
+    listVaultEntries,
+} from "@/services/auth-workers/vault/api";
+import type { VaultStatus } from "@/services/auth-workers/vault/types";
+import {
+    useVaultSession,
+    vaultPasswordForRequest,
+} from "@/services/auth-workers/vault/vault-session";
 import { Link01Icon, MoreHorizontalIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Box, Stack, Typography } from "@mui/material";
 import { FocusVisibleButton } from "ente-base/components/mui/FocusVisibleButton";
 import { t } from "i18next";
-import React from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import type { EnteReadonlyStatus, SyncStatusComponent } from "./contract";
-import { DataSourceIcon, ReadonlyStatusChip } from "./DataSourcePieces";
+import {
+    DataSourceEdit,
+    DataSourceEditButton,
+    DataSourceHeader,
+} from "./DataSourceEdit";
+import { ReadonlyStatusChip } from "./DataSourcePieces";
 import { demoReadonlyStatus } from "./demo";
+import { readEnteLabel } from "./ente-label";
 import {
     AuthWorkersCard,
     DisabledNote,
@@ -92,10 +108,16 @@ const MetricRow: React.FC<{ label: string; value: string }> = ({
 );
 
 /**
- * Data sources. v0.1 supports exactly one: Ente Cloud, bound read-only. The
- * row is a summary; the actions that do not exist yet are disabled with the
- * reason attached, and editing or deleting a read-only entry is refused here
- * rather than hidden.
+ * Data sources.
+ *
+ * The KV vault comes first because it is where the codes live: it is this
+ * deployment's own store, it is editable here, and it counts its entries. Ente
+ * Cloud is an advanced, optional entry underneath it — read-only by
+ * construction, since it is somebody else's account.
+ *
+ * Anything that does not work yet stays visible but disabled, with the reason
+ * attached as a single visible note. Explanations that are not needed to use the
+ * screen live in the ⓘ tooltip, never in both places.
  */
 const DataSourcesPage: React.FC = () => {
     const { state } = useAdminSession();
@@ -109,46 +131,11 @@ const DataSourcesPage: React.FC = () => {
         <SettingsShell
             title={t("aw_datasource_title")}
             subtitle={t("aw_datasource_subtitle")}
-            backTo="/welcome"
+            backTo="/vault"
         >
-            <AuthWorkersCard>
-                <Stack sx={{ gap: 1.5 }}>
-                    <Stack
-                        direction="row"
-                        sx={{ gap: 1.5, alignItems: "center" }}
-                    >
-                        <DataSourceIcon connected />
-                        <Stack sx={{ flex: 1, minWidth: 0, gap: 0.5 }}>
-                            <Stack
-                                direction="row"
-                                sx={{ gap: 0.5, alignItems: "center" }}
-                            >
-                                <Typography
-                                    component="h2"
-                                    sx={{ fontSize: 15, fontWeight: 700 }}
-                                >
-                                    {t("aw_datasource_ente_name")}
-                                </Typography>
-                                <InfoHint text={t("aw_datasource_ente_hint")} />
-                            </Stack>
-                            <Typography
-                                sx={{
-                                    fontSize: 12,
-                                    fontWeight: 500,
-                                    color: "text.muted",
-                                }}
-                            >
-                                {t("aw_datasource_ente_kind")}
-                            </Typography>
-                        </Stack>
-                        <ReadonlyStatusChip state={boundStatus.state} />
-                    </Stack>
-                    <ReadonlyNote />
-                </Stack>
-            </AuthWorkersCard>
+            <VaultSourceCard />
 
-            {/* SyncStatus mount point: integration swaps the import above. */}
-            <SyncStatus status={boundStatus} />
+            <EnteSourceCard />
 
             <AuthWorkersCard>
                 <Stack sx={{ gap: 1.5 }}>
@@ -177,15 +164,15 @@ const DataSourcesPage: React.FC = () => {
             </AuthWorkersCard>
 
             <AuthWorkersCard>
-                <Stack sx={{ gap: 1.5 }}>
-                    <SettingsRow
-                        title={t("aw_datasource_add_title")}
-                        description={t("aw_datasource_add_body")}
-                    >
-                        <DisabledNote reason={t("aw_datasource_add_reason")} />
-                    </SettingsRow>
-                </Stack>
+                <SettingsRow
+                    title={t("aw_datasource_add_title")}
+                    description={t("aw_datasource_add_body")}
+                >
+                    <DisabledNote reason={t("aw_datasource_add_reason")} />
+                </SettingsRow>
             </AuthWorkersCard>
+
+            <SyncStatus status={boundStatus} />
 
             <Typography
                 component="p"
@@ -199,9 +186,175 @@ const DataSourcesPage: React.FC = () => {
 
 export default DataSourcesPage;
 
-const ReadonlyNote: React.FC = () => (
-    <Box sx={{ pl: 7 }}>
-        <DisabledNote reason={t("aw_datasource_readonly_reason")} />
+/**
+ * The vault row. It reports what the Worker actually holds - created or not,
+ * unlocked in this tab or not, how many codes - instead of a static blurb, and
+ * the name is edited in place.
+ */
+const VaultSourceCard: React.FC = () => {
+    const unlockedAt = useVaultSession();
+    const [status, setStatus] = useState<VaultStatus | undefined>();
+    const [count, setCount] = useState<number | undefined>();
+    const [editing, setEditing] = useState(false);
+    const [name, setName] = useState<string | undefined>();
+
+    const readVault = useCallback(async () => {
+        const next = await getVaultStatusIfAvailable();
+        setStatus(next);
+        if (!next?.initialized) {
+            setCount(undefined);
+            return;
+        }
+        try {
+            const password = vaultPasswordForRequest();
+            if (!password) return;
+            const entries = await listVaultEntries(password);
+            setCount(entries.length);
+            const meta = await getVaultMeta();
+            if (meta?.name) setName(meta.name);
+        } catch {
+            // Locked: the count and the name are encrypted, so the row shows
+            // what it can and the lock state in the kind line. Not an error.
+            setCount(undefined);
+            setName(undefined);
+        }
+    }, []);
+
+    useEffect(() => {
+        void readVault();
+    }, [readVault, unlockedAt]);
+
+    // Only claim "unlocked" when the vault exists; an absent vault has no lock.
+    const unlocked = !!status?.initialized && !!unlockedAt;
+    const displayName = name || t("aw_datasource_kv_name");
+    const kind = !status?.initialized
+        ? t("aw_source_kv_uncreated")
+        : !unlocked
+          ? t("aw_datasource_kv_locked")
+          : count === undefined
+            ? t("aw_source_kv_kind")
+            : `${t("aw_source_kv_kind")} · ${t("aw_datasource_kv_entries", { count })}`;
+
+    return (
+        <AuthWorkersCard>
+            <Stack sx={{ gap: 1.5 }}>
+                <DataSourceHeader
+                    source="kv"
+                    name={displayName}
+                    kind={kind}
+                    end={
+                        <DataSourceEditButton
+                            onClick={() => setEditing((v) => !v)}
+                        />
+                    }
+                />
+                {editing && (
+                    <DataSourceEdit
+                        source="kv"
+                        name={displayName}
+                        onDone={() => setEditing(false)}
+                        onSaved={(meta) => setName(meta.name)}
+                    />
+                )}
+                <Stack sx={{ gap: 0.5, pl: { xs: 0, sm: 6 } }}>
+                    <Typography
+                        sx={{
+                            fontSize: 12.5,
+                            fontWeight: 500,
+                            lineHeight: "18px",
+                            color: "text.muted",
+                            textWrap: "pretty",
+                        }}
+                    >
+                        {t("aw_datasource_add_kv_body")}
+                    </Typography>
+                    {!status?.initialized && (
+                        <DisabledNote
+                            reason={t("aw_datasource_kv_not_created")}
+                        />
+                    )}
+                </Stack>
+            </Stack>
+        </AuthWorkersCard>
+    );
+};
+
+/** Ente Cloud: optional, read-only, and labelled as advanced. */
+const EnteSourceCard: React.FC = () => {
+    const [editing, setEditing] = useState(false);
+    const [label, setLabel] = useState(() => readEnteLabel());
+
+    const name = label?.name || t("aw_datasource_ente_name");
+
+    return (
+        <AuthWorkersCard>
+            <Stack sx={{ gap: 1.5 }}>
+                <DataSourceHeader
+                    source="ente"
+                    name={name}
+                    kind={t("aw_datasource_ente_kind")}
+                    end={
+                        <Stack direction="row" sx={{ gap: 1 }}>
+                            <AdvancedChip />
+                            <DataSourceEditButton
+                                onClick={() => setEditing((v) => !v)}
+                            />
+                        </Stack>
+                    }
+                />
+                {editing && (
+                    <DataSourceEdit
+                        source="ente"
+                        name={name}
+                        note={label?.note}
+                        onDone={() => setEditing(false)}
+                        onSaved={(meta) => setLabel(meta)}
+                    />
+                )}
+                <Stack sx={{ gap: 0.5, pl: { xs: 0, sm: 6 } }}>
+                    <Stack
+                        direction="row"
+                        sx={{ gap: 0.25, alignItems: "center" }}
+                    >
+                        <Typography
+                            sx={{
+                                fontSize: 12.5,
+                                fontWeight: 500,
+                                lineHeight: "18px",
+                                color: "text.muted",
+                                textWrap: "pretty",
+                            }}
+                        >
+                            {label?.note ||
+                                t("aw_datasource_ente_advanced_body")}
+                        </Typography>
+                        <InfoHint text={t("aw_datasource_ente_hint")} />
+                    </Stack>
+                    <DisabledNote reason={t("aw_datasource_readonly_reason")} />
+                </Stack>
+            </Stack>
+        </AuthWorkersCard>
+    );
+};
+
+const AdvancedChip: React.FC = () => (
+    <Box
+        sx={{
+            px: 0.75,
+            height: 20,
+            display: "flex",
+            alignItems: "center",
+            borderRadius: "6px",
+            fontSize: 10.5,
+            fontWeight: 700,
+            letterSpacing: "0.02em",
+            textTransform: "uppercase",
+            flexShrink: 0,
+            color: "text.muted",
+            backgroundColor: "fill.faint",
+        }}
+    >
+        {t("aw_entry_ente_advanced")}
     </Box>
 );
 
@@ -243,6 +396,7 @@ const DataSourceActionRow: React.FC<DataSourceActionRowProps> = ({
                 color="secondary"
                 disabled
                 aria-disabled
+                title={reason}
                 sx={(theme) => ({
                     minWidth: 0,
                     height: 32,

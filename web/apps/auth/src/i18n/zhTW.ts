@@ -1,4 +1,5 @@
 /** `zh-TW` strings added by this project. @see ./index.ts */
+import { vaultZhTW } from "./vault";
 export const zhTW = {
     aw_title: "Auth Workers",
     aw_app_description: "自架驗證碼與資料來源管理",
@@ -12,7 +13,6 @@ export const zhTW = {
     aw_login_network: "無法連線至伺服器，請檢查網路後重試",
     aw_login_no_ente_hint: "登入後再綁定 Ente 資料來源",
     aw_login_independent_notice: "獨立專案，非 Ente 官方營運",
-    aw_welcome_title: "歡迎",
     aw_welcome_signed_in_as: "已登入為 {{username}}",
     aw_welcome_version: "版本 {{version}}",
     aw_entry_ente_title: "綁定 Ente 資料來源",
@@ -42,7 +42,6 @@ export const zhTW = {
     aw_about_derivative_notice: "基於 Ente Auth 修改，依 AGPL-3.0 用於自架",
     aw_about_no_telemetry: "無第三方統計，無遠端帳號圖示查詢",
     aw_datasource_title: "資料來源",
-    aw_datasource_subtitle: "主畫面上的驗證碼來自這裡",
     aw_datasource_ente_name: "Ente Cloud",
     aw_datasource_ente_kind: "唯讀綁定",
     aw_datasource_ente_hint: "驗證碼從你的 Ente 帳號讀取，此處無法修改",
@@ -66,7 +65,6 @@ export const zhTW = {
     aw_datasource_add_body: "第二個 Ente 帳號或一個 KV 保險庫",
     aw_datasource_add_reason: "v0.1 僅支援一個唯讀資料來源",
     aw_export_title: "匯出與備份",
-    aw_export_subtitle: "v0.1 未開放，本頁僅展示預期樣貌",
     aw_export_plaintext_warning_title: "明文匯出有風險",
     aw_export_plaintext_warning_hint:
         "加密匯出需要你設定的通行短語；明文匯出什麼都不需要，這正是問題所在",
@@ -91,7 +89,6 @@ export const zhTW = {
     aw_grid_edit_in_ente: "此處驗證碼為唯讀，如需編輯請在 Ente 應用程式內操作",
     aw_grid_empty_not_bound: "尚無驗證碼，綁定 Ente 資料來源後即可載入",
     aw_source_filter_label: "依資料來源篩選",
-    aw_source_filter_single_reason: "目前僅綁定一個資料來源，暫無可篩選內容",
     aw_source_all: "全部資料來源",
     aw_source_ente: "Ente Cloud",
     aw_state_ready: "就緒",
@@ -116,4 +113,5 @@ export const zhTW = {
     auth_extension_open_codes:
         "請從瀏覽器的擴充功能選單開啟擴充功能以查看驗證碼",
     auth_extension_signed_in: "已登入",
+    ...vaultZhTW,
 };
