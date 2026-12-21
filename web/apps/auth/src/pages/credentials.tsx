@@ -1,8 +1,9 @@
+import { EntePasskeyUnavailable } from "@/components/auth-workers/EnteBindingParts";
+import { EnteBindingShell } from "@/components/auth-workers/EnteBindingShell";
 import {
     bindVerifiedEnteAccount,
     isEnteBindingRequested,
 } from "@/services/auth-workers/vault/bind-account";
-import { EnteBindingShell } from "@/components/auth-workers/EnteBindingShell";
 import {
     CredentialsForm,
     PasswordForm,
@@ -77,6 +78,7 @@ import React, { useCallback, useEffect, useState } from "react";
 const Page: React.FC = () => {
     const { logout, showMiniDialog } = useBaseContext();
 
+    const [passkeyRequired, setPasskeyRequired] = useState(false);
     const [userEmail, setUserEmail] = useState<string>("");
     const [keyAttributes, setKeyAttributes] = useState<
         KeyAttributes | undefined
@@ -265,6 +267,7 @@ const Page: React.FC = () => {
                     await stashKeyEncryptionKeyInSessionStore(kek);
                     updateSavedLocalUser({ passkeySessionID });
                     stashRedirect("/");
+                    setPasskeyRequired(true);
                     return "redirecting-second-factor";
                 } else if (twoFactorSessionID) {
                     await stashKeyEncryptionKeyInSessionStore(kek);
@@ -322,6 +325,14 @@ const Page: React.FC = () => {
     const handleRecover = useCallback(() => {
         void router.push("/recover");
     }, [router]);
+
+    if (passkeyRequired) {
+        return (
+            <EnteBindingShell>
+                <EntePasskeyUnavailable />
+            </EnteBindingShell>
+        );
+    }
 
     if (!userEmail) {
         return <LoadingIndicator />;

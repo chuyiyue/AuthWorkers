@@ -6,6 +6,7 @@ interface CustomHeadProps {
     title: string;
     description?: string;
     viewportContent?: string;
+    favicon?: string;
 }
 
 const AlbumsFontPreloads: React.FC = () => (
@@ -32,12 +33,13 @@ export const CustomHead: React.FC<React.PropsWithChildren<CustomHeadProps>> = ({
     title,
     children,
     description = "Ente - end-to-end encrypted cloud with open-source apps",
+    favicon = "/images/favicon.png",
     viewportContent = "width=device-width, initial-scale=1",
 }) => (
     <Head>
         {children}
         <title>{title}</title>
-        <link rel="icon" href="/images/favicon.png" type="image/png" />
+        <link rel="icon" href={favicon} type="image/png" />
         <meta name="description" content={description} />
         <meta name="viewport" content={viewportContent} />
         <meta name="referrer" content="strict-origin-when-cross-origin" />
