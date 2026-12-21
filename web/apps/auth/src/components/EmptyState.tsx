@@ -1,7 +1,7 @@
 import { Box, Stack, Typography } from "@mui/material";
-import { EnteLogo } from "ente-base/components/EnteLogo";
 import React from "react";
-import { Trans } from "react-i18next";
+import { t } from "i18next";
+import { appBrandName } from "./auth-workers/brand";
 import { GetAppPrompt } from "./GetAppPrompt";
 
 export const EmptyState: React.FC = () => (
@@ -76,10 +76,7 @@ export const EmptyState: React.FC = () => (
                 },
             }}
         >
-            <Trans
-                i18nKey="welcome_to_ente_title"
-                components={{ a: <EnteLogo /> }}
-            />
+            {t("aw_welcome_to", { brand: appBrandName })}
         </Typography>
         <GetAppPrompt />
     </Stack>

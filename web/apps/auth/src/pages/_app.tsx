@@ -31,6 +31,7 @@ import log from "ente-base/log";
 import { logStartupBanner } from "ente-base/log-web";
 import i18n, { t } from "i18next";
 import type { AppProps } from "next/app";
+import Head from "next/head";
 import { useRouter } from "next/router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -118,7 +119,15 @@ const App: React.FC<AppProps> = ({ Component, pageProps }) => {
 
     return (
         <ThemeProvider theme={authTheme}>
-            <CustomHead {...{ title }} />
+            <CustomHead
+                title={title}
+                description={isI18nReady ? t("aw_app_description") : appBrandName}
+            />
+            <Head>
+                <link rel="icon" href="/favicon.ico" sizes="any" />
+                <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+                {!isExtension && <link rel="manifest" href="/manifest.webmanifest" />}
+            </Head>
             <CssBaseline enableColorScheme />
             <AttributedMiniDialog {...miniDialogProps} appearance="centered" />
 

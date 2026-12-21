@@ -3,6 +3,9 @@ import type { AuthPresentationConfig } from "ente-accounts/components/auth/style
 import { t } from "i18next";
 import type React from "react";
 
+import { appBrandName } from "./auth-workers/brand";
+import { BrandLogo } from "./auth-workers/BrandLogo";
+
 interface AuthShellProps extends React.PropsWithChildren {
     contentWidth?: 400 | 420;
     viewportHeight?: string;
@@ -35,6 +38,7 @@ export function AuthShell({
     return (
         <AuthPageShell
             brand={{
+                logo: <BrandLogo size={26} alt={appBrandName} />,
                 headline: t("authenticator_auth_headline"),
                 subtitle: t("photos_auth_subtitle"),
                 bullets: [

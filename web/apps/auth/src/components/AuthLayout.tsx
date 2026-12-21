@@ -11,7 +11,8 @@ import { useBaseContext } from "ente-base/context";
 import { t } from "i18next";
 import { useRouter } from "next/router";
 import React, { useEffect, useRef } from "react";
-import { brandLogoSrc } from "./auth-workers/brand";
+import { appBrandName } from "./auth-workers/brand";
+import { BrandLogo } from "./auth-workers/BrandLogo";
 import { SettingsMenu } from "./auth-workers/primitives";
 
 export const islandSurfaceLight = "#fff";
@@ -79,13 +80,7 @@ const TopBar: React.FC<TopBarProps> = ({ searchTerm, onSearchTermChange }) => (
             py: { xs: 1.5, sm: 2 },
         }}
     >
-        <Box
-            component="img"
-            src={brandLogoSrc}
-            alt=""
-            draggable={false}
-            sx={{ width: 30, height: 30, flexShrink: 0 }}
-        />
+        <BrandLogo size={30} alt={appBrandName} lightVariant="light" />
         <Box sx={{ flex: 1, display: "flex", justifyContent: "flex-end" }}>
             <SearchField value={searchTerm} onChange={onSearchTermChange} />
         </Box>

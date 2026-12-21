@@ -1,8 +1,8 @@
 {
     "manifest_version": 3,
-    "name": "Ente Auth",
+    "name": "OnMe",
     "version": "0.1.0",
-    "description": "View and copy your Ente Auth codes.",
+    "description": "View and copy your codes in OnMe.",
     "minimum_chrome_version": "127",
     "incognito": "spanning",
     "permissions": ["storage"],
