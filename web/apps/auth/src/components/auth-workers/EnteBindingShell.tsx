@@ -4,7 +4,7 @@ import { AuthShell } from "../AuthShell";
 import { EnteBindingNotice } from "./EnteBindingParts";
 
 interface EnteBindingShellProps {
-    children: React.ReactNode;
+    children?: React.ReactNode;
     /** Hide the "optional source" line, e.g. on the sign-in step itself. */
     notice?: boolean;
     contentWidth?: AuthPageShellProps["contentWidth"];
