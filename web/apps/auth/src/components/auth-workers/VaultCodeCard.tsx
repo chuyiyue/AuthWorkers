@@ -191,42 +191,50 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
             >
                 <ValidityBar entry={entry} timeOffset={timeOffset} />
             </Box>
-            <Stack sx={{ px: 2, pt: 1.75, pb: 1.75, gap: 1.5 }}>
+            <Stack
+                sx={{
+                    px: { xs: 1.75, sm: 2 },
+                    pt: { xs: 1.25, sm: 1.5 },
+                    pb: { xs: 1.25, sm: 1.5 },
+                    gap: { xs: 1, sm: 1.25 },
+                }}
+            >
                 <Stack
                     direction="row"
                     sx={{ gap: 1, alignItems: "flex-start" }}
                 >
                     <Stack sx={{ flex: 1, minWidth: 0, gap: 0.25 }}>
-                        <Typography
-                            noWrap
+                        <Stack
+                            direction="row"
                             sx={{
-                                fontSize: 15,
-                                fontWeight: 600,
-                                lineHeight: "21px",
-                                letterSpacing: "-0.011em",
+                                alignItems: "center",
+                                gap: 0.75,
+                                minWidth: 0,
                             }}
                         >
-                            <Stack
-                                component="span"
-                                direction="row"
+                            <IssuerIcon issuer={entry.issuer} size={20} />
+                            <Typography
+                                noWrap
                                 sx={{
-                                    alignItems: "center",
-                                    gap: 0.75,
+                                    fontSize: 15,
+                                    fontWeight: 600,
+                                    lineHeight: "21px",
+                                    letterSpacing: "-0.011em",
                                     minWidth: 0,
                                 }}
                             >
-                                <IssuerIcon issuer={entry.issuer} size={20} />
-                                <Box
-                                    component="span"
-                                    sx={{
-                                        overflow: "hidden",
-                                        textOverflow: "ellipsis",
-                                    }}
-                                >
-                                    {entry.issuer}
-                                </Box>
-                            </Stack>
-                        </Typography>
+                                {entry.issuer}
+                            </Typography>
+                            <SourceMarks
+                                sourceIds={sourceIds ?? [entry.sourceId]}
+                                sharedCount={sharedCount}
+                                masked={
+                                    !!sourceIds &&
+                                    sourceIds.length > 1 &&
+                                    !sourceIds.includes(entry.sourceId)
+                                }
+                            />
+                        </Stack>
                         <Typography
                             noWrap
                             sx={{
@@ -238,15 +246,6 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
                         >
                             {entry.account}
                         </Typography>
-                        <SourceMarks
-                            sourceIds={sourceIds ?? [entry.sourceId]}
-                            sharedCount={sharedCount}
-                            masked={
-                                !!sourceIds &&
-                                sourceIds.length > 1 &&
-                                !sourceIds.includes(entry.sourceId)
-                            }
-                        />
                     </Stack>
                     <FocusableIconButton
                         label={t("aw_vault_actions")}
@@ -419,7 +418,7 @@ const SourceMarks: React.FC<{
     return (
         <Stack
             direction="row"
-            sx={{ alignItems: "center", gap: 0.5, mt: 0.25 }}
+            sx={{ alignItems: "center", gap: 0.5, flexShrink: 0 }}
         >
             <Stack
                 direction="row"

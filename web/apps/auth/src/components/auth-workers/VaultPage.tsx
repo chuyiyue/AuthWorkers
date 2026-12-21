@@ -412,7 +412,7 @@ const VaultPage: React.FC = () => {
                     sx={(theme) => ({
                         width: "100%",
                         px: { xs: 2, sm: 0 },
-                        gap: 1.5,
+                        gap: { xs: 1.25, sm: 1.5 },
                         ...(form.mode != "closed" && {
                             maxWidth: 720,
                             mx: "auto",
@@ -527,7 +527,7 @@ const VaultPage: React.FC = () => {
                                                     xs: "1fr",
                                                     sm: "repeat(auto-fill, minmax(280px, 1fr))",
                                                 },
-                                                gap: { xs: 1.5, sm: 2 },
+                                                gap: { xs: 1, sm: 1.5 },
                                             }}
                                         >
                                             {visible.map((group) => (
