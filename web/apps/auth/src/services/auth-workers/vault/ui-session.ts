@@ -1,13 +1,17 @@
 import { VaultApiError, vaultApi } from "./vault-api";
 import {
     getEntries,
+    getSettings,
     initialize,
     hasPendingPassword,
     isUnlocked,
+    refreshSettings,
+    saveSettings,
     unlock,
     updateEntry,
     updateMetadata,
 } from "./vault-session";
+import type { UiSettings } from "./ui-settings";
 import type { VaultEntry, VaultOtp } from "./types";
 
 export { lock, trashEntry as deleteVaultEntry } from "./vault-session";
@@ -53,6 +57,12 @@ export async function createVaultWithPassword(password: string) {
 }
 
 export const updateVaultEntry = updateEntry;
+
+/** UI preferences live in the vault; see `ui-settings.ts` for why. */
+export const getUiSettings = getSettings;
+export const saveUiSettings = saveSettings;
+export const refreshUiSettings = refreshSettings;
+export type { UiSettings };
 export const getVaultStatus = vaultApi.status;
 export {
     getEntries,

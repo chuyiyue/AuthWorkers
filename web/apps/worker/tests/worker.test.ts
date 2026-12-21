@@ -146,7 +146,7 @@ describe("GET /api/v1/config", () => {
             env: makeEnv({ APP_NAME: "  " }),
         });
         const body = (await response.json()) as { data: ConfigData };
-        expect(body.data.appName).toBe("OnMe");
+        expect(body.data.appName).toBe("onme");
     });
 
     it("sets Cache-Control: no-store", async () => {

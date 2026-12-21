@@ -5,6 +5,11 @@ import {
     initializeExtensionStorage,
     isExtensionLogoutPending,
 } from "@/services/extension";
+import {
+    getUiSettings,
+    refreshUiSettings,
+    saveUiSettings,
+} from "@/services/auth-workers/vault/ui-session";
 import { authLogout } from "@/services/logout";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/outfit";
@@ -29,11 +34,22 @@ import { authTheme } from "ente-base/components/utils/theme";
 import { BaseContext, deriveBaseContext } from "ente-base/context";
 import log from "ente-base/log";
 import { logStartupBanner } from "ente-base/log-web";
+import { getLocaleInUse, setLocaleStore } from "ente-base/i18n";
 import i18n, { t } from "i18next";
 import type { AppProps } from "next/app";
 import Head from "next/head";
 import { useRouter } from "next/router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+
+/**
+ * The language lives in the vault (see `ui-settings.ts`), so `setupI18n` reads
+ * and writes it through here: the vault decrypts its settings on unlock, and a
+ * change is saved to the account, not to this browser.
+ */
+setLocaleStore({
+    read: () => getUiSettings().locale,
+    write: () => undefined,
+});
 
 const enteAccountRoutes = new Set([
     "/change-password",
@@ -79,6 +95,46 @@ const App: React.FC<AppProps> = ({ Component, pageProps }) => {
     }, [isI18nReady]);
 
     const { events: routerEvents, pathname } = useRouter();
+
+    /**
+     * The language the user picked lives in the vault too, so a new browser
+     * starts in their language instead of the browser's. It is read on every
+     * route change: the vault unlocks on `/vault`, and this effect runs again
+     * when that happens, applying the stored locale without a reload.
+     */
+    useEffect(() => {
+        if (!isI18nReady) return;
+        let current = true;
+        void refreshUiSettings()
+            .then(() => {
+                const stored = getUiSettings().locale;
+                if (!current || !stored || stored === i18n.resolvedLanguage)
+                    return;
+                return i18n.changeLanguage(stored).then(() => undefined);
+            })
+            .catch(() => undefined);
+        return () => {
+            current = false;
+        };
+    }, [isI18nReady, pathname]);
+
+    // A language change is the one preference a screen cannot save for itself,
+    // so it is written here, where the i18next instance is observable. Before
+    // the vault is unlocked there is nowhere to write it and nothing to write
+    // over: the picker is only reachable once the vault is open.
+    useEffect(() => {
+        if (!isI18nReady) return;
+        const persist = (locale: string) => {
+            const stored = getUiSettings();
+            // The stored copy is already this language: nothing to write.
+            if (stored.locale === locale) return;
+            void saveUiSettings({ locale: getLocaleInUse() }).catch(
+                () => undefined,
+            );
+        };
+        i18n.on("languageChanged", persist);
+        return () => i18n.off("languageChanged", persist);
+    }, [isI18nReady]);
 
     useEffect(() => {
         if (!isExtension) return;

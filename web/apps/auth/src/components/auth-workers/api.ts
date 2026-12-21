@@ -1,4 +1,3 @@
-import { clearLocalEnteBoxes } from "../../services/auth-workers/vault/ente-session-storage";
 import { lock } from "../../services/auth-workers/vault/vault-session";
 /**
  * Client for this deployment's own Workers API (`web/apps/worker`, mounted at
@@ -123,5 +122,4 @@ export const loginAdmin = async (
 export const logoutAdmin = async (): Promise<void> => {
     lock();
     await request("/auth/logout", { method: "POST" });
-    clearLocalEnteBoxes();
 };

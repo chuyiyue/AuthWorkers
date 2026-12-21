@@ -20,15 +20,15 @@ const DemoAboutPage: React.FC = () => {
             );
             await installVaultDemo();
             setPendingPassword(demoVaultPassword);
-            const { prepareVault } = await import(
+            const { getUiSettings, prepareVault } = await import(
                 "@/services/auth-workers/vault/ui-session"
             );
             await prepareVault();
-            if (typeof window != "undefined") {
-                const requested = new URLSearchParams(
-                    window.location.search,
-                ).get("locale");
-                if (requested) localStorage.setItem("locale", requested);
+            const locale = getUiSettings().locale;
+            if (locale) {
+                const i18n = (await import("i18next")).default;
+                if (i18n.resolvedLanguage != locale)
+                    await i18n.changeLanguage(locale);
             }
             setReady(true);
         })();

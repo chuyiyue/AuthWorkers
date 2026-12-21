@@ -14,17 +14,6 @@ import React, { useEffect, useState } from "react";
  */
 const enabled = process.env.NEXT_PUBLIC_VAULT_DEMO == "1";
 
-const LocaleHint: React.FC = () => {
-    useEffect(() => {
-        if (!enabled || typeof window == "undefined") return;
-        const requested = new URLSearchParams(window.location.search).get(
-            "locale",
-        );
-        if (requested) localStorage.setItem("locale", requested);
-    }, []);
-    return null;
-};
-
 const DemoDataSourcesPage: React.FC = () => {
     const [ready, setReady] = useState(false);
 
@@ -39,10 +28,16 @@ const DemoDataSourcesPage: React.FC = () => {
             // hand-over password — so the page reads a real unlocked vault
             // instead of guessing at its own state.
             setPendingPassword(demoVaultPassword);
-            const { prepareVault } = await import(
+            const { getUiSettings, prepareVault } = await import(
                 "@/services/auth-workers/vault/ui-session"
             );
             await prepareVault();
+            const locale = getUiSettings().locale;
+            if (locale) {
+                const i18n = (await import("i18next")).default;
+                if (i18n.resolvedLanguage != locale)
+                    await i18n.changeLanguage(locale);
+            }
             setReady(true);
         })();
     }, []);
@@ -50,12 +45,7 @@ const DemoDataSourcesPage: React.FC = () => {
     if (!enabled)
         return <p style={{ padding: 24 }}>Screenshot harness, not available</p>;
 
-    return (
-        <>
-            <LocaleHint />
-            {ready ? <DataSourcesPage /> : null}
-        </>
-    );
+    return ready ? <DataSourcesPage /> : null;
 };
 
 export default DemoDataSourcesPage;

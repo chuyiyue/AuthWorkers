@@ -1,5 +1,6 @@
 import {
     isVaultConflictError,
+    saveUiSettings,
     updateVaultMeta,
 } from "@/services/auth-workers/vault/ui-session";
 import type { VaultMeta } from "@/services/auth-workers/vault/ui-session";
@@ -11,19 +12,19 @@ import log from "ente-base/log";
 import { t } from "i18next";
 import React, { useCallback, useState } from "react";
 import { DataSourceIcon } from "./DataSourceIdentity";
-import { writeEnteLabel } from "./ente-label";
 
 /**
  * Name and note for a data source.
  *
- * Two storage rules, because the two sources are not the same thing:
+ * Two sources, one storage rule: both are saved on the account, not here.
  *
  * - The KV vault is this deployment's own store, so its metadata is written
  *   through `PATCH /api/v1/vault/meta` and read back from the Worker. The screen
  *   renders what the Worker returned, never what was typed.
- * - Ente Cloud is somebody else's account. Only the label this app shows for it
- *   is ours to keep, so it is stored in this browser and the screen says so.
- *   Nothing is sent to Ente, and nothing there changes.
+ * - Ente Cloud is somebody else's account, so the only thing to save is the
+ *   label this app shows for it. That goes into the vault's settings record
+ *   (`PUT /api/v1/vault/settings`), encrypted with the vault key, so it comes
+ *   back on the next device and nothing is written to Ente.
  */
 
 type SaveState =
@@ -61,9 +62,12 @@ export const DataSourceEdit: React.FC<DataSourceEditProps> = ({
                 const saved: VaultMeta = await updateVaultMeta(next);
                 onSaved?.(saved);
             } else {
-                // Ente's display name is a local label; there is no field for it
-                // on the account and this app does not write to Ente.
-                writeEnteLabel(next);
+                // Ente's display name is our label; there is no field for it on
+                // the account, and this app does not write to Ente. Storing it
+                // in the vault's settings keeps it off this browser only.
+                await saveUiSettings({
+                    sourceLabels: { ente: next },
+                });
                 onSaved?.(next);
             }
             setState({ status: "saved" });

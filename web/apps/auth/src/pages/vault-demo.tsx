@@ -18,22 +18,6 @@ import React, { useEffect, useState } from "react";
  */
 const enabled = process.env.NEXT_PUBLIC_VAULT_DEMO == "1";
 
-/**
- * The app reads `localStorage.locale` before the first render, so the harness
- * has to set it before `_app` mounts; `?locale=zh-CN` is what the capture
- * script passes.
- */
-const LocaleHint: React.FC = () => {
-    useEffect(() => {
-        if (!enabled || typeof window == "undefined") return;
-        const requested = new URLSearchParams(window.location.search).get(
-            "locale",
-        );
-        if (requested) localStorage.setItem("locale", requested);
-    }, []);
-    return null;
-};
-
 const DemoVaultPage: React.FC = () => {
     const [ready, setReady] = useState(false);
 
@@ -47,6 +31,20 @@ const DemoVaultPage: React.FC = () => {
             // The vault unlocks with the same password a visitor would type;
             // nothing here is a real credential.
             setPendingPassword(demoVaultPassword);
+            // The screens read their language from the vault's settings record,
+            // so it has to be unlocked (and its preferences applied) before the
+            // first screen renders — the real app's order, arrived at the same
+            // way: unlock, then read the account's preferences.
+            const { getUiSettings, prepareVault } = await import(
+                "@/services/auth-workers/vault/ui-session"
+            );
+            await prepareVault();
+            const locale = getUiSettings().locale;
+            if (locale) {
+                const i18n = (await import("i18next")).default;
+                if (i18n.resolvedLanguage != locale)
+                    await i18n.changeLanguage(locale);
+            }
             setReady(true);
         })();
     }, []);
@@ -54,12 +52,7 @@ const DemoVaultPage: React.FC = () => {
     if (!enabled)
         return <p style={{ padding: 24 }}>Screenshot harness, not available</p>;
 
-    return (
-        <>
-            <LocaleHint />
-            {ready ? <VaultPage /> : null}
-        </>
-    );
+    return ready ? <VaultPage /> : null;
 };
 
 export default DemoVaultPage;

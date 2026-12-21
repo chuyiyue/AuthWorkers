@@ -1,0 +1,112 @@
+import { openXChaCha, sealXChaCha } from "ente-base/crypto/xchacha";
+import type { CipherBox } from "./types";
+
+/**
+ * UI preferences, kept in the vault like the codes are.
+ *
+ * The point of this project is that nothing important lives on one machine: sign
+ * in on another device and the vault comes with you. Preferences follow the same
+ * rule. They are JSON, sealed with the vault key, and stored next to the codes
+ * (`vault:meta.settings`), so the Worker only ever sees a cipher box and a
+ * revision, and a fresh browser reads them back after unlocking.
+ *
+ * Only the operation name and the revision are plaintext: the Worker needs both
+ * to store the box and to reject a stale write.
+ */
+export interface UiSettings {
+    /** Locale the user picked, e.g. `zh-CN`. Absent means "follow the browser". */
+    locale?: string;
+    /** Name this app shows for an Ente source, keyed by that source's id. */
+    sourceLabels?: Record<string, { name?: string; note?: string }>;
+    /** When the last settings write happened, for debugging and screenshots. */
+    updatedAt?: number;
+}
+
+const aad = (vaultId: string) =>
+    JSON.stringify(["auth-workers:ui-settings", vaultId, 1]);
+
+/** Field caps; the wire limit is 24 KB and the box grows with the payload. */
+const limits = {
+    locale: 32,
+    name: 100,
+    note: 1000,
+    labels: 32,
+} as const;
+
+const trimmed = (value: unknown, max: number): string | undefined =>
+    typeof value === "string" && value.length <= max ? value : undefined;
+
+/**
+ * Drop anything this build does not understand instead of throwing: settings
+ * travel between versions, and an unknown key must not brick the unlock.
+ */
+export function normalizeSettings(raw: unknown): UiSettings {
+    if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return {};
+    const { locale, sourceLabels, updatedAt } = raw as Record<string, unknown>;
+    const settings: UiSettings = {};
+    const picked = trimmed(locale, limits.locale);
+    if (picked) settings.locale = picked;
+    if (
+        typeof sourceLabels === "object" &&
+        sourceLabels !== null &&
+        !Array.isArray(sourceLabels)
+    ) {
+        const labels: NonNullable<UiSettings["sourceLabels"]> = {};
+        for (const [id, entry] of Object.entries(sourceLabels).slice(
+            0,
+            limits.labels,
+        )) {
+            if (typeof entry !== "object" || entry === null) continue;
+            const { name, note } = entry as Record<string, unknown>;
+            const label: { name?: string; note?: string } = {};
+            const cleanName = trimmed(name, limits.name);
+            const cleanNote = trimmed(note, limits.note);
+            if (cleanName !== undefined) label.name = cleanName;
+            if (cleanNote !== undefined) label.note = cleanNote;
+            labels[id] = label;
+        }
+        settings.sourceLabels = labels;
+    }
+    if (typeof updatedAt === "number" && Number.isSafeInteger(updatedAt))
+        settings.updatedAt = updatedAt;
+    return settings;
+}
+
+export async function encryptSettings(
+    settings: UiSettings,
+    vaultId: string,
+    key: Uint8Array,
+): Promise<CipherBox> {
+    const bytes = new TextEncoder().encode(JSON.stringify(settings));
+    try {
+        return await sealXChaCha(bytes, aad(vaultId), key);
+    } finally {
+        bytes.fill(0);
+    }
+}
+
+export async function decryptSettings(
+    box: CipherBox,
+    vaultId: string,
+    key: Uint8Array,
+): Promise<UiSettings> {
+    const bytes = await openXChaCha(box, aad(vaultId), key);
+    try {
+        return normalizeSettings(
+            JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)),
+        );
+    } finally {
+        bytes.fill(0);
+    }
+}
+
+/** Fetch and decrypt the record, tolerating a vault that never wrote one. */
+export const readSettings = async (
+    fetchBox: () => Promise<{ box: CipherBox | null; revision: number }>,
+    vaultId: string,
+    key: Uint8Array,
+): Promise<{ settings: UiSettings; revision: number }> => {
+    const { box, revision } = await fetchBox();
+    if (!box) return { settings: {}, revision };
+    return { settings: await decryptSettings(box, vaultId, key), revision };
+};

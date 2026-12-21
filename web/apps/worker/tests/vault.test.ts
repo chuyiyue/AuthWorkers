@@ -309,6 +309,51 @@ test("guards metadata PATCH and rejects fields outside the plaintext allowlist",
     ).toBe(200);
 });
 
+test("stores UI settings as an opaque box and refuses stale writes", async () => {
+    const { send, store } = fixture();
+    await send("/init", "POST", { envelope });
+    expect(await send("/settings")).toMatchObject({
+        status: 200,
+        body: { data: { box: null, revision: 0 } },
+    });
+    const meta = () => JSON.parse(store.get("vault:meta")!);
+    expect(meta().settings).toBeUndefined();
+
+    const first = { ...box, baseRevision: 0 };
+    expect(await send("/settings", "PUT", first)).toMatchObject({
+        status: 200,
+        body: { data: { revision: 1 } },
+    });
+    expect(await send("/settings")).toMatchObject({
+        body: { data: { box, revision: 1 } },
+    });
+    // Stored under the meta record, and only as a box plus a revision: the
+    // Worker never sees what the preferences say.
+    expect(meta().settings).toEqual({ ...box, revision: 1 });
+
+    const stale = { ...box, ciphertext: b64(33), baseRevision: 0 };
+    expect(await send("/settings", "PUT", stale)).toMatchObject({
+        status: 409,
+        body: { error: { code: "SETTINGS_CONFLICT", revision: 1 } },
+    });
+    expect(meta().settings).toEqual({ ...box, revision: 1 });
+
+    expect(
+        (await send("/settings", "PUT", { ...box, baseRevision: 1 })).body,
+    ).toMatchObject({ data: { revision: 2 } });
+
+    for (const invalid of [
+        {},
+        { ciphertext: box.ciphertext, nonce: box.nonce },
+        { ...box, baseRevision: -1 },
+        { ...box, baseRevision: 1.5 },
+        { ...box, baseRevision: 2, extra: "synthetic" },
+        { ciphertext: "synthetic", nonce: box.nonce, baseRevision: 2 },
+    ])
+        expect((await send("/settings", "PUT", invalid)).status).toBe(400);
+    expect((await send("/settings", "PATCH", {})).status).toBe(405);
+});
+
 test("uses independent direct-read indexes and entries for Ente sources", async () => {
     const { send, store } = fixture();
     const a = crypto.randomUUID();

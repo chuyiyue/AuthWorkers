@@ -18,7 +18,13 @@ import {
     type SourceMode,
     sourceModeOf,
 } from "./types";
-import { vaultApi } from "./vault-api";
+import { vaultApi, VaultApiError } from "./vault-api";
+import {
+    encryptSettings,
+    normalizeSettings,
+    readSettings,
+    type UiSettings,
+} from "./ui-settings";
 
 interface UnlockedVault {
     abort: AbortController;
@@ -28,6 +34,9 @@ interface UnlockedVault {
     key: Uint8Array;
     vaultId: string;
     entries: Map<string, { entry: VaultEntry; revision: number }>;
+    /** UI preferences as stored server-side, and their plaintext cache. */
+    settings: { revision: number; value: UiSettings };
+    settingsWrites: Promise<unknown>;
 }
 
 let active: UnlockedVault | undefined;
@@ -62,6 +71,75 @@ export const getProviders = (): VaultProvider[] =>
     [...(active?.providers.values() ?? [])].map((provider) => ({
         ...provider,
     }));
+
+/**
+ * UI preferences: read from the vault, written back to it.
+ *
+ * `getSettings` is synchronous and only sees what the unlock already decrypted,
+ * because every screen reads it during render. A screen that wants to be sure it
+ * has the latest copy calls `refreshSettings()` (or unlocks, which reads them).
+ * Writes are queued behind each other; if another device wrote in the meantime
+ * the revision check fails and the write is retried once on top of the fresh
+ * value, so the last edit wins without a lost update.
+ */
+export const getSettings = (): UiSettings => active?.settings.value ?? {};
+
+export function refreshSettings() {
+    return change(async (vault) => {
+        const { settings, revision } = await readSettings(
+            vaultApi.getSettings,
+            vault.vaultId,
+            vault.key,
+        );
+        assertActive(vault);
+        vault.settings = { revision, value: settings };
+        return { ...settings };
+    });
+}
+
+export function saveSettings(patch: Partial<UiSettings>) {
+    const vault = active;
+    if (!vault) return Promise.reject(new Error("Unlock the vault first"));
+    const run = async () => {
+        let lastError: unknown;
+        for (let attempt = 0; attempt < 2; attempt++) {
+            const { settings, revision } = await readSettings(
+                vaultApi.getSettings,
+                vault.vaultId,
+                vault.key,
+            );
+            assertActive(vault);
+            const next = normalizeSettings({
+                ...settings,
+                ...patch,
+                updatedAt: Date.now(),
+            });
+            const box = await encryptSettings(next, vault.vaultId, vault.key);
+            assertActive(vault);
+            try {
+                const { revision: saved } = await vaultApi.putSettings(
+                    box,
+                    revision,
+                );
+                assertActive(vault);
+                vault.settings = { revision: saved, value: next };
+                return { ...next };
+            } catch (error) {
+                lastError = error;
+                if (
+                    !(error instanceof VaultApiError) ||
+                    error.code !== "SETTINGS_CONFLICT"
+                )
+                    throw error;
+            }
+        }
+        throw lastError;
+    };
+    // Chain, so two quick changes cannot both read the same revision.
+    const queued = vault.settingsWrites.then(run, run);
+    vault.settingsWrites = queued.catch(() => undefined);
+    return queued;
+}
 
 export const getVaultBackup = () => ({
     sources: getProviders().map(({ id, displayName }) => ({ id, displayName })),
@@ -352,6 +430,8 @@ export async function unlock(password = pendingPassword) {
         vaultId: snapshot.envelope.vaultId,
         entries: new Map(),
         providers: new Map(),
+        settings: { revision: 0, value: {} },
+        settingsWrites: Promise.resolve(),
     };
     const check = () => {
         if (attempt !== generation)
@@ -381,6 +461,20 @@ export async function unlock(password = pendingPassword) {
                     }
                 }),
             ).then((rows) => Object.fromEntries(rows));
+        }
+        // Preferences come from the vault, not from this browser. A failure here
+        // must not keep the codes off the screen: the UI falls back to its
+        // defaults and the next save rewrites them.
+        try {
+            const { settings, revision } = await readSettings(
+                vaultApi.getSettings,
+                vault.vaultId,
+                key,
+            );
+            check();
+            vault.settings = { revision, value: settings };
+        } catch (error) {
+            if (attempt !== generation) throw error;
         }
     } catch (error) {
         key.fill(0);

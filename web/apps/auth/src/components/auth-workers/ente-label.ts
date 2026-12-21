@@ -1,39 +1,26 @@
 import { t } from "i18next";
 
 /**
- * The label this app shows for the Ente source.
+ * The label this app shows for an Ente source.
  *
  * Ente Cloud is somebody else's account: there is no display name to change
  * there and this app does not write to it. What the user can rename is what this
- * browser shows, so it lives here and the data source screen says so.
+ * app shows, and that belongs with the rest of their preferences — in the vault,
+ * encrypted, so it follows the account to another browser instead of staying in
+ * the one where it was typed.
  */
-const storageKey = "aw-ente-source-label";
-
 export interface EnteLabel {
     name: string;
     note: string;
 }
 
-/** The stored label, or `undefined` when the user has not renamed it. */
-export const readEnteLabel = (): EnteLabel | undefined => {
-    try {
-        const raw = localStorage.getItem(storageKey);
-        if (!raw) return undefined;
-        const parsed = JSON.parse(raw) as Partial<EnteLabel>;
-        return {
-            name: parsed.name || t("aw_datasource_ente_name"),
-            note: parsed.note ?? "",
-        };
-    } catch {
-        return undefined;
-    }
-};
-
-export const writeEnteLabel = (label: EnteLabel) => {
-    try {
-        localStorage.setItem(storageKey, JSON.stringify(label));
-    } catch {
-        // Private-mode storage can refuse the write; the screen has already
-        // told the user the name is kept in this browser only.
-    }
+/** What the stored settings say for this source, with sensible defaults. */
+export const enteLabelFrom = (settings: {
+    sourceLabels?: Record<string, { name?: string; note?: string }>;
+}): EnteLabel => {
+    const stored = settings.sourceLabels?.["ente"];
+    return {
+        name: stored?.name || t("aw_datasource_ente_name"),
+        note: stored?.note ?? "",
+    };
 };

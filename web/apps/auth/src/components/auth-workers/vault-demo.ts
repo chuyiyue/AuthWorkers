@@ -118,6 +118,20 @@ const sources = [
     },
 ];
 
+/**
+ * Preferences the harness account "already has". Real preferences live in the
+ * vault, so the harness serves them the same way the Worker does: one sealed
+ * box and a revision. `uiSettings` is set here rather than read from a URL by
+ * the capture script, because there is no browser-side setting to write any
+ * more.
+ */
+export const demoUiSettings = {
+    locale: "zh-CN",
+    sourceLabels: {
+        ente: { name: "Ente Auth", note: "个人" },
+    },
+};
+
 const json = (data: unknown) =>
     new Response(JSON.stringify({ success: true, data }), {
         status: 200,
@@ -172,6 +186,21 @@ export const installVaultDemo = async () => {
     const built = await buildVault();
     const original = globalThis.fetch.bind(globalThis);
 
+    // The settings record the screens read: encrypted with the same vault key,
+    // exactly like the deployed Worker's `vault:meta.settings`.
+    const { encryptSettings } = await import(
+        "@/services/auth-workers/vault/ui-settings"
+    );
+    const settingsBox = await encryptSettings(
+        { ...demoUiSettings, updatedAt: t0 },
+        built.envelope.vaultId,
+        await (await import("@/services/auth-workers/vault/crypto")).unwrapVaultKey(
+            password,
+            built.envelope,
+        ),
+    );
+    let settingsRevision = 1;
+
     globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
         const url =
             typeof input == "string"
@@ -215,6 +244,12 @@ export const installVaultDemo = async () => {
                     .filter(Boolean),
                 missing: ids.filter((id) => !built.boxes.has(id)),
             });
+        }
+
+        if (path.endsWith("/api/v1/vault/settings")) {
+            if (method !== "PUT") return json({ box: settingsBox, revision: settingsRevision });
+            settingsRevision += 1;
+            return json({ revision: settingsRevision });
         }
 
         if (path.endsWith("/api/v1/vault/meta") && method === "PATCH")

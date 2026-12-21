@@ -34,14 +34,19 @@ test("session ciphertext authenticates vault and source", async () => {
     ).rejects.toThrow();
 });
 
-test("restores remotely, reports expiry, and saves only encrypted browser copies when disabled", async () => {
+test("restores remotely, reports expiry, and keeps nothing in the browser when disabled", async () => {
     let box: CipherBox | null = null;
     let enabled = true;
-    const local = new Map<string, string>();
+    // A settings-only app writes no browser copy; the stub fails the test if
+    // anyone starts again.
+    const storing: string[] = [];
     vi.stubGlobal("localStorage", {
-        getItem: (id: string) => local.get(id) ?? null,
-        setItem: (id: string, value: string) => local.set(id, value),
-        removeItem: (id: string) => local.delete(id),
+        getItem: (id: string) => {
+            storing.push(id);
+            return null;
+        },
+        setItem: (id: string) => storing.push(id),
+        removeItem: (id: string) => storing.push(id),
     });
     const fetch = vi.fn<typeof globalThis.fetch>(async (_url, init) => {
         if (init?.method === "PUT") {
@@ -75,13 +80,14 @@ test("restores remotely, reports expiry, and saves only encrypted browser copies
     expect(fetch.mock.calls.map(([, options]) => options?.method)).toEqual([
         "GET",
     ]);
-    expect([...local.values()].join("")).not.toContain(binding.token);
+    expect(storing).toEqual([]);
+    // With sync off nothing is stored anywhere, so the next save is a no-op and
+    // the source reads as never bound rather than as an expired session.
     expect(await store().restore(sourceId)).toMatchObject({
-        status: "expired",
+        status: "never-bound",
         syncEnabled: false,
-        message: expect.stringContaining("重新绑定"),
     });
     await store().remove(sourceId);
-    expect(local.size).toBe(0);
+    expect(storing).toEqual([]);
     expect((await store().restore(sourceId)).status).toBe("never-bound");
 });

@@ -26,7 +26,10 @@ async function request<T>(
     method = "GET",
     data?: object,
 ): Promise<T> {
-    const response = await fetch(`/api/v1/vault${path}`, {
+    // A relative path, not an absolute one: on a static export served from a
+    // sub-directory the app still talks to the same origin, and this is the
+    // shape the Worker routes and the test stubs already expect.
+    const response = await fetch(`api/v1/vault${path}`, {
         method,
         credentials: "same-origin",
         cache: "no-store",
@@ -97,6 +100,13 @@ export const vaultApi = {
         }),
     updateMetadata: (patch: VaultMetadata) =>
         request<VaultMetadata>("/meta", "PATCH", patch),
+    getSettings: () =>
+        request<{ box: CipherBox | null; revision: number }>("/settings"),
+    putSettings: (box: CipherBox, baseRevision: number) =>
+        request<{ revision: number }>("/settings", "PUT", {
+            ...box,
+            baseRevision,
+        }),
     batch: (ids: string[], sourceId?: string) =>
         request<VaultBatch>(scoped("/entries/batch", sourceId), "POST", {
             ids,

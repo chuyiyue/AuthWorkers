@@ -3,8 +3,6 @@ import { createVaultEnteSync } from "../sync/ente";
 import {
     decryptEnteBinding,
     encryptEnteBinding,
-    readLocalEnteBox,
-    writeLocalEnteBox,
     type EnteBinding,
 } from "./ente-session-storage";
 import { vaultApi } from "./vault-api";
@@ -57,9 +55,9 @@ export function createEnteSessionStore(
         const state = await vaultApi.getEnteSession(sourceId);
         check(sourceId);
         stop(sourceId);
-        const box = state.enabled
-            ? state.box
-            : readLocalEnteBox(vaultId, sourceId);
+        // No browser copy to fall back on: when the account has the session
+        // switched off, that is a real answer, not a hint to look elsewhere.
+        const box = state.enabled ? state.box : null;
         const syncEnabled = state.enabled;
         if (!box) return { status: "never-bound", syncEnabled };
         const binding = await decryptEnteBinding(box, vaultId, sourceId, key);
@@ -128,10 +126,13 @@ export function createEnteSessionStore(
             serialize(id, async () => {
                 const { enabled } = await vaultApi.getEnteSession(id);
                 check(id);
+                // With sync off the session stays on this account's screen
+                // only: there is nowhere else to keep it, and a browser copy
+                // would be a second store to forget about.
+                if (!enabled) return;
                 const box = await encryptEnteBinding(binding, vaultId, id, key);
                 check(id);
-                if (enabled) await vaultApi.putEnteSession(id, box);
-                else writeLocalEnteBox(vaultId, id, box);
+                await vaultApi.putEnteSession(id, box);
                 check(id);
                 stop(id);
                 states.delete(id);
@@ -141,21 +142,13 @@ export function createEnteSessionStore(
                 const current = await vaultApi.getEnteSession(id);
                 check(id);
                 if (current.enabled === enabled) return;
-                if (enabled) {
-                    const local = readLocalEnteBox(vaultId, id);
-                    if (local)
-                        await vaultApi.putEnteSession(id, {
-                            enabled: true,
-                            ...local,
-                        });
-                    else await vaultApi.putEnteSession(id, { enabled: true });
-                    check(id);
-                    writeLocalEnteBox(vaultId, id, null);
-                } else {
-                    writeLocalEnteBox(vaultId, id, current.box);
-                    await vaultApi.putEnteSession(id, { enabled: false });
-                    check(id);
-                }
+                if (enabled && current.box)
+                    await vaultApi.putEnteSession(id, {
+                        enabled: true,
+                        ...current.box,
+                    });
+                else await vaultApi.putEnteSession(id, { enabled });
+                check(id);
                 const state = states.get(id);
                 if (state) states.set(id, { ...state, syncEnabled: enabled });
             }),
@@ -164,7 +157,6 @@ export function createEnteSessionStore(
                 stop(id);
                 states.delete(id);
                 await vaultApi.deleteEnteSession(id);
-                writeLocalEnteBox(vaultId, id, null);
             }),
     };
 }

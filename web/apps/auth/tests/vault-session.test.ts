@@ -47,7 +47,7 @@ test("consumes the pending password, keeps requests opaque, and reloads after un
     const respond = (data: unknown) =>
         Promise.resolve(Response.json({ success: true, data }));
     const fetch = vi.fn<typeof globalThis.fetch>((url, init) => {
-        if (url === "/api/v1/vault" && init?.method === "GET") {
+        if (url === "api/v1/vault" && init?.method === "GET") {
             const entries = encrypted
                 ? [{ id: encrypted.id, revision: 1, updatedAt: 1 }]
                 : [];
@@ -57,7 +57,7 @@ test("consumes the pending password, keeps requests opaque, and reloads after un
                 vaultRevision: entries.length,
             });
         }
-        if (url === "/api/v1/vault/entries") {
+        if (url === "api/v1/vault/entries") {
             const raw = init?.body;
             if (typeof raw !== "string") throw new Error("Expected JSON body");
             expect(raw).not.toContain(otp.issuer);
@@ -70,7 +70,7 @@ test("consumes the pending password, keeps requests opaque, and reloads after un
                 vaultRevision: 1,
             });
         }
-        if (url === "/api/v1/vault/entries/batch") {
+        if (url === "api/v1/vault/entries/batch") {
             return respond({
                 entries: encrypted ? [encrypted] : [],
                 missing: [],
@@ -78,7 +78,7 @@ test("consumes the pending password, keeps requests opaque, and reloads after un
         }
         if (
             typeof url === "string" &&
-            url.startsWith("/api/v1/vault/entries/") &&
+            url.startsWith("api/v1/vault/entries/") &&
             encrypted
         ) {
             if (typeof init?.body !== "string")
@@ -141,7 +141,7 @@ test("edits vault metadata with the administrator session while locked", async (
 
     expect(isUnlocked()).toBe(false);
     await expect(updateMetadata(patch)).resolves.toEqual(saved);
-    expect(fetch).toHaveBeenCalledExactlyOnceWith("/api/v1/vault/meta", {
+    expect(fetch).toHaveBeenCalledExactlyOnceWith("api/v1/vault/meta", {
         method: "PATCH",
         credentials: "same-origin",
         cache: "no-store",
@@ -186,10 +186,10 @@ test("loads source partitions and preserves source when changing the sync target
     vi.stubGlobal(
         "fetch",
         vi.fn<typeof globalThis.fetch>((url, init) => {
-            if (url === `/api/v1/vault/entries/batch?sourceId=${first}`)
+            if (url === `api/v1/vault/entries/batch?sourceId=${first}`)
                 return respond({ entries: [record], missing: [] });
             if (
-                url === `/api/v1/vault/entries/${id}?sourceId=${first}` &&
+                url === `api/v1/vault/entries/${id}?sourceId=${first}` &&
                 init?.method === "PUT"
             ) {
                 record.revision++;
@@ -201,9 +201,9 @@ test("loads source partitions and preserves source when changing the sync target
             if (
                 typeof url === "string" &&
                 [
-                    `/api/v1/vault?sourceId=${first}`,
-                    `/api/v1/vault?sourceId=${second}`,
-                    "/api/v1/vault",
+                    `api/v1/vault?sourceId=${first}`,
+                    `api/v1/vault?sourceId=${second}`,
+                    "api/v1/vault",
                 ].includes(url)
             ) {
                 return respond({
@@ -211,7 +211,7 @@ test("loads source partitions and preserves source when changing the sync target
                     providers,
                     index: {
                         entries:
-                            url === `/api/v1/vault?sourceId=${first}`
+                            url === `api/v1/vault?sourceId=${first}`
                                 ? [record]
                                 : [],
                     },

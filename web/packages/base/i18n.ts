@@ -37,8 +37,32 @@ export type SupportedLocale = (typeof supportedLocales)[number];
 
 const defaultLocale: SupportedLocale = "en-US";
 
+/**
+ * Where the chosen locale is read from and written to.
+ *
+ * The default is "nothing": the locale the browser asks for is used, and a change
+ * is not persisted anywhere. Apps that keep a preference supply their own store;
+ * onme reads and writes it in the vault so the choice follows the account to
+ * other devices instead of living in one browser's localStorage.
+ */
+export interface LocaleStore {
+    read: () => string | undefined;
+    write: (locale: SupportedLocale) => void;
+}
+
+const noStore: LocaleStore = {
+    read: () => undefined,
+    write: () => undefined,
+};
+
+let localeStore: LocaleStore = noStore;
+
+export const setLocaleStore = (store: LocaleStore) => {
+    localeStore = store;
+};
+
 export const setupI18n = async () => {
-    const localeString = localStorage.getItem("locale") ?? undefined;
+    const localeString = localeStore.read();
     const locale = closestSupportedLocale(localeString);
 
     await i18n
@@ -151,7 +175,7 @@ export const getLocaleInUse = (): SupportedLocale => {
 };
 
 export const setLocaleInUse = async (locale: SupportedLocale) => {
-    localStorage.setItem("locale", locale);
+    localeStore.write(locale);
     return i18n.changeLanguage(locale);
 };
 

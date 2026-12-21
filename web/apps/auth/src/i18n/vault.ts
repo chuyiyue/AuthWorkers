@@ -210,7 +210,7 @@ export const vaultEnUS = {
     aw_datasource_edit_saved: "Saved",
     aw_datasource_edit_failed: "Couldn’t save, try again",
     aw_datasource_edit_local_only:
-        "Ente Auth’s name is stored in this browser only, the account itself is untouched",
+        "Ente Auth’s name is saved with your account in the vault, the account itself is untouched",
     aw_datasource_edit_locked:
         "Unlock the vault on the vault screen before renaming it",
     aw_source_kv_uncreated: "Not created yet",
@@ -403,7 +403,7 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_datasource_edit_saved: "已保存",
     aw_datasource_edit_failed: "保存失败，请重试",
     aw_datasource_edit_local_only:
-        "Ente Auth 的名称只保存在本浏览器，不影响 Ente 账号本身",
+        "Ente Auth 的名称随账号保存在保险库，不影响 Ente 账号本身",
     aw_datasource_edit_locked: "请先在保险库页面解锁，再修改名称",
     aw_source_kv_uncreated: "尚未创建",
     aw_datasource_kv_locked: "已锁定，请在保险库页面解锁",
@@ -589,7 +589,7 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_datasource_edit_saved: "已儲存",
     aw_datasource_edit_failed: "儲存失敗，請重試",
     aw_datasource_edit_local_only:
-        "Ente Auth 的名稱只保存在本瀏覽器，不影響 Ente 帳號本身",
+        "Ente Auth 的名稱隨帳號保存在保險庫，不影響 Ente 帳號本身",
     aw_datasource_edit_locked: "請先在保險庫頁面解鎖，再修改名稱",
     aw_source_kv_uncreated: "尚未建立",
     aw_datasource_kv_locked: "已鎖定，請在保險庫頁面解鎖",

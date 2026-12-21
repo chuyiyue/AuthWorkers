@@ -28,11 +28,22 @@ const INDEX_KEY = "vault:index";
 const entryKey = (id: string) => `vault:entry:${id}`;
 const MAX_BODY_BYTES = 24 * 1024;
 
+/**
+ * The account's UI preferences, encrypted with the vault key before they leave
+ * the browser. The Worker can store the box but never read it, which is the
+ * same rule the entries follow: nothing in a `vault:` key is plaintext except
+ * the display name and note the user chose to keep readable.
+ */
+export interface EncryptedSettings extends CipherBox {
+    revision: number;
+}
+
 interface VaultMeta extends VaultMetadata {
     providers?: EnteProvider[];
     envelope: VaultEnvelope;
     schemaVersion: typeof SCHEMA_VERSION;
     createdAt: number;
+    settings?: EncryptedSettings;
 }
 
 /** Only direct key operations are needed. */
@@ -144,6 +155,39 @@ function metadataPatch(body: unknown): VaultMetadata {
     return patch;
 }
 
+/**
+ * `PUT /vault/settings` body: one sealed blob plus the revision it replaces.
+ * Only the box and the revision cross the wire; what is inside is the client's
+ * business. The revision is what stops a stale tab from overwriting a newer
+ * preference set, in the same way entry revisions do.
+ */
+function settingsBox(body: unknown): EncryptedSettings {
+    if (!hasFields(body, "ciphertext", "nonce", "baseRevision")) throw invalid();
+    if (
+        !validBox({
+            ciphertext: body.ciphertext,
+            nonce: body.nonce,
+        })
+    )
+        throw invalid();
+    const { ciphertext, nonce, baseRevision } = body;
+    if (
+        typeof ciphertext !== "string" ||
+        typeof nonce !== "string" ||
+        typeof baseRevision !== "number" ||
+        !Number.isSafeInteger(baseRevision) ||
+        baseRevision < 0
+    )
+        throw invalid();
+    return { ciphertext, nonce, revision: baseRevision + 1 };
+}
+
+/** The box fields only: the revision is metadata, not part of the ciphertext. */
+const readableBox = ({ ciphertext, nonce }: EncryptedSettings): CipherBox => ({
+    ciphertext,
+    nonce,
+});
+
 function sourceKeys(sourceId: string) {
     const prefix =
         sourceId === LOCAL_SOURCE_ID ? "vault" : `vault:source:${sourceId}`;
@@ -209,7 +253,9 @@ export function createVaultHandler() {
                 ? ["GET"]
                 : path === "/vault/meta" || path === "/vault/sources"
                   ? ["PATCH"]
-                  : path === "/vault/init" ||
+                  : path === "/vault/settings"
+                    ? ["GET", "PUT"]
+                    : path === "/vault/init" ||
                       path === "/vault/entries" ||
                       path === "/vault/entries/batch"
                     ? ["POST"]
@@ -384,6 +430,26 @@ export function createVaultHandler() {
                     displayName: updated.displayName,
                     note: updated.note,
                 });
+            }
+
+            if (path === "/vault/settings") {
+                if (method === "GET")
+                    return respond({
+                        box: meta.settings
+                            ? readableBox(meta.settings)
+                            : null,
+                        revision: meta.settings?.revision ?? 0,
+                    });
+                const box = settingsBox(body);
+                if (box.revision !== (meta.settings?.revision ?? 0) + 1)
+                    throw new VaultError(
+                        409,
+                        "SETTINGS_CONFLICT",
+                        "Settings have changed elsewhere",
+                        meta.settings?.revision ?? 0,
+                    );
+                await kv.put(META_KEY, JSON.stringify({ ...meta, settings: box }));
+                return respond({ revision: box.revision });
             }
 
             if (path === "/vault/sources") {
