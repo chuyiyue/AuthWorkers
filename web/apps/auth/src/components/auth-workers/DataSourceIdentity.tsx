@@ -1,37 +1,104 @@
-import { ShieldKeyIcon, VaultIcon } from "@hugeicons/core-free-icons";
+import { VaultIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Box, Stack, Typography } from "@mui/material";
-import React, { useState } from "react";
+import type { Theme } from "@mui/material";
+import React, { useEffect, useState } from "react";
+import { tileBacking, tileBackingDark, tileRing } from "./icon-shape";
 
 /**
  * The two data sources this deployment knows about, and the one place their
  * names, icons and identity live.
  *
  * - `kv` is this deployment's own vault. It is the primary source and is always
- *   present; its icon is drawn locally with the icon set.
+ *   present.
  *
- * - `ente` is the optional Ente Auth binding. It is an advanced entry, not a
- *   requirement, and its mark is Ente's own file shipped with the app
- *   (`/images/app-icons/auth.svg`), so nothing is fetched remotely. If that file
- *   is ever missing, the tile falls back to a drawn glyph instead of the
- *   browser's broken-image box.
+ * - `ente` is the optional Ente Auth binding. Until round four it showed Ente's
+ *   outline (`app-icons/auth.svg`), which reads as the duck mark next to the
+ *   heading and is not the icon people have on their phones. It now uses Ente
+ *   Auth's own default launcher icon — purple tile, white `e` in a shield —
+ *   copied from the upstream repository's
+ *   `mobile/apps/auth/android/.../mipmap-xxxhdpi/icon_default.png`. The file is
+ *   shipped with this app under `public/images/app-icons/`; nothing is fetched
+ *   remotely. If it is ever missing the tile falls back to a drawn glyph instead
+ *   of the browser's broken-image box.
+ *
+ * Both sources can also be given one of the project's own logos (see
+ * `source-icons.ts`); `markSrc` overrides the built-in mark wherever a source is
+ * drawn, so the card, the filter and the per-entry source tag stay in step.
  */
 export type DataSourceID = "kv" | "ente";
 
-const enteLogoSrc = "/images/app-icons/auth.svg";
+/** Ente Auth's default logo, vendored from the upstream repository. */
+export const enteAuthLogoSrc = "/images/app-icons/ente-auth-default.png";
 
 /**
- * Source mark at list size. KV uses the app's own glyph, Ente uses the bundled
- * Ente logo, and the surrounding tile keeps both at the same optical weight.
+ * Source mark at list size. KV uses the app's own glyph, Ente uses its launcher
+ * icon; `markSrc` replaces either with a chosen project logo.
  */
 export const DataSourceIcon: React.FC<{
     source: DataSourceID;
     /** Marks a source whose data is present, dimming one that is not bound. */
     active?: boolean;
     size?: "list" | "inline";
-}> = ({ source, active = true, size = "list" }) => {
+    /** Chosen logo for this source; drawn as a plain tile, background included. */
+    markSrc?: string;
+}> = ({ source, active = true, size = "list", markSrc }) => {
     const dimension = size == "list" ? 36 : 20;
-    const [logoFailed, setLogoFailed] = useState(false);
+    const [failed, setFailed] = useState(false);
+
+    useEffect(() => setFailed(false), [markSrc]);
+
+    // Radius is a fifth of the tile, so a 20 px mark has corners the eye can
+    // actually read. It used to be 6 px at both sizes, which on the small mark
+    // rounded away most of its own square.
+    const radius = Math.round(dimension / 5);
+
+    if (markSrc && !failed) {
+        return (
+            <Box
+                aria-hidden
+                component="img"
+                src={markSrc}
+                alt=""
+                draggable={false}
+                onError={() => setFailed(true)}
+                sx={{
+                    width: dimension,
+                    height: dimension,
+                    flexShrink: 0,
+                    borderRadius: `${radius}px`,
+                    opacity: active ? 1 : 0.45,
+                    filter: active ? "none" : "grayscale(1)",
+                }}
+            />
+        );
+    }
+
+    const logo = source == "ente" ? enteAuthLogoSrc : undefined;
+    if (logo && !failed) {
+        return (
+            <Box
+                aria-hidden
+                component="img"
+                data-ente-mark=""
+                src={logo}
+                alt=""
+                draggable={false}
+                onError={() => setFailed(true)}
+                sx={{
+                    width: dimension,
+                    height: dimension,
+                    flexShrink: 0,
+                    // The file is a full-bleed square logo; the corner radius is
+                    // the only thing this app adds, so it stays crisp at 40 or 20.
+                    borderRadius: `${radius}px`,
+                    opacity: active ? 1 : 0.45,
+                    filter: active ? "none" : "grayscale(1)",
+                }}
+            />
+        );
+    }
+
     return (
         <Box
             aria-hidden
@@ -42,39 +109,21 @@ export const DataSourceIcon: React.FC<{
                 flexShrink: 0,
                 width: dimension,
                 height: dimension,
-                borderRadius: size == "list" ? "10px" : "6px",
+                borderRadius: `${radius}px`,
+                // Same rule as the issuer tiles: a mark always sits on its own
+                // backing, never on whatever surface it happens to be drawn on,
+                // so a glyph-only source does not read as an empty box.
                 color: active ? "accent.main" : "text.faint",
-                backgroundColor: active
-                    ? "rgba(150, 16, 214, 0.09)"
-                    : "fill.faint",
-                ...theme.applyStyles("dark", {
-                    backgroundColor: active
-                        ? "rgba(199, 108, 255, 0.16)"
-                        : "fill.faint",
-                }),
+                backgroundColor: tileBacking,
+                boxShadow: tileRing,
+                ...theme.applyStyles("dark", { backgroundColor: tileBackingDark }),
             })}
         >
-            {source != "ente" || logoFailed ? (
-                <HugeiconsIcon
-                    icon={source == "kv" ? VaultIcon : ShieldKeyIcon}
-                    size={size == "list" ? 19 : 13}
-                    strokeWidth={1.8}
-                />
-            ) : (
-                <Box
-                    component="img"
-                    src={enteLogoSrc}
-                    alt=""
-                    draggable={false}
-                    onError={() => setLogoFailed(true)}
-                    sx={{
-                        width: size == "list" ? 22 : 14,
-                        height: size == "list" ? 22 : 14,
-                        opacity: active ? 1 : 0.45,
-                        filter: active ? "none" : "grayscale(1)",
-                    }}
-                />
-            )}
+            <HugeiconsIcon
+                icon={VaultIcon}
+                size={size == "list" ? 19 : 13}
+                strokeWidth={1.8}
+            />
         </Box>
     );
 };
@@ -84,9 +133,10 @@ export const DataSourceLabel: React.FC<{
     source: DataSourceID;
     label: string;
     active?: boolean;
-}> = ({ source, label, active }) => (
+    markSrc?: string;
+}> = ({ source, label, active, markSrc }) => (
     <Stack direction="row" sx={{ gap: 1, alignItems: "center", minWidth: 0 }}>
-        <DataSourceIcon {...{ source, active }} size="inline" />
+        <DataSourceIcon {...{ source, active }} size="inline" {...{ markSrc }} />
         <Typography noWrap sx={{ fontSize: 14, fontWeight: 600 }}>
             {label}
         </Typography>
@@ -107,7 +157,7 @@ export const TagChip: React.FC<{
             {label}
         </>
     );
-    const sx = (theme: import("@mui/material").Theme) => ({
+    const sx = (theme: Theme) => ({
         display: "inline-flex",
         alignItems: "center",
         gap: 0.25,

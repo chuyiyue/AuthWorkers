@@ -81,15 +81,14 @@ export function advanceHotpCounter(id: string) {
 export const isVaultConflictError = (error: unknown) =>
     (error as { status?: number } | undefined)?.status === 409;
 
-export async function updateVaultMeta({
-    name,
-    note,
-}: {
-    name: string;
-    note: string;
-}) {
-    const saved = await updateMetadata({ displayName: name, note });
-    return { name: saved.displayName ?? "", note: saved.note ?? "" };
+/**
+ * Rename the vault itself. Only the name is editable: the note field went with
+ * the data source note (round four), so the request carries one field and the
+ * Worker's plaintext whitelist does not grow.
+ */
+export async function updateVaultMeta({ name }: { name: string }) {
+    const saved = await updateMetadata({ displayName: name });
+    return { name: saved.displayName ?? "" };
 }
 
 export type VaultMeta = Awaited<ReturnType<typeof updateVaultMeta>>;

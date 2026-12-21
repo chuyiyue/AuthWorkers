@@ -16,8 +16,13 @@ import type { CipherBox } from "./types";
 export interface UiSettings {
     /** Locale the user picked, e.g. `zh-CN`. Absent means "follow the browser". */
     locale?: string;
-    /** Name this app shows for an Ente source, keyed by that source's id. */
+    /** Name this app shows for a source, keyed by that source's id. */
     sourceLabels?: Record<string, { name?: string; note?: string }>;
+    /**
+     * Logo shown for a source, keyed by that source's id: one of the eight
+     * bundled project marks (`source-icons.ts`), or absent for the built-in one.
+     */
+    sourceIcons?: Record<string, string>;
     /** When the last settings write happened, for debugging and screenshots. */
     updatedAt?: number;
 }
@@ -31,6 +36,8 @@ const limits = {
     name: 100,
     note: 1000,
     labels: 32,
+    /** `onme-default` is the longest bundled logo id. */
+    icon: 32,
 } as const;
 
 const trimmed = (value: unknown, max: number): string | undefined =>
@@ -42,7 +49,10 @@ const trimmed = (value: unknown, max: number): string | undefined =>
  */
 export function normalizeSettings(raw: unknown): UiSettings {
     if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return {};
-    const { locale, sourceLabels, updatedAt } = raw as Record<string, unknown>;
+    const { locale, sourceLabels, sourceIcons, updatedAt } = raw as Record<
+        string,
+        unknown
+    >;
     const settings: UiSettings = {};
     const picked = trimmed(locale, limits.locale);
     if (picked) settings.locale = picked;
@@ -66,6 +76,23 @@ export function normalizeSettings(raw: unknown): UiSettings {
             labels[id] = label;
         }
         settings.sourceLabels = labels;
+    }
+    if (
+        typeof sourceIcons === "object" &&
+        sourceIcons !== null &&
+        !Array.isArray(sourceIcons)
+    ) {
+        const icons: NonNullable<UiSettings["sourceIcons"]> = {};
+        for (const [id, entry] of Object.entries(sourceIcons).slice(
+            0,
+            limits.labels,
+        )) {
+            const clean = trimmed(entry, limits.icon);
+            // An id this build does not know about is dropped, the same way
+            // unknown top-level fields are: the record is read by every version.
+            if (clean) icons[id] = clean;
+        }
+        settings.sourceIcons = icons;
     }
     if (typeof updatedAt === "number" && Number.isSafeInteger(updatedAt))
         settings.updatedAt = updatedAt;

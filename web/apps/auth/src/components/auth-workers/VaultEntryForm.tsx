@@ -5,12 +5,13 @@ import {
     parseOtpAuthURI,
     type VaultParseFailure,
 } from "@/services/auth-workers/vault/otpauth";
-import type {
-    VaultEntry,
-    VaultEntryFields,
-    VaultEntryInput,
-    VaultEntryType,
-    VaultOTPAlgorithm,
+import {
+    getUiSettings,
+    type VaultEntry,
+    type VaultEntryFields,
+    type VaultEntryInput,
+    type VaultEntryType,
+    type VaultOTPAlgorithm,
 } from "@/services/auth-workers/vault/ui-session";
 import {
     ArrowDown01Icon,
@@ -37,6 +38,7 @@ import {
     islandSurfaceLight,
 } from "../AuthLayout";
 import { DataSourceIcon } from "./DataSourceIdentity";
+import { sourceIconSrc } from "./source-icons";
 import { InfoHint } from "./primitives";
 
 /**
@@ -790,7 +792,15 @@ const SyncTargetsField: React.FC<{
                                         )
                                     }
                                 />
-                                <DataSourceIcon source="ente" size="inline" />
+                                <DataSourceIcon
+                                    source="ente"
+                                    size="inline"
+                                    markSrc={sourceIconSrc(
+                                        getUiSettings().sourceIcons?.[
+                                            provider.id
+                                        ],
+                                    )}
+                                />
                                 <Typography
                                     noWrap
                                     sx={{ fontSize: 13, fontWeight: 600 }}

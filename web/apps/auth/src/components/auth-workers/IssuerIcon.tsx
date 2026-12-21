@@ -8,17 +8,30 @@ import {
     loadIconCatalog,
     type BundledIcon,
 } from "./issuer-icons";
+import {
+    artScaleFor,
+    tileBacking,
+    tileBackingDark,
+    tileRing,
+} from "./icon-shape";
 
 /**
  * The issuer mark a code card shows, drawn the way Ente Auth draws it.
  *
  * Three states, in the order upstream tries them:
  *
- * 1. a bundled brand icon from the vendored catalogue, tinted with the brand
- *    colour on a circle (white circle and full-bleed artwork for `fill` entries);
- * 2. the same circle with the monochrome artwork knocked out to white when the
- *    registry gives no colour;
+ * 1. a bundled brand icon from the vendored catalogue, on the brand colour when
+ *    the registry gives one and on a neutral backing when it does not;
+ * 2. the same tile with the artwork scaled to the tile;
  * 3. the letter avatar: initial on a colour derived from the name.
+ *
+ * Round four fixed two things here. The artwork was drawn at 62% of a 40 px
+ * circle, which is 25 px, and a logo that declares no background (the majority of
+ * the 631 files) filled most of that 25 px box — so next to the data source marks
+ * it read as a blank or half-empty tile, which is why the list looked like it was
+ * using one placeholder for everything. It is now 72% on a white backing with a
+ * hairline ring, and a file whose own aspect ratio is extreme is drawn at full
+ * size instead of being scaled down by its long edge.
  *
  * State 3 is also the `onError` path, so a missing file degrades to a readable
  * tile instead of the browser's broken-image box. No remote image is requested.
@@ -35,6 +48,7 @@ export const IssuerIcon: React.FC<IssuerIconProps> = ({ issuer, size }) => {
 
     useEffect(() => {
         let alive = true;
+        setFailed(false);
         void loadIconCatalog().then((loaded) => {
             if (alive) setIcon(loaded.resolve(issuer));
         });
@@ -45,18 +59,21 @@ export const IssuerIcon: React.FC<IssuerIconProps> = ({ issuer, size }) => {
 
     if (!icon || failed) return <LetterAvatar issuer={issuer} size={size} />;
 
-    const background = icon.fill ? "#fff" : (icon.rgb ?? "transparent");
-    const artSize = Math.round(size * (icon.fill ? 1 : 0.62));
-    const tint = icon.fill || !icon.rgb ? undefined : avatarTextColorFor(icon.rgb);
+    // A brand with a registry colour gets its own disc; a brand without one gets
+    // the neutral backing, never "transparent", so the tile has edges.
+    const background = icon.rgb ?? tileBacking;
+    const artSize = Math.round(size * artScaleFor(icon.aspect));
+    const tint = icon.rgb ? avatarTextColorFor(icon.rgb) : undefined;
 
     return (
         <Box
             aria-hidden
+            data-issuer-icon={icon.stem}
             sx={(theme) => {
                 const ring =
-                    theme.palette.mode === "dark" &&
-                    icon.rgb !== undefined &&
-                    avatarTextColorFor(icon.rgb) === "#fff";
+                    !icon.rgb ||
+                    (theme.palette.mode === "dark" &&
+                        avatarTextColorFor(icon.rgb) === "#fff");
                 return {
                     display: "flex",
                     alignItems: "center",
@@ -65,12 +82,14 @@ export const IssuerIcon: React.FC<IssuerIconProps> = ({ issuer, size }) => {
                     width: size,
                     height: size,
                     borderRadius: "50%",
+                    overflow: "hidden",
                     backgroundColor: background,
-                    // Upstream rings near-black artwork in dark mode so the
-                    // circle does not vanish into the surface.
-                    boxShadow: ring
-                        ? `inset 0 0 0 1px ${theme.vars?.palette.stroke.muted ?? "#3a3a3a"}`
-                        : "none",
+                    // Near-black or missing artwork gets a ring in dark mode, so
+                    // the circle does not vanish into the surface.
+                    boxShadow: ring ? tileRing : "none",
+                    ...theme.applyStyles("dark", {
+                        backgroundColor: icon.rgb ?? tileBackingDark,
+                    }),
                 };
             }}
         >

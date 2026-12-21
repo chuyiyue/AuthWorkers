@@ -12,6 +12,7 @@ import { useRouter } from "next/router";
 import React, { useCallback, useState } from "react";
 import { AuthShell } from "../AuthShell";
 import { APIError, loginAdmin } from "./api";
+import { BrandLogo } from "./BrandLogo";
 import { appBrandName, appVersion, sourceRepoURL } from "./brand";
 import { Notice } from "./primitives";
 
@@ -94,6 +95,21 @@ export const AdminLoginScreen: React.FC = () => {
                     title={t("aw_login_title")}
                     subtitle={t("aw_login_subtitle")}
                 />
+                {/* The sign-in panel carries the project logo at the same size
+                    the top bar uses, with the squircle base the rest of the app
+                    now draws, so the first screen and the app look related. */}
+                <Stack
+                    direction="row"
+                    sx={{ alignItems: "center", gap: 1.25, mb: 0.5 }}
+                >
+                    <BrandLogo size={34} alt={appBrandName} lightVariant="light" />
+                    <Typography
+                        component="span"
+                        sx={{ fontSize: 15, fontWeight: 700 }}
+                    >
+                        {appBrandName}
+                    </Typography>
+                </Stack>
                 {failure && <Notice>{failureMessage(failure)}</Notice>}
                 <FormFields>
                     <TextField

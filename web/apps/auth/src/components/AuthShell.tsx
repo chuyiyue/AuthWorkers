@@ -48,9 +48,10 @@ export function AuthShell({
                     t("auth_independently_audited"),
                 ],
             }}
-            illustrationSrc={
-                brand === "ente" ? "/images/ente-auth-ducky.svg" : undefined
-            }
+            // The shell defaults to Ente's ducky illustration. This app is not
+            // Ente and does not ship that file; passing an empty node drops the
+            // clip and its sparkle so nothing is requested and nothing breaks.
+            illustration={<></>}
             presentationConfig={authenticatorAuthTheme}
             contentWidth={contentWidth}
             viewportHeight={viewportHeight}

@@ -33,6 +33,8 @@
  * carry 60 KB of JSON plus 631 SVG URLs.
  */
 
+import { issuerIconAspect } from "./issuer-icon-aspect";
+
 /** One entry of the upstream custom icon registry. */
 interface CustomIconEntry {
     title: string;
@@ -51,6 +53,12 @@ export interface BundledIcon {
     rgb?: string;
     /** True when the artwork is drawn for a white background. */
     fill: boolean;
+    /**
+     * `min(width, height) / max(width, height)` of the file's own canvas, when
+     * it declared one. Wordmarks are as narrow as 0.16; scaling those by their
+     * long edge would draw them a few pixels tall.
+     */
+    aspect?: number;
 }
 
 interface CustomIconsFile {
@@ -143,6 +151,8 @@ export const emptyIconCatalog: IconCatalog = {
 export function createIconCatalog(
     raw: string,
     hasAsset: (stem: string) => boolean = () => true,
+    /** The file's canvas ratio, read at build time from the vendored SVG. */
+    aspectOf: (stem: string) => number | undefined = () => undefined,
 ): IconCatalog {
     let parsed: CustomIconsFile;
     try {
@@ -168,6 +178,7 @@ export function createIconCatalog(
             stem,
             rgb: parseHex(entry.hex),
             fill: entry.fill === true,
+            aspect: aspectOf(stem),
         };
         byStem.set(stem, icon);
         lookup.set(title, icon);
@@ -217,11 +228,28 @@ export const loadIconCatalog = (): Promise<IconCatalog> => {
             .then((response) =>
                 response.ok ? response.text() : Promise.reject(response.status),
             )
-            .then((text) => createIconCatalog(text))
+            .then((text) => createIconCatalog(text, () => true, aspectOf))
             .catch(() => emptyIconCatalog);
     }
     return catalogPromise;
 };
+
+/**
+ * Canvas knowledge for the vendored files, filled in by the generated table
+ * below. Kept separate so the resolver stays a pure function of the registry.
+ */
+let assetAspect: Record<string, number> = {};
+
+/** Swap in the generated table (also how the tests pin a known ratio). */
+export const setAssetAspect = (table: Record<string, number> | undefined) => {
+    assetAspect = table ?? {};
+};
+
+const aspectOf = (stem: string) => assetAspect[stem];
+
+// The generated table ships with the app, so the resolver never waits for a
+// second request just to know how wide a wordmark is.
+setAssetAspect(issuerIconAspect);
 
 /**
  * Upstream `avatarSeedForIdentity`: 32-bit FNV-1a over the trimmed, lower-cased

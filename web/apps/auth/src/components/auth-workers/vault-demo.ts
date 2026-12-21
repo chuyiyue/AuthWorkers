@@ -82,14 +82,24 @@ const entries: VaultEntry[] = [
         tags: ["work"],
     }),
     entry(`${sourceA}-mail`, sourceA, otp({ issuer: "Google", account: "demo.user@gmail.example" })),
-    entry(`${sourceA}-discord`, sourceA, otp({ issuer: "Discord", account: "demo-user" })),
     entry(`${sourceA}-cloudflare`, sourceA, otp({ issuer: "Cloudflare", account: "ops@example.com" })),
+    // Four issuers the vendored catalogue really covers, next to each other on
+    // one screen: if the matching failed they would all be the same letter
+    // avatar, which is the thing round four had to fix.
+    entry(`${sourceA}-notion`, sourceA, otp({ issuer: "Notion", account: "notes@example.com" })),
+    entry(`${sourceA}-amazon`, sourceA, otp({ issuer: "Amazon", account: "shop@example.com" })),
+    entry(`${sourceA}-gitlab`, sourceA, otp({ issuer: "GitLab", account: "dev@example.com" })),
+    entry(`${sourceA}-dropbox`, sourceA, otp({ issuer: "Dropbox", account: "files@example.com" })),
     entry(`${sourceB}-bank`, sourceB, otp({ issuer: "Example Bank", account: "demo.user@example.com" }), {
         tags: ["finance"],
     }),
     entry(`${sourceB}-host`, sourceB, otp({ issuer: "Example Host", account: "ops@example.com" }), {
         tags: ["infra"],
     }),
+    // No bundled artwork for this one, so it shows the letter avatar: the
+    // fallback is visible in the same screenshot as the matches.
+    entry(`${sourceB}-gym`, sourceB, otp({ issuer: "Example Gym", account: "member@example.com" })),
+    entry(`${sourceB}-discord`, sourceB, otp({ issuer: "Discord", account: "demo-user" })),
     entry(
         "kv-cycle",
         LOCAL_SOURCE_ID,
@@ -106,15 +116,16 @@ const sources = [
         id: sourceA,
         type: "ente" as const,
         displayName: "Ente Auth",
-        note: "Personal",
         mode: "mirror" as const,
+        syncStatus: "complete" as const,
+        lastSyncedAt: t0 + 60 * 60 * 1000,
     },
     {
         id: sourceB,
         type: "ente" as const,
-        displayName: "Ente Auth · work",
-        note: "Shared with the team",
+        displayName: "Ente Auth",
         mode: "display" as const,
+        syncStatus: "idle" as const,
     },
 ];
 
@@ -129,6 +140,11 @@ export const demoUiSettings = {
     locale: "zh-CN",
     sourceLabels: {
         ente: { name: "Ente Auth", note: "个人" },
+    },
+    // One of the two Ente sources was given the light project logo, so the list,
+    // the filter and the per-entry source tags all have to show it.
+    sourceIcons: {
+        [sourceB]: "onme-light",
     },
 };
 
@@ -252,17 +268,21 @@ export const installVaultDemo = async () => {
             return json({ revision: settingsRevision });
         }
 
-        if (path.endsWith("/api/v1/vault/meta") && method === "PATCH")
-            return json({ displayName: "Vault", note: "" });
+        if (path.endsWith("/api/v1/vault/meta") && method === "PATCH") {
+            const body = JSON.parse(String(init?.body ?? "{}"));
+            return json({ displayName: body.displayName ?? "Vault" });
+        }
 
         if (path.endsWith("/api/v1/vault/sources") && method === "PATCH") {
             const body = JSON.parse(String(init?.body ?? "{}"));
             const existing = sources.find((source) => source.id === body.id);
+            // Mirrors the Worker: `icon` is the legacy per-source field, and the
+            // label the picker writes lives in the settings record instead.
             return json({
                 id: body.id,
                 type: "ente",
                 displayName: body.displayName ?? existing?.displayName,
-                note: body.note ?? existing?.note,
+                icon: body.icon,
                 mode: body.mode ?? existing?.mode ?? "mirror",
             });
         }

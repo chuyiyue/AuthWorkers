@@ -12,6 +12,7 @@ import {
     normalizeSimpleIconName,
     simpleIconAssetStem,
 } from "../src/components/auth-workers/issuer-icons";
+import { issuerIconAspect } from "../src/components/auth-workers/issuer-icon-aspect";
 
 /**
  * The resolver is a port of `rust/crates/auth/src/icons/catalog.rs` and the
@@ -68,6 +69,33 @@ test("every resolved icon points at a file that exists", () => {
         expect(assetExists(icon.stem), `missing ${icon.stem}.svg`).toBe(true);
         expect(catalog.resolve(icon.title)?.stem).toBe(icon.stem);
     }
+});
+
+test("the issuers on the screenshot really have distinct artwork", () => {
+    // The cards in the capture use these names; each must resolve to its own
+    // file, which is what makes them show four different icons rather than the
+    // single placeholder Roye complained about.
+    const catalog = createIconCatalog(registry, assetExists);
+    const stems = ["Notion", "Amazon", "GitLab", "Dropbox", "GitHub", "Google"].map(
+        (issuer) => catalog.resolve(issuer)?.stem,
+    );
+    expect(stems.every((stem) => typeof stem === "string")).toBe(true);
+    expect(new Set(stems).size).toBe(stems.length);
+    // A name with no artwork keeps the avatar path, it is not given a stand-in.
+    expect(catalog.resolve("Example Bank")).toBeUndefined();
+});
+
+test("a wordmark keeps its ratio so it is not drawn a few pixels tall", () => {
+    const catalog = createIconCatalog(
+        JSON.stringify({ icons: [{ title: "Wide Name" }, { title: "Square Name" }] }),
+        () => true,
+        (stem) => (stem === "widename" ? 0.16 : undefined),
+    );
+    expect(catalog.resolve("Wide Name")?.aspect).toBe(0.16);
+    expect(catalog.resolve("Square Name")?.aspect).toBeUndefined();
+    // The generated table covers the narrow files the app ships.
+    expect(issuerIconAspect.name_com).toBeLessThan(0.5);
+    expect(issuerIconAspect.notion).toBeUndefined();
 });
 
 test("entries whose artwork is absent are dropped, never rendered broken", () => {

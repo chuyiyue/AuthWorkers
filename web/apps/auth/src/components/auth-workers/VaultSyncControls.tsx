@@ -20,7 +20,9 @@ import {
 } from "@mui/material";
 import { t } from "i18next";
 import React, { useEffect, useState } from "react";
+import { getUiSettings } from "@/services/auth-workers/vault/ui-session";
 import { DataSourceIcon } from "./DataSourceIdentity";
+import { sourceIconSrc } from "./source-icons";
 
 export const VaultSyncControls: React.FC<{ onChange: () => void }> = ({
     onChange,
@@ -33,7 +35,9 @@ export const VaultSyncControls: React.FC<{ onChange: () => void }> = ({
                     key={provider.id}
                     id={provider.id}
                     name={provider.displayName}
-                    note={provider.note ?? ""}
+                    markSrc={sourceIconSrc(
+                        getUiSettings().sourceIcons?.[provider.id],
+                    )}
                     onChange={onChange}
                 />
             ))}
@@ -43,16 +47,15 @@ export const VaultSyncControls: React.FC<{ onChange: () => void }> = ({
 const EnteSource: React.FC<{
     id: string;
     name: string;
-    note: string;
+    markSrc?: string;
     onChange: () => void;
-}> = ({ id, name, note, onChange }) => {
+}> = ({ id, name, markSrc, onChange }) => {
     const [state, setState] = useState<EnteRestoration>();
     const [result, setResult] = useState<SyncResult>();
     const [busy, setBusy] = useState(false);
     const [failed, setFailed] = useState(false);
     const [editing, setEditing] = useState(false);
     const [draftName, setName] = useState(name);
-    const [draftNote, setNote] = useState(note);
 
     useEffect(() => {
         let alive = true;
@@ -97,10 +100,9 @@ const EnteSource: React.FC<{
             }}
         >
             <Stack direction="row" sx={{ gap: 1, alignItems: "center" }}>
-                <DataSourceIcon source="ente" size="inline" />
+                <DataSourceIcon source="ente" size="inline" {...{ markSrc }} />
                 <Typography>{`${name} · ${t("aw_source_ente")}`}</Typography>
             </Stack>
-            {note && <Typography>{note}</Typography>}
             <Typography role="status">
                 {failed || result?.state === "error"
                     ? t("aw_vault_error_network")
@@ -169,11 +171,6 @@ const EnteSource: React.FC<{
                         value={draftName}
                         onChange={(event) => setName(event.target.value)}
                     />
-                    <TextField
-                        label={t("aw_datasource_edit_note")}
-                        value={draftNote}
-                        onChange={(event) => setNote(event.target.value)}
-                    />
                     <Button
                         disabled={busy || !draftName.trim()}
                         onClick={() =>
@@ -184,7 +181,6 @@ const EnteSource: React.FC<{
                                 await saveEnteProvider({
                                     id,
                                     displayName: draftName.trim(),
-                                    note: draftNote.trim(),
                                     icon: original?.icon,
                                 });
                                 setEditing(false);

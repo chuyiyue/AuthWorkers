@@ -7,6 +7,7 @@ import type { VaultEntry } from "@/services/auth-workers/vault/types";
 import {
     advanceHotpCounter,
     deleteVaultEntry,
+    getUiSettings,
     getVaultStatusIfAvailable,
     isUnlocked,
     lock,
@@ -58,6 +59,7 @@ import { IssuerIcon } from "./IssuerIcon";
 import { AppMenu } from "./primitives";
 import { useAdminLogout } from "./session";
 import { SourceFilter } from "./SourceFilter";
+import { sourceIconSrc } from "./source-icons";
 import { VaultCodeCard } from "./VaultCodeCard";
 import { VaultEmptyState } from "./VaultEmptyState";
 import { VaultEntryForm, type VaultFormSubmission } from "./VaultEntryForm";
@@ -297,6 +299,9 @@ const VaultPage: React.FC = () => {
                     (provider.id === "kv"
                         ? t("aw_source_kv")
                         : t("aw_source_ente")),
+                markSrc: sourceIconSrc(
+                    getUiSettings().sourceIcons?.[provider.id],
+                ),
             })),
         ],
         [providers],

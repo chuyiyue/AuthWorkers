@@ -11,6 +11,8 @@ export interface SourceFilterOption {
     /** `all` is the aggregate; the rest are real sources. */
     id: string;
     label: string;
+    /** Chosen logo for this source, so the menu matches the list. */
+    markSrc?: string;
     /**
      * Set when this source cannot be selected yet. The option stays visible and
      * says why, instead of disappearing and leaving the user to wonder.
@@ -53,6 +55,7 @@ export const SourceFilter: React.FC<SourceFilterProps> = ({
             <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
                 <FocusVisibleButton
                     color="secondary"
+                    data-testid="source-filter"
                     disabled={disabled}
                     aria-disabled={disabled}
                     aria-haspopup={disabled ? undefined : "menu"}
@@ -72,6 +75,7 @@ export const SourceFilter: React.FC<SourceFilterProps> = ({
                                 <DataSourceIcon
                                     source={selected.id === "kv" ? "kv" : "ente"}
                                     size="inline"
+                                    markSrc={selected.markSrc}
                                 />
                             </Box>
                         ) : undefined
@@ -147,6 +151,7 @@ export const SourceFilter: React.FC<SourceFilterProps> = ({
                                 source={source.id === "kv" ? "kv" : "ente"}
                                 size="inline"
                                 active={!source.disabledReason}
+                                markSrc={source.markSrc}
                             />
                         )}
                         <Box sx={{ flex: 1, minWidth: 0 }}>

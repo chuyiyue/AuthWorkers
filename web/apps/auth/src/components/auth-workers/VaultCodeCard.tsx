@@ -1,4 +1,5 @@
 import { codeFromVaultEntry } from "@/services/auth-workers/vault/otpauth";
+import { getUiSettings } from "@/services/auth-workers/vault/ui-session";
 import type { VaultEntry } from "@/services/auth-workers/vault/types";
 import { generateOTPs } from "@/services/code";
 import { prettyFormatCode } from "@/utils/format";
@@ -34,6 +35,7 @@ import {
     islandSurfaceLight,
 } from "../AuthLayout";
 import { DataSourceIcon, TagChip } from "./DataSourceIdentity";
+import { sourceIconSrc } from "./source-icons";
 import { IssuerIcon } from "./IssuerIcon";
 
 /**
@@ -237,6 +239,11 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
                         <SourceMarks
                             sourceIds={sourceIds ?? [entry.sourceId]}
                             sharedCount={sharedCount}
+                            masked={
+                                !!sourceIds &&
+                                sourceIds.length > 1 &&
+                                !sourceIds.includes(entry.sourceId)
+                            }
                         />
                     </Stack>
                     <FocusableIconButton
@@ -394,11 +401,18 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
  * the accessible label, so the card says "this is the same code in both places"
  * without a second card. One source keeps the plain mark it always had.
  */
-const SourceMarks: React.FC<{ sourceIds: string[]; sharedCount: number }> = ({
-    sourceIds,
-    sharedCount,
-}) => {
-    const marks = sourceIds.map((id) => (id === "kv" ? "kv" : "ente"));
+const SourceMarks: React.FC<{
+    sourceIds: string[];
+    sharedCount: number;
+    /** Set when only one of several copies is in the current filter. */
+    masked?: boolean;
+}> = ({ sourceIds, sharedCount, masked }) => {
+    const marks = sourceIds.map((id) => ({
+        source: id === "kv" ? ("kv" as const) : ("ente" as const),
+        // The source tag follows whatever logo the user gave that source, so a
+        // card can be traced back to the row it came from.
+        markSrc: sourceIconSrc(getUiSettings().sourceIcons?.[id]),
+    }));
     return (
         <Stack
             direction="row"
@@ -413,16 +427,27 @@ const SourceMarks: React.FC<{ sourceIds: string[]; sharedCount: number }> = ({
                     "& > *:not(:first-of-type)": { ml: "-6px" },
                 }}
             >
-                {marks.map((source, index) => (
+                {marks.map(({ source, markSrc }, index) => (
+                    // The two marks overlap slightly; a ring in the card's own
+                    // colour is what keeps the lower one readable instead of
+                    // letting them merge into a single smudge.
                     <Box
                         key={index}
-                        sx={{
+                        sx={(theme) => ({
                             display: "flex",
                             borderRadius: "6px",
                             boxShadow: `0 0 0 2px ${"#f4f4f4"}`,
-                        }}
+                            ...theme.applyStyles("dark", {
+                                boxShadow: "0 0 0 2px #212121",
+                            }),
+                        })}
                     >
-                        <DataSourceIcon source={source} size="inline" />
+                        <DataSourceIcon
+                            source={source}
+                            size="inline"
+                            active={masked}
+                            {...{ markSrc }}
+                        />
                     </Box>
                 ))}
             </Stack>

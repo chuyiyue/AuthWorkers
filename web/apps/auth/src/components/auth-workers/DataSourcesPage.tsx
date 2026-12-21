@@ -2,13 +2,14 @@ import { requestEnteBinding } from "@/services/auth-workers/vault/bind-account";
 import {
     getEntries,
     getProviders,
+    getUiSettings,
     getVaultStatus,
     isUnlocked,
     mirrorSourceIntoVault,
     setProviderMode,
 } from "@/services/auth-workers/vault/ui-session";
-import { sourceModeOf, type SourceMode } from "@/services/auth-workers/vault/types";
 import type { VaultStatus } from "@/services/auth-workers/vault/types";
+import { sourceModeOf, type SourceMode } from "@/services/auth-workers/vault/types";
 import { Refresh03Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Box, Stack, Typography, type Theme } from "@mui/material";
@@ -17,28 +18,49 @@ import log from "ente-base/log";
 import { t } from "i18next";
 import { useRouter } from "next/router";
 import React, { useCallback, useEffect, useState } from "react";
-import { DataSourceEdit, DataSourceEditButton } from "./DataSourceEdit";
+import {
+    DataSourceEdit,
+    DataSourceEditButton,
+    DataSourceUnbindButton,
+} from "./DataSourceEdit";
 import { DataSourceIcon } from "./DataSourceIdentity";
 import { backTargetFor } from "./navigation";
-import { AuthWorkersCard, InfoHint } from "./primitives";
+import { AuthWorkersCard } from "./primitives";
 import { useAdminSession } from "./session";
 import { SettingsShell } from "./SettingsShell";
 import { SourceModeSelect } from "./SourceModeSelect";
+import { sourceIconSrc } from "./source-icons";
+import {
+    InlineSpinner,
+    SyncAnimations,
+    SyncStatusBubble,
+} from "./SyncStatusBubble";
+import type { SyncSummary } from "./sync-badges";
 
 /**
  * The data source list.
  *
- * Every row is the same component with the same box: mark, name and status on
- * one line, the mode control and the row's actions on the right. Roye's
- * complaint was that the vault row and the Ente rows were drawn by different
- * code and came out at different sizes, so there is exactly one row here now,
- * and opening the editor does not change a row's height — the edit area swaps
- * in where the status line sits rather than adding a card underneath.
+ * Every row is the same component with the same box: mark, name over sub-line,
+ * a fixed sync bubble, a fixed set of controls. Roye's complaints were that the
+ * vault row and the Ente rows were drawn by different code and came out at
+ * different sizes, that a row grew when it was edited, and that the sync button
+ * changed its own label while it worked. Hence:
+ *
+ * - one `DataSourceRow`, `minHeight` 96 with the sub-line, so two rows are always
+ *   the same height whatever they contain;
+ * - the title is the source's name (Ente Auth, or whatever the user called it)
+ *   and the line under it is the account or the code count — never the other way
+ *   round;
+ * - the sync state is a bubble, the button keeps one label and one box and only
+ *   shows a spinner inside it while it runs;
+ * - controls are icon buttons with an accessible name, so no label has to be
+ *   shortened to fit a row.
  */
 const DataSourcesPage: React.FC = () => {
     const { state } = useAdminSession();
     const router = useRouter();
     const [revision, setRevision] = useState(0);
+    const [editingVault, setEditingVault] = useState(false);
     const [status, setStatus] = useState<VaultStatus>();
     const [notice, setNotice] = useState<
         { tone: "ok" | "error"; text: string } | undefined
@@ -68,6 +90,7 @@ const DataSourcesPage: React.FC = () => {
     if (state.status !== "signed-in") return null;
 
     const unlocked = isUnlocked();
+    const icons = getUiSettings().sourceIcons ?? {};
     const enteProviders = unlocked
         ? getProviders().filter((provider) => provider.type === "ente")
         : [];
@@ -78,25 +101,53 @@ const DataSourcesPage: React.FC = () => {
             subtitle={t("aw_datasource_subtitle")}
             backTo={backTargetFor("/data-sources")}
         >
-            <AuthWorkersCard sx={{ p: 0, overflow: "hidden" }}>
+            <SyncAnimations />
+            {/* No `overflow: hidden` here: the editor below a row is taller than
+                the row itself, and clipping the card cut it off at the save button. */}
+            <AuthWorkersCard sx={{ p: 0 }}>
                 <DataSourceRow
                     source="kv"
                     name={status?.displayName || t("aw_datasource_kv_name")}
-                    status={
+                    sub={t("aw_datasource_mode_vault_note")}
+                    markSrc={sourceIconSrc(icons.kv)}
+                    iconId={icons.kv}
+                    summary={{
+                        state: status === undefined ? "failed" : "synced",
+                        count:
+                            status === undefined || !unlocked
+                                ? undefined
+                                : getEntries("kv").length,
+                        at: undefined,
+                    }}
+                    statusText={
                         status === undefined
                             ? t("aw_datasource_kv_unreachable")
                             : !status.initialized
                               ? t("aw_source_kv_uncreated")
                               : unlocked
-                                ? t("aw_datasource_kv_entries", {
-                                      count: getEntries("kv").length,
-                                  })
+                                ? undefined
                                 : t("aw_datasource_kv_locked")
                     }
-                    trailing={
-                        <Typography sx={trailingNoteSx}>
-                            {t("aw_datasource_mode_vault_note")}
-                        </Typography>
+                    onEdit={() => setEditingVault((open) => !open)}
+                    editor={
+                        editingVault && (
+                            <Box sx={{ pb: 1.25 }}>
+                                <DataSourceEdit
+                                    source="kv"
+                                    name={status?.displayName || t("aw_datasource_kv_name")}
+                                    iconId={icons.kv}
+                                    onDone={() => setEditingVault(false)}
+                                    onSaved={() => {
+                                        refresh();
+                                        setEditingVault(false);
+                                        setNotice({
+                                            tone: "ok",
+                                            text: t("aw_datasource_edit_saved"),
+                                        });
+                                    }}
+                                />
+                            </Box>
+                        )
                     }
                 />
                 {enteProviders.map((provider) => (
@@ -104,15 +155,18 @@ const DataSourcesPage: React.FC = () => {
                         key={provider.id}
                         id={provider.id}
                         name={provider.displayName || t("aw_source_ente")}
-                        note={provider.note}
+                        sub={provider.note || t("aw_datasource_ente_account")}
+                        markSrc={sourceIconSrc(icons[provider.id])}
+                        iconId={icons[provider.id]}
                         mode={sourceModeOf(provider)}
+                        lastSyncedAt={provider.lastSyncedAt}
                         onChange={refresh}
                         onNotice={setNotice}
                     />
                 ))}
                 {unlocked && !enteProviders.length && (
-                    <Stack sx={{ px: 2, py: 1.5 }}>
-                        <Typography sx={rowNoteSx}>
+                    <Stack sx={{ px: 2, py: 2 }}>
+                        <Typography sx={subLineSx}>
                             {t("aw_datasource_empty")}
                         </Typography>
                     </Stack>
@@ -139,7 +193,7 @@ const DataSourcesPage: React.FC = () => {
                     >
                         {t("aw_vault_unlock_submit")}
                     </FocusVisibleButton>
-                    <Typography sx={rowNoteSx}>
+                    <Typography sx={subLineSx}>
                         {t("aw_datasource_unlock_note")}
                     </Typography>
                 </Stack>
@@ -167,12 +221,24 @@ export default DataSourcesPage;
 
 interface DataSourceRowProps {
     source: "kv" | "ente";
+    /** The line that names the source. */
     name: string;
-    status: string;
-    note?: string;
+    /** The line under it: the account, or what the source stores. */
+    sub: string;
+    /** Chosen logo file, when the user picked one of the eight. */
+    markSrc?: string;
+    /** The stored id of that logo, so the editor opens on it. */
+    iconId?: string;
+    summary: SyncSummary;
+    /** Extra status line, used when the source itself is unreachable. */
+    statusText?: string;
     /** Right-hand control slot; identical width policy for every row. */
     trailing?: React.ReactNode;
-    /** Shown in place of the status line while the row is being edited. */
+    /**
+     * The editor for this row: shown under the row's controls, inside the same
+     * card. It sits in the row's own box, which is why the row keeps its height
+     * and the card grows instead.
+     */
     editor?: React.ReactNode;
     onEdit?: () => void;
 }
@@ -181,8 +247,10 @@ interface DataSourceRowProps {
 const DataSourceRow: React.FC<DataSourceRowProps> = ({
     source,
     name,
-    status,
-    note,
+    sub,
+    markSrc,
+    summary,
+    statusText,
     trailing,
     editor,
     onEdit,
@@ -191,7 +259,9 @@ const DataSourceRow: React.FC<DataSourceRowProps> = ({
         data-testid="source-row"
         sx={(theme) => ({
             px: 2,
-            minHeight: 64,
+            // Fixed: a row with a one-word name and a row with a wrapped one are
+            // the same height, and opening the editor grows the card, not the row.
+            minHeight: 72,
             justifyContent: "center",
             borderBottom: "1px solid",
             borderColor: "stroke.faint",
@@ -203,18 +273,16 @@ const DataSourceRow: React.FC<DataSourceRowProps> = ({
             direction="row"
             sx={{ gap: 1.5, alignItems: "center", minWidth: 0, py: 1.25 }}
         >
-            <DataSourceIcon source={source} />
-            <Stack sx={{ flex: 1, minWidth: 0, gap: 0.25 }}>
-                <Stack direction="row" sx={{ gap: 0.5, alignItems: "center" }}>
-                    <Typography noWrap sx={{ fontSize: 14.5, fontWeight: 700 }}>
-                        {name}
-                    </Typography>
-                    {note && <InfoHint text={note} />}
-                </Stack>
-                <Typography noWrap sx={rowNoteSx}>
-                    {status}
+            <DataSourceIcon source={source} markSrc={markSrc} />
+            <Stack sx={{ flex: 1, minWidth: 0, gap: "2px" }}>
+                <Typography noWrap sx={{ fontSize: 14.5, fontWeight: 700 }}>
+                    {name}
+                </Typography>
+                <Typography noWrap sx={subLineSx}>
+                    {statusText ?? sub}
                 </Typography>
             </Stack>
+            <SyncStatusBubble summary={summary} />
             {trailing}
             {onEdit && <DataSourceEditButton onClick={onEdit} />}
         </Stack>
@@ -222,53 +290,87 @@ const DataSourceRow: React.FC<DataSourceRowProps> = ({
     </Stack>
 );
 
-/** One bound Ente source: same row, plus its mode control and mirror action. */
+/** One bound Ente source: same row, plus its mode control and sync action. */
 const EnteRow: React.FC<{
     id: string;
     name: string;
-    note?: string;
+    sub: string;
+    markSrc?: string;
+    iconId?: string;
     mode: SourceMode;
+    lastSyncedAt?: number;
     onChange: () => void;
     onNotice: (notice: { tone: "ok" | "error"; text: string }) => void;
-}> = ({ id, name, note, mode, onChange, onNotice }) => {
+}> = ({
+    id,
+    name,
+    sub,
+    markSrc,
+    iconId,
+    mode,
+    lastSyncedAt,
+    onChange,
+    onNotice,
+}) => {
     const [editing, setEditing] = useState(false);
     const [busy, setBusy] = useState(false);
-    const [status, setStatus] = useState(() =>
-        mode === "display"
-            ? t("aw_datasource_mode_display_status")
-            : t("aw_datasource_mode_mirror_status"),
-    );
+    // What the row says before anything runs: the last run, if the source has
+    // one, which is what the record keeps across devices.
+    const [summary, setSummary] = useState<SyncSummary>(() => ({
+        state: "synced",
+        count: undefined,
+        at: lastSyncedAt,
+    }));
+
+    useEffect(() => {
+        setSummary((current) =>
+            current.state == "syncing"
+                ? current
+                : { ...current, at: lastSyncedAt ?? current.at },
+        );
+    }, [lastSyncedAt]);
 
     const changeMode = async (next: SourceMode) => {
         setBusy(true);
+        setSummary((current) => ({ ...current, state: "syncing" }));
         try {
             await setProviderMode(id, next);
             // Turning mirroring on copies the source's codes in immediately;
             // the mode is the instruction, so a user should not have to press a
             // second button to see it happen.
-            setStatus(
-                next === "display"
-                    ? t("aw_datasource_mode_display_status")
-                    : await mirrorAndDescribe(id),
-            );
+            const counts =
+                next === "mirror" ? await mirrorSourceIntoVault(id) : undefined;
+            setSummary({
+                state: "synced",
+                count: counts?.total,
+                at: Date.now(),
+            });
             onNotice({ tone: "ok", text: t("aw_datasource_mode_saved") });
             onChange();
         } catch (e) {
             log.error("Failed to change source mode", e);
+            setSummary((current) => ({ ...current, state: "failed" }));
             onNotice({ tone: "error", text: t("aw_datasource_mode_failed") });
         } finally {
             setBusy(false);
         }
     };
 
-    const mirrorNow = async () => {
+    const syncNow = async () => {
         setBusy(true);
+        setSummary((current) => ({ ...current, state: "syncing" }));
         try {
-            setStatus(await mirrorAndDescribe(id));
+            const counts = await mirrorSourceIntoVault(id);
+            setSummary({
+                state: "synced",
+                count: counts.total,
+                at: Date.now(),
+            });
             onNotice({ tone: "ok", text: t("aw_datasource_mirror_saved") });
             onChange();
         } catch (e) {
             log.error("Failed to mirror source", e);
+            setSummary((current) => ({ ...current, state: "failed" }));
             onNotice({ tone: "error", text: t("aw_datasource_mode_failed") });
         } finally {
             setBusy(false);
@@ -279,31 +381,45 @@ const EnteRow: React.FC<{
         <DataSourceRow
             source="ente"
             name={name}
-            note={note}
-            status={status}
+            sub={sub}
+            markSrc={markSrc}
+            iconId={iconId}
+            summary={summary}
             onEdit={() => setEditing((open) => !open)}
             trailing={
                 <Stack direction="row" sx={{ gap: 0.5, alignItems: "center" }}>
-                    {mode === "mirror" && (
-                        <FocusVisibleButton
-                            color="secondary"
-                            disabled={busy}
-                            onClick={() => void mirrorNow()}
-                            aria-label={t("aw_datasource_mirror_now")}
-                            title={t("aw_datasource_mirror_now")}
-                            sx={iconButtonSx}
-                        >
+                    <FocusVisibleButton
+                        color="secondary"
+                        disabled={busy}
+                        onClick={() => void syncNow()}
+                        aria-label={t("aw_datasource_mirror_now")}
+                        title={t("aw_datasource_mirror_now")}
+                        aria-busy={busy}
+                        sx={iconButtonSx}
+                    >
+                        {busy ? (
+                            <InlineSpinner size={15} />
+                        ) : (
                             <HugeiconsIcon
                                 icon={Refresh03Icon}
                                 size={15}
                                 strokeWidth={1.9}
                             />
-                        </FocusVisibleButton>
-                    )}
+                        )}
+                    </FocusVisibleButton>
                     <SourceModeSelect
                         value={mode}
                         disabled={busy}
                         onChange={(next) => void changeMode(next)}
+                    />
+                    <DataSourceUnbindButton
+                        disabled={busy}
+                        onClick={() =>
+                            onNotice({
+                                tone: "ok",
+                                text: t("aw_datasource_unbind_hint"),
+                            })
+                        }
                     />
                 </Stack>
             }
@@ -313,7 +429,7 @@ const EnteRow: React.FC<{
                         <DataSourceEdit
                             source="ente"
                             name={name}
-                            note={note}
+                            iconId={iconId}
                             onDone={() => setEditing(false)}
                             onSaved={() => {
                                 onChange();
@@ -330,23 +446,12 @@ const EnteRow: React.FC<{
     );
 };
 
-const mirrorAndDescribe = async (id: string) => {
-    const counts = await mirrorSourceIntoVault(id);
-    return t("aw_datasource_mirror_done", counts);
-};
-
-const rowNoteSx = {
+const subLineSx = {
     fontSize: 11.5,
     fontWeight: 500,
+    lineHeight: "16px",
     color: "text.muted",
-};
-
-const trailingNoteSx = {
-    ...rowNoteSx,
-    color: "text.faint",
-    whiteSpace: "nowrap",
-    display: { xs: "none", sm: "block" },
-};
+} as const;
 
 const primaryButtonSx = (theme: Theme) => ({
     minWidth: 0,
