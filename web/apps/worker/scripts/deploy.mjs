@@ -25,7 +25,9 @@ function wrangler(args, input) {
     if (result.status !== 0) throw new Error(`Wrangler ${args.slice(0, 2).join(" ")} failed`);
 }
 
-wrangler(["deploy", "--var", `ADMIN_USERNAME:${ADMIN_USERNAME || "alone"}`]);
+// Secrets first: the previous version keeps serving with them harmlessly,
+// so the login-gated version never goes live without its secrets.
 wrangler(["secret", "put", "ADMIN_PASSWORD_HASH"], encoded);
 wrangler(["secret", "put", "SESSION_SECRET"], SESSION_SECRET);
+wrangler(["deploy", "--var", `ADMIN_USERNAME:${ADMIN_USERNAME || "alone"}`]);
 console.log("Worker deployment and both secret updates succeeded");

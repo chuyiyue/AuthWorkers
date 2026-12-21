@@ -2,6 +2,9 @@ name: Auth Workers deploy
 
 on:
     workflow_dispatch:
+    push:
+        tags:
+            - "deploy-*"
 
 permissions:
     contents: read
@@ -14,6 +17,19 @@ jobs:
     deploy:
         runs-on: ubuntu-latest
         steps:
+            - name: Check required secrets are configured
+              env:
+                  HAS_ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD != '' }}
+                  HAS_SESSION_SECRET: ${{ secrets.SESSION_SECRET != '' }}
+                  HAS_CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+                  HAS_CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+              run: |
+                  missing=0
+                  for pair in "ADMIN_PASSWORD:$HAS_ADMIN_PASSWORD" "SESSION_SECRET:$HAS_SESSION_SECRET" "CLOUDFLARE_API_TOKEN:$HAS_CF_TOKEN" "CLOUDFLARE_ACCOUNT_ID:$HAS_CF_ACCOUNT"; do
+                      name=${pair%%:*}; present=${pair##*:}
+                      if [ "$present" != "true" ]; then echo "::warning::Repository secret $name is missing; skipping secret sync and aborting deploy so the login-gated version does not lock the site"; missing=1; fi
+                  done
+                  if [ "$missing" = "1" ]; then exit 1; fi
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   persist-credentials: false
