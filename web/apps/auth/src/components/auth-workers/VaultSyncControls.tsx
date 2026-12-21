@@ -48,6 +48,7 @@ const EnteSource: React.FC<{
 }> = ({ id, name, note, onChange }) => {
     const [state, setState] = useState<EnteRestoration>();
     const [result, setResult] = useState<SyncResult>();
+    const [restoring, setRestoring] = useState(true);
     const [busy, setBusy] = useState(false);
     const [failed, setFailed] = useState(false);
     const [editing, setEditing] = useState(false);
@@ -66,6 +67,9 @@ const EnteSource: React.FC<{
             })
             .catch(() => {
                 if (alive) setFailed(true);
+            })
+            .finally(() => {
+                if (alive) setRestoring(false);
             });
         return () => {
             alive = false;
@@ -80,11 +84,36 @@ const EnteSource: React.FC<{
             setState(await getEnteRestoration(id));
             onChange();
         } catch {
+            setState(await getEnteRestoration(id).catch(() => undefined));
             setFailed(true);
         } finally {
             setBusy(false);
         }
     };
+
+    const working = busy || restoring;
+    const failure = result?.failure;
+    const status = working
+        ? t("aw_vault_sync_running")
+        : state?.status === "expired" || state?.status === "revoked"
+          ? t("aw_vault_rebind")
+          : failed
+            ? t("aw_vault_sync_vault_error")
+            : failure?.kind === "http"
+              ? t("aw_vault_sync_http", { status: failure.status })
+              : failure?.kind === "network"
+                ? t("aw_vault_sync_network")
+                : failure?.kind === "decrypt" || state?.failure === "decrypt"
+                  ? t("aw_vault_sync_decrypt")
+                  : failure?.kind === "response"
+                    ? t("aw_vault_sync_response")
+                    : failure?.kind === "vault" || state?.status === "error"
+                      ? t("aw_vault_sync_vault_error")
+                      : result?.state === "complete"
+                        ? t("aw_vault_sync_complete", result.counts)
+                        : state?.status === "restored"
+                          ? t("aw_vault_session_restored")
+                          : t("aw_vault_rebind");
 
     return (
         <Stack
@@ -98,21 +127,12 @@ const EnteSource: React.FC<{
         >
             <Stack direction="row" sx={{ gap: 1, alignItems: "center" }}>
                 <DataSourceIcon source="ente" size="inline" />
-                <Typography>{name} · Ente Cloud</Typography>
+                <Typography sx={{ overflowWrap: "anywhere" }}>{name} · Ente Auth</Typography>
             </Stack>
             {note && <Typography>{note}</Typography>}
             <Typography role="status">
-                {failed || result?.state === "error"
-                    ? t("aw_vault_error_network")
-                    : busy
-                      ? t("aw_vault_sync_running")
-                      : state?.status === "expired" ||
-                          state?.status === "revoked"
-                        ? t("aw_vault_rebind")
-                        : state?.status === "restored"
-                          ? t("aw_vault_session_restored")
-                          : t("aw_vault_rebind")}
-                {result?.lastSyncAt &&
+                {status}
+                {!working && result?.lastSyncAt &&
                     ` · ${new Date(result.lastSyncAt).toLocaleString()}`}
             </Typography>
             <FormControlLabel
@@ -120,19 +140,27 @@ const EnteSource: React.FC<{
                 control={
                     <Checkbox
                         checked={state?.syncEnabled ?? true}
-                        disabled={busy || !state}
+                        disabled={working || !state}
                         onChange={(_, enabled) =>
                             void run(async () => {
                                 await setEnteSessionSyncEnabled(id, enabled);
-                                await restoreEnteSession(id);
+                                setResult((await restoreEnteSession(id)).syncResult);
                             })
                         }
                     />
                 }
             />
-            <Stack direction="row" sx={{ flexWrap: "wrap" }}>
+            <Stack
+                direction="row"
+                useFlexGap
+                sx={{
+                    gap: 1,
+                    flexWrap: "wrap",
+                    "& > button": { maxWidth: "100%", whiteSpace: "normal" },
+                }}
+            >
                 <Button
-                    disabled={busy}
+                    disabled={working}
                     onClick={() =>
                         void run(async () => {
                             const engine = await getRestoredEnteSync(id);
@@ -144,13 +172,13 @@ const EnteSource: React.FC<{
                         })
                     }
                 >
-                    {t("aw_vault_sync_now")}
+                    {working ? t("aw_vault_sync_running") : t("aw_vault_sync_now")}
                 </Button>
-                <Button disabled={busy} onClick={() => setEditing(!editing)}>
+                <Button disabled={working} onClick={() => setEditing(!editing)}>
                     {t("aw_datasource_edit_title")}
                 </Button>
                 <Button
-                    disabled={busy || state?.status !== "restored"}
+                    disabled={working || state?.status !== "restored"}
                     onClick={() => {
                         if (window.confirm(t("aw_vault_unbind")))
                             void run(async () => {
@@ -175,7 +203,7 @@ const EnteSource: React.FC<{
                         onChange={(event) => setNote(event.target.value)}
                     />
                     <Button
-                        disabled={busy || !draftName.trim()}
+                        disabled={working || !draftName.trim()}
                         onClick={() =>
                             void run(async () => {
                                 const original = getProviders().find(
@@ -200,7 +228,7 @@ const EnteSource: React.FC<{
                     {conflict.choices.map((choice) => (
                         <Button
                             key={choice}
-                            disabled={busy}
+                            disabled={working}
                             onClick={() =>
                                 void run(async () => {
                                     const engine =

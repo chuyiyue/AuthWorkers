@@ -1,5 +1,5 @@
 import { encryptMetadataJSON } from "ente-base/crypto";
-import { publicRequestHeaders } from "ente-base/http";
+import { HTTPError, publicRequestHeaders } from "ente-base/http";
 import { ensureString } from "ente-utils/ensure";
 import { authenticatorEntityDiff, getAuthenticatorKey } from "../../remote";
 import {
@@ -10,6 +10,7 @@ import {
     saveSyncEntry,
     updateProviderSyncStatus,
 } from "../vault/vault-session";
+import { EnteReadError } from "./failure";
 import { createSyncEngine, type EnteMutation, type EnteRecord } from "./engine";
 
 // All accounts share the unlocked vault's refresh and mutation session.
@@ -61,7 +62,7 @@ export function createVaultEnteSync(
                 if (key === null) return [];
                 const diff = await authenticatorEntityDiff(key, request);
                 if (diff.failedCount)
-                    throw new Error("Incomplete Ente entity diff");
+                    throw new EnteReadError({ kind: "decrypt" });
                 return [
                     ...diff.entities.map(({ id, updatedAt, data }) => ({
                         id,
@@ -76,7 +77,14 @@ export function createVaultEnteSync(
                 ];
             } catch (error) {
                 onReadError?.(error);
-                throw error;
+                signal.throwIfAborted();
+                if (error instanceof EnteReadError) throw error;
+                if (error instanceof HTTPError)
+                    throw new EnteReadError({
+                        kind: "http",
+                        status: error.res.status,
+                    });
+                throw new EnteReadError({ kind: "response" });
             }
         },
     });

@@ -222,7 +222,7 @@ export async function unlock(password = pendingPassword) {
                             id,
                             {
                                 status: "error",
-                                message: "无法恢复 Ente 会话，请重试。",
+                                failure: "vault",
                             },
                         ] as const;
                     }
