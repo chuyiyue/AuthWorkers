@@ -10,6 +10,9 @@ import { PASSWORD_ITERATIONS, base64, parsePasswordHash } from "./password";
 import { checkSession, readEpoch, bumpEpoch, sessionCookie } from "./session";
 import { forgetPassword, readAccount, rememberPassword } from "./auth-session";
 import { snapshotCapabilities } from "./capabilities";
+import { createMcpAdminHandler } from "./mcp-admin";
+import { createMcpHandler } from "./mcp";
+import { MCP_PATH } from "./mcp-store";
 import {
     API_VERSION,
     HTML_SECURITY_HEADERS,
@@ -134,6 +137,7 @@ const handleApi = async (
     app: Hono<{ Bindings: WorkerEnv }>,
     login: ReturnType<typeof createLogin>,
     vault: ReturnType<typeof createVaultHandler>,
+    mcpAdmin: ReturnType<typeof createMcpAdminHandler>,
     request: Request,
     env: WorkerEnv,
     ctx: ExecutionContext,
@@ -243,6 +247,27 @@ const handleApi = async (
         if (path === "/vault" || path.startsWith("/vault/")) {
             return vault(request, path, env.AUTH_KV, session, keySecrets(env));
         }
+
+        // The MCP settings API: same session and same-origin rules as the rest
+        // of the admin surface, and its own handler because it owns three KV
+        // keys the vault does not know about.
+        if (path === "/mcp" || path.startsWith("/mcp/")) {
+            const allowedMcp = ["GET", "PUT", "POST", "DELETE"];
+            if (!allowedMcp.includes(method)) {
+                const response = jsonResponse(
+                    methodNotAllowed(allowedMcp),
+                    405,
+                );
+                response.headers.set("Allow", allowedMcp.join(", "));
+                return response;
+            }
+            if (method !== "GET" && !sameOrigin(request))
+                return jsonResponse(
+                    failure("FORBIDDEN", "Same-origin request required"),
+                    403,
+                );
+            return mcpAdmin(request, path, env.AUTH_KV, keySecrets(env));
+        }
     }
 
     if (allowed && !allowed.includes(method)) {
@@ -315,6 +340,32 @@ const withAssetHeaders = (response: Response): Response => {
 };
 
 /**
+ * `POST /mcp`.
+ *
+ * Every response is `no-store` (the security headers are applied by the caller),
+ * carries the protocol revision, and is never cached by an intermediary if one
+ * is ever put in front. The body of a GET or DELETE is answered by the handler
+ * itself so the 405 keeps the MCP content type rather than this Worker's
+ * envelope.
+ */
+const handleMcpEndpoint = async (
+    mcp: ReturnType<typeof createMcpHandler>,
+    request: Request,
+    env: WorkerEnv,
+): Promise<Response> => {
+    if (!env?.AUTH_KV)
+        return jsonResponse(
+            failure("MCP_UNAVAILABLE", "MCP storage is not configured"),
+            503,
+        );
+    return mcp(request, {
+        kv: env.AUTH_KV,
+        secrets: keySecrets(env),
+        now: Date.now(),
+    });
+};
+
+/**
  * Builds the full request handler. `/api/*` never reaches the asset binding;
  * everything else is delegated to it so the static frontend can be served from
  * the same origin.
@@ -323,6 +374,8 @@ export const createWorker = () => {
     const api = createApiApp();
     const login = createLogin();
     const vault = createVaultHandler();
+    const mcpAdmin = createMcpAdminHandler();
+    const mcp = createMcpHandler();
 
     return {
         fetch: async (
@@ -332,7 +385,25 @@ export const createWorker = () => {
         ): Promise<Response> => {
             if (isApiRequest(request)) {
                 return withSecurityHeaders(
-                    await handleApi(api, login, vault, request, env, ctx),
+                    await handleApi(
+                        api,
+                        login,
+                        vault,
+                        mcpAdmin,
+                        request,
+                        env,
+                        ctx,
+                    ),
+                );
+            }
+
+            // MCP lives at the top level, not under `/api`: it is a protocol
+            // endpoint for other programs, not part of this app's API. It is
+            // intercepted before the asset binding, so no build artifact can
+            // ever answer it.
+            if (new URL(request.url).pathname === MCP_PATH) {
+                return withSecurityHeaders(
+                    await handleMcpEndpoint(mcp, request, env),
                 );
             }
 
