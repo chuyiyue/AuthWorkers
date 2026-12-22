@@ -1,6 +1,8 @@
 import { expect, test, vi } from "vitest";
 import {
+    capabilitiesOf,
     createSyncEngine,
+    enteCapabilities,
     type EnteRecord,
     type SyncPorts,
     type SyncRow,
@@ -85,36 +87,93 @@ function fixture(enabled = true) {
     return { ...engine, add, edit, remote, kv, ente, write };
 }
 
-test("creates, edits, trashes and restores in both directions", async () => {
+test("pulls and edits in both directions but never creates in Ente from a scan", async () => {
     const f = fixture();
     f.add();
     f.remote("incoming", "From Ente", true);
+    // Roye 19:21: a scan imports from Ente and writes nothing back. The pending
+    // KV row stays pending instead of being created upstream.
     expect((await f.syncNow()).log.map(({ action }) => action)).toEqual([
         "create",
         "import",
     ]);
+    expect(f.write).not.toHaveBeenCalled();
+    // Still pending and still unmapped: nothing was sent upstream.
+    expect(f.kv.get("local")?.entry.syncState).toBe("pending");
+    expect(f.kv.get("local")?.entry.enteEntityId).toBeUndefined();
     expect(
         [...f.kv.values()].find(
             ({ entry }) => entry.enteEntityId === "incoming",
         )?.entry.trashedAt,
     ).toEqual(expect.any(Number));
     f.edit({ issuer: "Local edit" });
-    expect((await f.syncNow()).log[0]?.action).toBe("update");
+    expect((await f.syncNow()).log[0]?.action).toBe("create");
     f.edit({ trashedAt: 3 });
-    expect((await f.syncNow()).log[0]?.action).toBe("trash");
+    expect((await f.syncNow()).log[0]?.action).toBe("create");
     f.edit({ trashedAt: null });
-    expect((await f.syncNow()).log[0]?.action).toBe("restore");
-    f.remote("exported", "Remote edit", true);
+    expect((await f.syncNow()).log[0]?.action).toBe("create");
+    expect(f.write).not.toHaveBeenCalled();
+    // The remote side still drives the KV side: an upstream edit is pulled.
+    const incoming = [...f.kv.values()].find(
+        ({ entry }) => entry.enteEntityId === "incoming",
+    )!.entry;
+    f.remote("incoming", "Remote edit", false);
+    const pulled = await f.syncNow();
+    expect(pulled.counts.updated + pulled.counts.added).toBeGreaterThan(0);
+    expect(f.kv.get(incoming.id)?.entry.issuer).toBe("Remote edit");
+    // The remote edit cleared the trash flag upstream, so the pulled row is live.
+    expect(f.kv.get(incoming.id)?.entry.trashedAt).toBeNull();
+    f.remote("incoming", "Remote restore");
     await f.syncNow();
-    expect(f.kv.get("local")?.entry.issuer).toBe("Remote edit");
-    expect(typeof f.kv.get("local")?.entry.trashedAt).toBe("number");
-    f.remote("exported", "Remote restore");
-    await f.syncNow();
-    expect(f.kv.get("local")?.entry).toMatchObject({
+    expect(f.kv.get(incoming.id)?.entry).toMatchObject({
         issuer: "Remote restore",
         trashedAt: null,
     });
-    expect((await f.syncNow()).log).toEqual([]);
+    expect(f.write).not.toHaveBeenCalled();
+});
+
+test("hard-stops every automatic write path, whatever flags the caller asks for", async () => {
+    // Pending KV row, a copy row the old code treated as the one writable row,
+    // and an Ente-origin row that must never write back to its own source.
+    const f = fixture();
+    f.add();
+    f.edit({ syncDestinationIds: ["fixture-source"] });
+    f.kv.set("copy", {
+        revision: 1,
+        entry: {
+            ...otp,
+            id: "copy",
+            sourceId: "fixture-source",
+            origin: "ente",
+            syncSourceEntry: "local",
+            syncTargetSourceId: "fixture-source",
+            syncWithEnte: true,
+            syncState: "pending",
+            updatedAt: 1,
+            createdAt: 1,
+        },
+    });
+    f.remote("originated", "Ente origin");
+    const first = await f.syncNow();
+    // The Ente row is imported, not pushed back; both KV rows stay pending.
+    expect(first.log.map(({ action, result }) => `${action}:${result}`)).toEqual(
+        ["create:pending", "create:pending", "import:applied"],
+    );
+    for (const id of ["local", "copy"]) {
+        expect(f.kv.get(id)?.entry.enteEntityId).toBeUndefined();
+        expect(f.kv.get(id)?.entry.syncState).toBe("pending");
+    }
+    expect(f.write).not.toHaveBeenCalled();
+    // A second and third scan must still not write.
+    await f.syncNow();
+    await f.syncNow();
+    expect(f.write).not.toHaveBeenCalled();
+    // Conflict resolutions reach the same gate: "keep-mine" cannot create.
+    expect(enteCapabilities).toEqual({ enteWrite: false, enteDelete: false });
+    expect(capabilitiesOf({ enteWrite: true, enteDelete: true })).toEqual({
+        enteWrite: false,
+        enteDelete: false,
+    });
 });
 
 test("gates writes and handles opt-out with explicit confirmation", async () => {
@@ -133,23 +192,37 @@ test("gates writes and handles opt-out with explicit confirmation", async () => 
     f.add(false);
     await f.syncNow();
     expect(f.write).not.toHaveBeenCalled();
+    // Opting a row in no longer reaches Ente from a scan.
     f.edit({ syncWithEnte: true });
     await f.syncNow();
-    f.edit({ syncWithEnte: false });
+    expect(f.write).not.toHaveBeenCalled();
+    // An Ente-linked row that is opted out asks the user what to do with the
+    // remote copy instead of detaching it on its own.
+    f.edit({ enteEntityId: "imported", syncWithEnte: false });
     expect((await f.syncNow()).detachConfirmations).toEqual(["local"]);
-    expect(f.write).toHaveBeenCalledTimes(1);
     f.edit({ enteDetach: "keep" });
     await f.syncNow();
-    expect(f.write).toHaveBeenCalledTimes(1);
+    expect(f.write).not.toHaveBeenCalled();
     f.edit({ enteDetach: "trash" });
     await f.syncNow();
-    expect(f.write.mock.lastCall?.[0].kind).toBe("trash");
+    // A detach would trash the remote row, so it waits for the user too.
+    expect(f.write).not.toHaveBeenCalled();
     expect(f.kv.get("local")?.entry.trashedAt).toBeUndefined();
+    expect(f.kv.get("local")?.entry.enteDetach).toBe("trash");
 });
 
 test("requires explicit resolution for concurrent edits and keeps both safely", async () => {
     const f = fixture();
     f.add();
+    const mapped = f.remote("exported", "Synthetic");
+    // A scan cannot create the mapping any more, so the fixture states the
+    // relation the old scan used to build: KV row `local` owns `exported`.
+    f.edit({
+        enteEntityId: mapped.id,
+        syncBase: { kvUpdatedAt: 1, kvRevision: 2, enteVersion: mapped.version },
+        lastSyncedAt: 1,
+        syncState: "synced",
+    });
     await f.syncNow();
     f.edit({ issuer: "Local edit" });
     f.remote("exported", "Remote edit");
@@ -160,7 +233,7 @@ test("requires explicit resolution for concurrent edits and keeps both safely", 
         conflict: { reason: "both-changed" },
     });
     expect(JSON.stringify(result)).not.toContain(otp.secret);
-    expect(f.write).toHaveBeenCalledTimes(1);
+    expect(f.write).not.toHaveBeenCalled();
     const resolved = await f.resolveConflict(
         result.conflictItems[0]!,
         "keep-both",
@@ -176,17 +249,31 @@ test("requires explicit resolution for concurrent edits and keeps both safely", 
     expect(
         exported && !exported.deleted && parseOtpAuthUri(exported.uri).issuer,
     ).toBe("Remote edit");
+    expect(f.write).not.toHaveBeenCalled();
 });
 
 test("retains a terminal Ente deletion in the KV trash", async () => {
     const f = fixture();
+    // A row that already synced: its base matches, so the upstream delete is
+    // not a local/remote conflict.
     f.add();
-    await f.syncNow();
-    f.ente.set("exported", { id: "exported", version: 9, deleted: true });
+    const mapped = f.remote("exported", "Synthetic");
+    f.edit({
+        enteEntityId: mapped.id,
+        syncBase: { kvUpdatedAt: 2, kvRevision: 2, enteVersion: mapped.version },
+        lastSyncedAt: 1,
+        syncState: "synced",
+    });
+    const before = f.ente.get("exported")!;
+    f.ente.set("exported", {
+        id: "exported",
+        version: "version" in before ? before.version + 1000 : 1000,
+        deleted: true,
+    });
     await f.syncNow();
     expect(f.kv.get("local")?.entry.enteTombstone).toBe(true);
     expect(typeof f.kv.get("local")?.entry.trashedAt).toBe("number");
-    expect(f.write).toHaveBeenCalledTimes(1);
+    expect(f.write).not.toHaveBeenCalled();
 });
 
 test("same OTP and entity ID can be imported from separate accounts", async () => {
@@ -245,12 +332,15 @@ test("old target requests confirmation and queues confirmed trash with flags off
     expect(f.kv.size).toBe(1);
 });
 
-test("a multi-target entry is written to every source it names", async () => {
+test("a multi-target entry is reported pending, not written to the sources it names", async () => {
     const f = fixture();
     f.add();
     f.edit({ syncTargetSourceIds: ["fixture-source", "second-source"] });
-    // The engine only acts on its own source, and still pushes here.
-    expect((await f.syncNow()).log[0]?.action).toBe("create");
+    const result = await f.syncNow();
+    expect(result.log[0]?.action).toBe("create");
+    expect(result.log[0]?.result).toBe("pending");
+    expect(f.write).not.toHaveBeenCalled();
+    expect(f.ente.size).toBe(0);
 });
 
 test("a mirrored copy is never pushed onward, so syncing cannot chain", async () => {
@@ -269,7 +359,7 @@ test("a mirrored copy is never pushed onward, so syncing cannot chain", async ()
     expect(f.ente.size).toBe(0);
 });
 
-test("a single legacy target still syncs when the list is absent", async () => {
+test("a single legacy target still counts as pending when the list is absent", async () => {
     const f = fixture();
     f.add();
     const { entry, revision } = f.kv.get("local")!;
@@ -277,7 +367,9 @@ test("a single legacy target still syncs when the list is absent", async () => {
         revision,
         entry: { ...entry, syncTargetSourceIds: undefined },
     });
-    expect((await f.syncNow()).log[0]?.action).toBe("create");
+    const result = await f.syncNow();
+    expect(result.log[0]).toMatchObject({ action: "create", result: "pending" });
+    expect(f.write).not.toHaveBeenCalled();
 });
 
 test("counts only applied Ente changes in the four result categories", async () => {
@@ -310,23 +402,20 @@ test("counts only applied Ente changes in the four result categories", async () 
     });
 });
 
-test("does not import a row that a local entry already sends to this source", async () => {
-    // The entry targets this account, so the account's copy of the same row is
-    // the destination of that entry. Importing it again would create a second
-    // row pointing back at the first: a nested copy.
+test("a pending copy target is never created upstream by a scan", async () => {
+    // The old code created the row in Ente here, which is how one KV entry
+    // became several remote entities when an ack was slow or lost. A scan now
+    // leaves the row pending and the remote account untouched.
     const f = fixture();
     f.add();
     f.edit({ syncDestinationIds: ["fixture-source"] });
     const result = await f.syncNow();
-    expect(f.write).toHaveBeenCalledTimes(1);
-    const created = f.write.mock.lastCall?.[0];
-    expect(created?.kind).toBe("create");
-    const mapped = [...f.kv.values()].filter(
-        ({ entry }) => entry.enteEntityId === "exported",
-    );
-    expect(mapped).toHaveLength(1);
+    expect(f.write).not.toHaveBeenCalled();
+    expect(f.ente.size).toBe(0);
     expect(result.counts.added).toBe(0);
-    // A second run must not add a copy either.
+    expect(f.kv.get("local")?.entry.syncState).toBe("pending");
     await f.syncNow();
+    await f.syncNow();
+    expect(f.ente.size).toBe(0);
     expect(f.kv.size).toBe(1);
 });

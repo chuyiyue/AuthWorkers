@@ -36,7 +36,7 @@ export interface SyncPorts {
     mayWrite?(entry: VaultEntry): boolean;
 }
 
-export const enteCapabilities = Object.freeze({
+export const enteCapabilities: Readonly<SyncCapabilities> = Object.freeze({
     enteWrite: false,
     enteDelete: false,
 });
@@ -44,6 +44,26 @@ export interface SyncCapabilities {
     enteWrite: boolean;
     enteDelete: boolean;
 }
+
+/**
+ * The one write capability a scan may use: none.
+ *
+ * Roye 2026-12-22 19:21: a scan (`syncNow`, a restore, a pull) only reads Ente
+ * and writes KV. Writing back is a single-entry action the user takes on one
+ * code, and the engine that scans has no way to know which row that is — so it
+ * never writes, whatever flags its caller passes.
+ */
+export const scanCapabilities: SyncCapabilities = Object.freeze({
+    enteWrite: false,
+    enteDelete: false,
+});
+
+export const capabilitiesOf = (
+    capabilities: SyncCapabilities = enteCapabilities,
+): SyncCapabilities =>
+    capabilities.enteWrite || capabilities.enteDelete
+        ? scanCapabilities
+        : capabilities;
 export type ConflictChoice = "keep-kv" | "keep-ente" | "keep-both";
 export interface SyncConflict {
     id: string;
@@ -123,6 +143,8 @@ export function createSyncEngine(
     capabilities: SyncCapabilities = enteCapabilities,
 ) {
     const { sourceId } = ports;
+    // A scan never pushes, so a caller that asks for write flags gets none.
+    capabilities = capabilitiesOf(capabilities);
     let status: SyncStatus = {
         state: "idle",
         pending: 0,

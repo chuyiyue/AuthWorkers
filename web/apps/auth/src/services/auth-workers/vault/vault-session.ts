@@ -297,13 +297,26 @@ export function saveSettings(patch: Partial<UiSettings>) {
 
 function listEntries(trashed: boolean, sourceId?: string) {
     if (!active) return [];
-    const live = [...active.liveEntries.values()].flat();
-    return [
-        ...getSyncEntries().map(({ entry }) => entry),
-        ...structuredClone(live),
-    ]
+    const vault = active;
+    const live = [...vault.liveEntries.values()].flat();
+    return [...getSyncEntries().map(({ entry }) => entry), ...live]
+        .map((entry) => {
+            // A display-only source is shown from memory and never from a KV
+            // row. A name set while the source mirrored, or while it was still
+            // bound to another account, must not surface here.
+            const provider = vault.providers.get(entry.sourceId);
+            if (sourceModeOf(provider) !== "display") return entry;
+            const { issuer, account, type } = entry;
+            return {
+                ...structuredClone(entry),
+                issuer,
+                account,
+                type,
+                displayOnly: true,
+            };
+        })
         .filter((entry) => {
-            const provider = active?.providers.get(entry.sourceId);
+            const provider = vault.providers.get(entry.sourceId);
             return (
                 entry.displayOnly ||
                 sourceModeOf(provider) === "mirror" ||

@@ -12,6 +12,7 @@ import {
     addEntry,
     confirmEnteTargetChange,
     getEntries,
+    getSyncEntries,
     getTrashedEntries,
     getVaultBackup,
     isUnlocked,
@@ -285,4 +286,74 @@ test("loads source partitions and preserves source when changing the sync target
             },
         ],
     });
+});
+
+test("a display-only source shows its codes without ever counting as KV rows", async () => {
+    // Roye 19:21 rule 2: display means show only. The codes reach the screen
+    // through `replaceLiveEntries`, which is memory, and the export/KV backup
+    // must not count them.
+    const { replaceLiveEntries } = await import(
+        "../src/services/auth-workers/vault/vault-session"
+    );
+    const key = newVaultKey();
+    const envelope = await createVaultEnvelope(key);
+    const handed = btoa(String.fromCharCode(...key));
+    key.fill(0);
+    const sourceId = crypto.randomUUID();
+    const respond = (data: unknown) =>
+        Promise.resolve(Response.json({ success: true, data }));
+    const fetch = vi.fn<typeof globalThis.fetch>((url, init) => {
+        if (url === "api/v1/vault/key")
+            return respond({ vaultId: envelope.vaultId, key: handed });
+        if (url === "api/v1/vault")
+            return respond({
+                providers: [
+                    {
+                        id: sourceId,
+                        type: "ente",
+                        displayName: "Display",
+                        mode: "display",
+                    },
+                ],
+                envelope,
+                index: { vaultRevision: 0, entries: [] },
+                vaultRevision: 0,
+            });
+        if (url === `api/v1/vault?sourceId=${sourceId}`)
+            return respond({
+                envelope,
+                index: { vaultRevision: 0, entries: [] },
+                vaultRevision: 0,
+            });
+        throw new Error(`Unexpected vault request ${url} with ${init?.method}`);
+    });
+    vi.stubGlobal("fetch", fetch);
+    await unlock();
+
+    expect(getEntries(sourceId)).toEqual([]);
+    replaceLiveEntries(sourceId, [
+        {
+            ...otp,
+            secret: "MY======",
+            id: "live-1",
+            sourceId,
+            origin: "ente",
+            displayOnly: true,
+            syncWithEnte: false,
+            syncState: "local-only",
+            createdAt: 1,
+            updatedAt: 1,
+        },
+    ]);
+    expect(getEntries(sourceId)).toMatchObject([
+        { id: "live-1", displayOnly: true },
+    ]);
+    // Memory only: nothing was written, and the KV backup does not count it.
+    expect(
+        fetch.mock.calls.filter(
+            ([, init]) => (init?.method ?? "GET") !== "GET",
+        ),
+    ).toEqual([]);
+    expect(getSyncEntries()).toEqual([]);
+    expect(getVaultBackup().entries).toEqual([]);
 });
