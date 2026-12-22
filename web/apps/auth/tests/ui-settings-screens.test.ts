@@ -60,10 +60,16 @@ test("no screen or string offers a vault password, a PIN or a lock again", () =>
                 Object.keys(locale).filter((entry) => entry.startsWith(key)),
             ).toEqual([]);
     }
-    // The vault's two remaining prompts are its own: creating one, and the
-    // one-time migration of a vault that predates the change.
+    // Creating a vault is not a screen or a string any more: the deployment has
+    // one vault and the first visit initializes it. Only the one-time migration
+    // of an older vault, and an unreadable key, still have copy.
+    expect(
+        Object.keys(vaultEnUS).filter((entry) =>
+            entry.startsWith("aw_vault_init_"),
+        ),
+    ).toEqual([]);
     expect(vaultEnUS).toMatchObject({
-        aw_vault_init_title: expect.any(String),
+        aw_vault_prepare_failed_title: expect.any(String),
         aw_vault_migrate_title: expect.any(String),
         aw_vault_unreadable_title: expect.any(String),
     });
@@ -88,15 +94,17 @@ test("the vault screen has no lock control and asks for nothing on a plain open"
     expect(page).not.toContain("onLock");
     expect(page).not.toMatch(/\bpinMode\b|unlockWithPin|setPin\b/);
     expect(page).not.toContain("visibilitychange");
-    // The four states the screen can be in, and only those.
-    for (const state of ["loading", "uninitialized", "migration", "unreadable"])
+    // The states the screen can be in, and only those. There is no
+    // "uninitialized" screen: a missing vault is initialized on the way in.
+    for (const state of ["loading", "migration", "unreadable", "failed"])
         expect(page).toContain(state);
+    expect(page).not.toContain("VaultNotInitialized");
+    expect(page).not.toContain('"uninitialized"');
     const unlock = read("components/auth-workers/VaultUnlock.tsx");
-    // One button for a first run: no password field on the create screen.
-    const create = unlock.slice(unlock.indexOf("VaultNotInitialized"));
-    expect(create.slice(0, create.indexOf("VaultMigration"))).not.toContain(
-        "type=\"password\"",
-    );
+    // No creation screen at all: no component and no "create" button.
+    expect(unlock).not.toContain("VaultNotInitialized");
+    expect(unlock).not.toContain("createVaultNow");
+    expect(unlock).not.toContain("aw_vault_init");
     // The migration is the only password field left, and it says "once".
     expect(unlock).toContain("type=\"password\"");
     expect(vaultEnUS.aw_vault_migrate_title).toMatch(/once/i);
@@ -141,17 +149,20 @@ test("settings is one flat list, and the menu keeps only settings and sign-out",
     expect(page).toContain("router.query.panel");
 });
 
-test("the guide offers to open a vault that exists, and the create screen is the only place that creates one", () => {
+test("the guide has no create-or-open-vault step, and the vault screen initializes by itself", () => {
     const guide = read("components/auth-workers/OnboardingPage.tsx");
-    // The guide is the screen an old link lands on. It may not mention creating a
-    // vault: a vault that exists is opened from here, and one that does not is
-    // created on the code list, where the status is actually known.
+    // The guide is the screen an old link lands on. Signing in already opens the
+    // one vault, so the guide may not offer a vault step at all.
     expect(guide).not.toContain("aw_vault_init");
-    expect(guide).toContain("aw_onboarding_open_vault");
-    expect(guide).toContain('router.push("/vault")');
-    // Creating one is offered exactly once, from the code list's own status.
+    expect(guide).not.toContain("aw_onboarding_open_vault");
+    expect(guide).not.toContain("aw_entry_kv_");
+    expect(guide).not.toContain('router.push("/vault")');
+    // A missing vault is filled in on the way to the list, not by a button.
     const page = read("components/auth-workers/VaultPage.tsx");
-    expect(page).toContain("prepareVault");
-    expect(page).toContain('"missing"');
-    expect(page).toContain("VaultNotInitialized");
+    expect(page).toContain("ensureVaultReady");
+    expect(page).not.toContain("VaultNotInitialized");
+    const session = read("services/auth-workers/vault/ui-session.ts");
+    expect(session).toContain("ensureVaultReady");
+    expect(session).toContain("createVault()");
+    expect(session).not.toContain("createVaultNow");
 });

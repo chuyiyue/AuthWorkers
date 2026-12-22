@@ -8,7 +8,6 @@ export const zhTW = {
     aw_nav_codes: "驗證碼",
     aw_onboarding_title: "使用引導",
     aw_onboarding_subtitle: "驗證碼的來源",
-    aw_onboarding_open_vault: "開啟保險庫",
     aw_onboarding_footnote: "本頁僅為引導，登入後直接進入驗證碼列表",
     aw_app_description: "自架驗證碼與資料來源管理",
     aw_username: "使用者名稱",
@@ -67,8 +66,6 @@ export const zhTW = {
     aw_entry_ente_hint:
         "登入流程使用 Ente Auth 原版頁面，隨後驗證碼讀取到本保險庫",
 
-    aw_entry_kv_title: "保險庫",
-    aw_entry_kv_body: "驗證碼存放於本部署自有的保險庫中",
     aw_entry_restore_title: "還原備份",
     aw_entry_restore_body: "從加密備份檔還原驗證碼",
     aw_settings_vault_body: "驗證碼加密後存放於本部署",
@@ -95,7 +92,9 @@ export const zhTW = {
     aw_about_license: "授權條款",
     aw_about_colophon_title: "版權",
     aw_about_derivative_notice: "基於 Ente Auth 修改，依 AGPL-3.0 用於自架",
-    aw_about_no_telemetry: "無第三方統計，無遠端帳號圖示查詢",
+    aw_about_icon_source:
+        "項目圖示先用內建圖示庫，匹配不到時依 issuer 名稱或網域遠端查詢，絕不攜帶帳號資訊",
+    aw_about_no_telemetry: "無第三方統計，不向任何地方傳送帳號資訊",
     aw_datasource_title: "資料來源",
     aw_datasource_ente_name: "Ente Auth",
     aw_datasource_ente_kind: "唯讀綁定",

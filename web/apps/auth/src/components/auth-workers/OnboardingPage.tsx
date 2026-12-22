@@ -56,14 +56,6 @@ const OnboardingPage: React.FC = () => {
             </Stack>
 
             <GuideRow
-                source="kv"
-                title={t("aw_entry_kv_title")}
-                body={t("aw_entry_kv_body")}
-                action={t("aw_onboarding_open_vault")}
-                onClick={() => void router.push("/vault")}
-            />
-
-            <GuideRow
                 source="ente"
                 title={t("aw_entry_ente_title")}
                 body={t("aw_entry_ente_body")}

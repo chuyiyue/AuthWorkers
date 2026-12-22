@@ -55,6 +55,8 @@ export const vaultEnUS = {
     aw_datasource_mirror_done:
         "{{total}} codes read, {{added}} added, {{updated}} updated, {{trashed}} moved to trash",
     aw_datasource_empty: "No Ente source bound yet",
+    aw_datasource_session_sync_hint:
+        "Keeps this account’s Ente session synced here; the account and its codes stay on Ente",
     aw_datasource_unlock_note: "Unlock the vault to read your data sources",
     aw_datasource_kv_unreachable: "Couldn’t read the vault status",
     aw_vault_shared_code: "one code in both",
@@ -176,16 +178,11 @@ export const vaultEnUS = {
     aw_vault_empty_footnote:
         "Codes are encrypted before they leave this browser and stored in this deployment’s vault",
 
-    // First run and the one-time migration
-    aw_vault_init_title: "Create the vault",
-    aw_vault_init_body:
-        "Signing in opens the vault, so there is no vault password to choose and nothing to remember",
-    aw_vault_init_hint:
-        "The vault's key is generated here and kept with your account; a signed-in tab opens it on every device",
-    aw_vault_init_submit: "Create vault",
-    aw_vault_init_submitting: "Creating",
-    aw_vault_create_conflict:
-        "The vault changed elsewhere, reload the page",
+    // First-run initialization and the one-time migration
+    aw_vault_prepare_failed_title: "Couldn’t open the vault",
+    aw_vault_prepare_failed_body:
+        "The first visit could not finish initializing this deployment’s vault, try again",
+    aw_retry: "Try again",
     aw_vault_migrate_title: "Unlock this vault once",
     aw_vault_migrate_body:
         "This vault was created with a vault password, which is asked for one last time to move it to your account. Your codes are not re-encrypted and nothing is lost",
@@ -248,13 +245,8 @@ export const vaultEnUS = {
     aw_sync_count_synced: "{{count}} codes",
     aw_sync_time_synced: "{{time}}",
     aw_sync_time_failed: "{{time}}",
-    aw_source_kv_uncreated: "Not created yet",
     aw_datasource_kv_locked: "Locked, unlock on the vault screen",
-    aw_datasource_kv_not_created:
-        "Create it from the vault screen and it starts holding your codes",
     aw_datasource_kv_entries: "{{count}} codes",
-    aw_datasource_add_kv_body:
-        "The vault is already created and holds your own codes",
     aw_export_subtitle:
         "Exports read the vault and the bound Ente source, and are not available yet",
     aw_grid_empty_start: "Add the first code from the vault screen",
@@ -304,6 +296,8 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_datasource_mirror_done:
         "读取 {{total}} 条，新增 {{added}} 条，更新 {{updated}} 条，移到回收站 {{trashed}} 条",
     aw_datasource_empty: "还没有绑定 Ente 数据源",
+    aw_datasource_session_sync_hint:
+        "让这个账号的 Ente 会话在本部署保持同步；账号与验证码仍留在 Ente",
     aw_datasource_unlock_note: "解锁保险库后才能读取数据源",
     aw_datasource_kv_unreachable: "无法读取保险库状态",
     aw_vault_shared_code: "两个来源同一码",
@@ -413,15 +407,11 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_vault_empty_footnote:
         "验证码在离开浏览器前已加密，存放在本部署的保险库中",
 
-    // First run and the one-time migration
-    aw_vault_init_title: "创建保险库",
-    aw_vault_init_body:
-        "登录后即可打开保险库，不用另设保险库密码，也没有需要记住的东西",
-    aw_vault_init_hint:
-        "保险库密钥在本机生成并随账号保存，登录后在任意设备都能直接打开",
-    aw_vault_init_submit: "创建保险库",
-    aw_vault_init_submitting: "正在创建",
-    aw_vault_create_conflict: "保险库已在别处变化，刷新页面",
+    // First-run initialization and the one-time migration
+    aw_vault_prepare_failed_title: "打不开保险库",
+    aw_vault_prepare_failed_body:
+        "首次访问未能完成本部署保险库的初始化，请重试",
+    aw_retry: "重试",
     aw_vault_migrate_title: "最后解锁一次",
     aw_vault_migrate_body:
         "这个保险库当初设了保险库密码，需要再输入一次把它搬到账号下。验证码不会重新加密，也不会丢",
@@ -479,11 +469,8 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_sync_count_synced: "{{count}} 条",
     aw_sync_time_synced: "{{time}}",
     aw_sync_time_failed: "{{time}}",
-    aw_source_kv_uncreated: "尚未创建",
     aw_datasource_kv_locked: "已锁定，请在保险库页面解锁",
-    aw_datasource_kv_not_created: "在保险库页面创建后，即用于存放你的验证码",
     aw_datasource_kv_entries: "{{count}} 条验证码",
-    aw_datasource_add_kv_body: "保险库已创建，并存放你自己的验证码",
     aw_export_subtitle: "导出会读取保险库与已绑定的 Ente 数据源，暂未开放",
     aw_grid_empty_start: "在保险库页面添加第一个验证码",
     aw_grid_vault_note: "保险库里的验证码在这里编辑，不需要去别的应用",
@@ -530,6 +517,8 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_datasource_mirror_done:
         "讀取 {{total}} 組，新增 {{added}} 組，更新 {{updated}} 組，移到回收筒 {{trashed}} 組",
     aw_datasource_empty: "還沒有綁定 Ente 資料來源",
+    aw_datasource_session_sync_hint:
+        "讓這個帳號的 Ente 工作階段在本部署保持同步；帳號與驗證碼仍留在 Ente",
     aw_datasource_unlock_note: "解鎖保險庫後才能讀取資料來源",
     aw_datasource_kv_unreachable: "無法讀取保險庫狀態",
     aw_vault_shared_code: "兩個來源同一組碼",
@@ -638,15 +627,11 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_vault_empty_body: "用金鑰或 otpauth:// 連結新增第一組",
     aw_vault_empty_footnote: "驗證碼在離開瀏覽器前已加密，存放於本部署的保險庫",
 
-    // First run and the one-time migration
-    aw_vault_init_title: "建立保險庫",
-    aw_vault_init_body:
-        "登入後即可打開保險庫，不用另設保險庫密碼，也沒有需要記住的東西",
-    aw_vault_init_hint:
-        "保險庫金鑰在本機產生並隨帳號保存，登入後在任意裝置都能直接打開",
-    aw_vault_init_submit: "建立保險庫",
-    aw_vault_init_submitting: "正在建立",
-    aw_vault_create_conflict: "保險庫已在別處變動，重新整理頁面",
+    // First-run initialization and the one-time migration
+    aw_vault_prepare_failed_title: "打不開保險庫",
+    aw_vault_prepare_failed_body:
+        "首次造訪未能完成本部署保險庫的初始化，請重試",
+    aw_retry: "重試",
     aw_vault_migrate_title: "最後解鎖一次",
     aw_vault_migrate_body:
         "這個保險庫當初設了保險庫密碼，需要再輸入一次把它搬到帳號下。驗證碼不會重新加密，也不會遺失",
@@ -704,11 +689,8 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_sync_count_synced: "{{count}} 組",
     aw_sync_time_synced: "{{time}}",
     aw_sync_time_failed: "{{time}}",
-    aw_source_kv_uncreated: "尚未建立",
     aw_datasource_kv_locked: "已鎖定，請在保險庫頁面解鎖",
-    aw_datasource_kv_not_created: "在保險庫頁面建立後，即用於存放你的驗證碼",
     aw_datasource_kv_entries: "{{count}} 組驗證碼",
-    aw_datasource_add_kv_body: "保險庫已建立，並存放你自己的驗證碼",
     aw_export_subtitle: "匯出會讀取保險庫與已綁定的 Ente 資料來源，暫未開放",
     aw_grid_empty_start: "在保險庫頁面新增第一組驗證碼",
     aw_grid_vault_note: "保險庫裡的驗證碼在這裡編輯，不需要到別的應用程式",

@@ -47,50 +47,50 @@ const SettingsPage: React.FC = () => {
 
     if (state.status != "signed-in") return <></>;
 
+    // One line per destination. The explanation that used to be a second line
+    // under every title is in the ⓘ beside it, so the list is a list rather
+    // than a page of paragraphs.
     const destinations: {
         href: string;
         icon: typeof ShieldKeyIcon;
         title: string;
-        body: string;
-        hint?: string;
+        hint: string;
     }[] = [
         {
             href: "/vault",
             icon: ShieldKeyIcon,
             title: t("aw_vault_codes_tab"),
-            body: t("aw_settings_vault_body"),
-            hint: t("aw_settings_vault_hint"),
+            hint: `${t("aw_settings_vault_body")} · ${t("aw_settings_vault_hint")}`,
         },
         {
             href: "/vault?panel=trash",
             icon: Delete02Icon,
             title: t("aw_vault_trash"),
-            body: t("aw_settings_trash_body"),
+            hint: t("aw_settings_trash_body"),
         },
         {
             href: "/vault?panel=sync",
             icon: Refresh03Icon,
             title: t("aw_vault_sync_now"),
-            body: t("aw_settings_sync_body"),
+            hint: t("aw_settings_sync_body"),
         },
         {
             href: "/data-sources",
             icon: DatabaseIcon,
             title: t("aw_datasource_title"),
-            body: t("aw_settings_datasources_body"),
+            hint: t("aw_settings_datasources_body"),
         },
         {
             href: "/export",
             icon: FileDownloadIcon,
             title: t("aw_export_title"),
-            body: t("aw_settings_export_body"),
-            hint: t("aw_settings_export_hint"),
+            hint: `${t("aw_settings_export_body")} · ${t("aw_settings_export_hint")}`,
         },
         {
             href: "/about",
             icon: InformationCircleIcon,
             title: t("aw_about_title"),
-            body: t("aw_settings_about_body"),
+            hint: t("aw_settings_about_body"),
         },
     ];
 
@@ -102,7 +102,7 @@ const SettingsPage: React.FC = () => {
             <AuthWorkersCard sx={{ p: 0, overflow: "hidden" }}>
                 <Stack
                     direction="row"
-                    sx={{ gap: 1.5, alignItems: "center", px: 2, py: 1.75 }}
+                    sx={{ gap: 1.5, alignItems: "center", px: 2, py: 1.25 }}
                 >
                     <BrandLogo size={28} />
                     <Stack sx={{ flex: 1, minWidth: 0, gap: 0.25 }}>
@@ -194,31 +194,22 @@ const SettingsPage: React.FC = () => {
                                     strokeWidth={1.8}
                                 />
                             </Stack>
-                            <Stack sx={{ flex: 1, minWidth: 0, gap: 0.25 }}>
-                                <Stack
-                                    direction="row"
-                                    sx={{ gap: 0.5, alignItems: "center" }}
-                                >
-                                    <Typography
-                                        sx={{ fontSize: 14, fontWeight: 600 }}
-                                    >
-                                        {destination.title}
-                                    </Typography>
-                                    {destination.hint && (
-                                        <InfoHint text={destination.hint} />
-                                    )}
-                                </Stack>
+                            <Stack
+                                direction="row"
+                                sx={{
+                                    flex: 1,
+                                    minWidth: 0,
+                                    gap: 0.5,
+                                    alignItems: "center",
+                                }}
+                            >
                                 <Typography
-                                    sx={{
-                                        fontSize: 12,
-                                        fontWeight: 500,
-                                        lineHeight: "18px",
-                                        color: "text.muted",
-                                        textWrap: "pretty",
-                                    }}
+                                    noWrap
+                                    sx={{ fontSize: 14, fontWeight: 600 }}
                                 >
-                                    {destination.body}
+                                    {destination.title}
                                 </Typography>
+                                <InfoHint text={destination.hint} />
                             </Stack>
                             <Stack
                                 sx={{
@@ -241,7 +232,6 @@ const SettingsPage: React.FC = () => {
             <AuthWorkersCard>
                 <SettingsRow
                     title={t("aw_onboarding_title")}
-                    description={t("aw_settings_guide_body")}
                     end={
                         <FocusVisibleButton
                             color="secondary"
@@ -284,11 +274,12 @@ const SettingsPage: React.FC = () => {
 const rowSx = (theme: import("@mui/material").Theme) => ({
     minWidth: 0,
     width: "100%",
+    minHeight: 46,
     justifyContent: "flex-start",
     alignItems: "center",
     gap: 1.5,
     px: 2,
-    py: 1.5,
+    py: 1,
     borderRadius: 0,
     textAlign: "left",
     textTransform: "none",

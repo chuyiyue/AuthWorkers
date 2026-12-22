@@ -44,15 +44,38 @@ export { prepareVault };
 
 export type { CreateVaultFailure, MigrationFailure };
 
-/** Creates an empty vault, with no password to choose or remember. */
-export async function createVaultNow(): Promise<
-    { ok: true } | { ok: false; failure: CreateVaultFailure }
-> {
+/** What a screen needs to know before it can show codes. */
+export type VaultReadiness =
+    | { status: "ok" }
+    | { status: "migration" }
+    | { status: "unreadable" }
+    | { status: "failed"; failure: CreateVaultFailure };
+
+/**
+ * The vault this signed-in account uses, created on the way in if there is none.
+ *
+ * A single-user deployment has exactly one vault. Asking its owner to "create"
+ * it put a setup step between the sign-in and the codes, so the first visit now
+ * initializes it silently: `prepareVault` says there is none, and this call
+ * files one under the session before the list renders. Existing vaults are
+ * untouched; the one-time migration still returns `migration` so the vault
+ * screen can ask for its old password.
+ */
+export async function ensureVaultReady(): Promise<VaultReadiness> {
+    const prepared = await prepareVault();
+    if (prepared.status !== "missing")
+        return prepared.status === "ok"
+            ? { status: "ok" }
+            : { status: prepared.status };
+
     try {
-        return await createVault();
+        const created = await createVault();
+        return created.ok
+            ? { status: "ok" }
+            : { status: "failed", failure: created.failure };
     } catch (error) {
         return {
-            ok: false,
+            status: "failed",
             failure:
                 error instanceof VaultApiError && error.status === 401
                     ? "network"

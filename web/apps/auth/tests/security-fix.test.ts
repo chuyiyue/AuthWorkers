@@ -292,6 +292,25 @@ test("first run: a new vault needs no password and opens on the same visit", asy
     vault.endSession();
 });
 
+test("the first visit initializes the one vault without a setup screen", async () => {
+    const state = newState();
+    vi.stubGlobal("fetch", vi.fn(fakeWorker(state)));
+    const ui = await import(
+        "../src/services/auth-workers/vault/ui-session"
+    );
+
+    // `ensureVaultReady` is what the code list calls on first paint. A missing
+    // vault is filled in on the way, with no button and no password.
+    await expect(ui.ensureVaultReady()).resolves.toEqual({ status: "ok" });
+    expect(ui.isUnlocked()).toBe(true);
+    expect(state.vault).toBeDefined();
+
+    // A later visit is a plain open: nothing is created twice.
+    await expect(ui.ensureVaultReady()).resolves.toEqual({ status: "ok" });
+    expect(state.calls.filter((call) => call === "POST /key")).toHaveLength(1);
+    ui.lock();
+});
+
 /* -------------------------------------------------------------------------- */
 /* SEC-12                                                                     */
 /* -------------------------------------------------------------------------- */

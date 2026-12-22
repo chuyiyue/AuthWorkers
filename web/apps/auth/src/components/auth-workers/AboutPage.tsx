@@ -106,6 +106,18 @@ const AboutPage: React.FC = () => (
                 </Typography>
                 <Typography
                     component="p"
+                    sx={{
+                        m: 0,
+                        fontSize: 11.5,
+                        fontWeight: 500,
+                        lineHeight: "17px",
+                        color: "text.muted",
+                    }}
+                >
+                    {t("aw_about_icon_source")}
+                </Typography>
+                <Typography
+                    component="p"
                     sx={{ m: 0, fontSize: 11.5, color: "text.faint" }}
                 >
                     {t("aw_about_no_telemetry")}

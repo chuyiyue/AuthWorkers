@@ -120,7 +120,9 @@ const sources = [
     {
         id: sourceA,
         type: "ente" as const,
-        displayName: "Ente Auth",
+        // The binding writes the account's email here; the list draws it under
+        // the source's name. Synthetic, like everything else in this file.
+        displayName: "demo.user@example.com",
         mode: "mirror" as const,
         syncStatus: "complete" as const,
         lastSyncedAt: t0 + 60 * 60 * 1000,
@@ -128,7 +130,7 @@ const sources = [
     {
         id: sourceB,
         type: "ente" as const,
-        displayName: "Ente Auth",
+        displayName: "ops.user@example.com",
         mode: "display" as const,
         syncStatus: "idle" as const,
     },
@@ -435,75 +437,3 @@ export const installLegacyVaultDemo = async () => {
 
 export const demoVaultPassword = masterKey;
 
-/**
- * The ordinary signed-in page with no vault under it, for the first-run capture.
- *
- * `GET /vault/key` answers 404 and the status says `initialized: false`, which is
- * the state a fresh deployment is in; `POST /vault/key` records the vault the
- * page creates so the next screen (the code list) opens normally.
- */
-export const installEmptyVaultDemo = async () => {
-    const original = globalThis.fetch.bind(globalThis);
-    let created: { vaultId: string; envelope: VaultEnvelope } | undefined;
-
-    globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
-        const url =
-            typeof input == "string"
-                ? input
-                : input instanceof URL
-                  ? input.toString()
-                  : input.url;
-        const path = new URL(url, "http://local.invalid").pathname;
-        const method = (init?.method ?? "GET").toUpperCase();
-        if (path.endsWith("/api/v1/auth/session"))
-            return json({ username: "demo-admin" });
-        if (path.endsWith("/api/v1/vault/status"))
-            return json(
-                created
-                    ? {
-                          initialized: true,
-                          displayName: "Vault",
-                          entryCount: 0,
-                          vaultRevision: 0,
-                          migrated: true,
-                      }
-                    : {
-                          initialized: false,
-                          entryCount: 0,
-                          vaultRevision: 0,
-                      },
-            );
-        if (path.endsWith("/api/v1/vault/key")) {
-            if (method === "POST") {
-                const body = JSON.parse(String(init?.body ?? "{}")) as {
-                    vaultId: string;
-                    envelope: VaultEnvelope;
-                };
-                created = { vaultId: body.vaultId, envelope: body.envelope };
-                return json({ vaultId: body.vaultId, migrated: true }, 201);
-            }
-            return created
-                ? json({
-                      vaultId: created.vaultId,
-                      key: btoa(String.fromCharCode(...masterKey)),
-                  })
-                : json(
-                      {
-                          code: "VAULT_KEY_MISSING",
-                          message:
-                              "This vault has not been migrated to account sign-in yet",
-                      },
-                      404,
-                  );
-        }
-        if (path.endsWith("/api/v1/vault") && method === "GET" && created)
-            return json({
-                envelope: created.envelope,
-                index: { vaultRevision: 0, entries: [] },
-                vaultRevision: 0,
-            });
-        if (path.endsWith("/api/v1/vault/settings"))
-            return json({ box: null, revision: 0 });
-        return await original(input, init);
-    };
-};

@@ -5,6 +5,7 @@ import {
     type SourceMode,
 } from "@/services/auth-workers/vault/types";
 import {
+    ensureVaultReady,
     getEntries,
     getProviders,
     getUiSettings,
@@ -13,6 +14,7 @@ import {
     mirrorSourceIntoVault,
     setProviderMode,
 } from "@/services/auth-workers/vault/ui-session";
+import { removeEnteSession } from "@/services/auth-workers/vault/vault-session";
 import { Refresh03Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Box, Stack, Typography, type Theme } from "@mui/material";
@@ -21,11 +23,7 @@ import log from "ente-base/log";
 import { t } from "i18next";
 import { useRouter } from "next/router";
 import React, { useCallback, useEffect, useState } from "react";
-import {
-    DataSourceEdit,
-    DataSourceEditButton,
-    DataSourceUnbindButton,
-} from "./DataSourceEdit";
+import { DataSourceEdit } from "./DataSourceEdit";
 import { DataSourceIcon } from "./DataSourceIdentity";
 import { backTargetFor } from "./navigation";
 import { AuthWorkersCard } from "./primitives";
@@ -33,33 +31,29 @@ import { useAdminSession } from "./session";
 import { SettingsShell } from "./SettingsShell";
 import { sourceIconSrc } from "./source-icons";
 import { SourceModeSelect } from "./SourceModeSelect";
+import { SourceSessionToggle } from "./SourceSessionToggle";
 import type { SyncSummary } from "./sync-badges";
 import {
     InlineSpinner,
     SyncAnimations,
     SyncStatusBubble,
 } from "./SyncStatusBubble";
-import { VaultSyncControls } from "./VaultSyncControls";
 
 /**
  * The data source list.
  *
- * Every row is the same component with the same box: mark, name over sub-line,
- * a fixed sync bubble, a fixed set of controls. Roye's complaints were that the
- * vault row and the Ente rows were drawn by different code and came out at
- * different sizes, that a row grew when it was edited, and that the sync button
- * changed its own label while it worked. Hence:
+ * One account, one card. Round four drew an Ente account twice: a summary row in
+ * the list and a second "connection" card under it for the session switch and
+ * the sync actions. On a phone the two filled the screen and read as two
+ * sources, which is the confusion Roye reported. The two are one row now:
  *
- * - one `DataSourceRow`: one line on a desktop, two on a phone, with the action
- *   line reserved even when a row has no actions, so a mixed list always lines
- *   up and a long account name truncates instead of pushing a control offscreen;
- * - the title is the source's name (Ente Auth, or whatever the user called it)
- *   and the line under it is the account or the code count — never the other way
- *   round;
- * - the sync state is a bubble, the button keeps one label and one box and only
- *   shows a spinner inside it while it runs;
- * - controls are icon buttons with an accessible name, so no label has to be
- *   shortened to fit a row.
+ * - the mark, the name over the account, and the sync bubble are the summary;
+ * - the row's own actions are sync, storing mode, edit and unbind;
+ * - the editor and the session switch open under the same row, in the same
+ *   card, so nothing is repeated below it;
+ * - the vault row uses the identical box and reserves the same action line, so
+ *   the two row kinds line up and are the same height even without the same
+ *   number of controls.
  */
 const DataSourcesPage: React.FC = () => {
     const { state } = useAdminSession();
@@ -76,15 +70,29 @@ const DataSourcesPage: React.FC = () => {
     useEffect(() => {
         if (state.status !== "signed-in") return;
         let alive = true;
-        void getVaultStatus()
-            .then((next) => {
+        void ensureVaultReady()
+            .then(async (prepared) => {
+                // A vault that predates the change needs its one-time password
+                // prompt, which belongs on the vault screen. Sending the reader
+                // there is the only correct answer here.
+                if (prepared.status === "migration") {
+                    void router.replace("/vault");
+                    return;
+                }
+                if (prepared.status !== "ok") {
+                    if (alive) setStatus(undefined);
+                    return;
+                }
+                const next = await getVaultStatus().catch(() => undefined);
                 if (alive) setStatus(next);
             })
-            .catch(() => setStatus(undefined));
+            .catch(() => {
+                if (alive) setStatus(undefined);
+            });
         return () => {
             alive = false;
         };
-    }, [state.status, revision]);
+    }, [state.status, revision, router]);
 
     useEffect(() => {
         if (!notice) return;
@@ -95,10 +103,12 @@ const DataSourcesPage: React.FC = () => {
     if (state.status !== "signed-in") return null;
 
     const unlocked = isUnlocked();
-    const icons = getUiSettings().sourceIcons ?? {};
+    const settings = getUiSettings();
+    const icons = settings.sourceIcons ?? {};
     const enteProviders = unlocked
         ? getProviders().filter((provider) => provider.type === "ente")
         : [];
+    const enteLabel = settings.sourceLabels?.ente?.name;
 
     return (
         <SettingsShell
@@ -107,15 +117,15 @@ const DataSourcesPage: React.FC = () => {
             backTo={backTargetFor("/data-sources")}
         >
             <SyncAnimations />
-            {/* No `overflow: hidden` here: the editor below a row is taller than
-                the row itself, and clipping the card cut it off at the save button. */}
+            {/* One card, one row per source. The editor below a row is taller
+                than the row itself, and clipping the card cut it off at the
+                save button, so the card does not hide its overflow. */}
             <AuthWorkersCard sx={{ p: 0 }}>
                 <DataSourceRow
                     source="kv"
                     name={status?.displayName || t("aw_datasource_kv_name")}
                     sub={t("aw_datasource_mode_vault_note")}
                     markSrc={sourceIconSrc(icons.kv)}
-                    iconId={icons.kv}
                     summary={{
                         state: status === undefined ? "failed" : "synced",
                         count:
@@ -125,15 +135,22 @@ const DataSourcesPage: React.FC = () => {
                         at: undefined,
                     }}
                     statusText={
-                        status === undefined
+                        status === undefined || !status.initialized
                             ? t("aw_datasource_kv_unreachable")
-                            : !status.initialized
-                              ? t("aw_source_kv_uncreated")
-                              : unlocked
-                                ? undefined
-                                : t("aw_datasource_kv_locked")
+                            : !unlocked
+                              ? t("aw_datasource_kv_locked")
+                              : undefined
                     }
-                    onEdit={() => setEditingVault((open) => !open)}
+                    actions={
+                        <FocusVisibleButton
+                            color="secondary"
+                            aria-label={t("aw_datasource_edit_title")}
+                            onClick={() => setEditingVault((open) => !open)}
+                            sx={actionButtonSx}
+                        >
+                            {t("aw_datasource_edit_title")}
+                        </FocusVisibleButton>
+                    }
                     editor={
                         editingVault && (
                             <Box sx={{ pb: 1.25 }}>
@@ -162,8 +179,19 @@ const DataSourcesPage: React.FC = () => {
                     <EnteRow
                         key={provider.id}
                         id={provider.id}
-                        name={provider.displayName || t("aw_source_ente")}
-                        sub={provider.note || t("aw_datasource_ente_account")}
+                        name={
+                            settings.sourceLabels?.[provider.id]?.name ||
+                            enteLabel ||
+                            t("aw_datasource_ente_name")
+                        }
+                        // The bound account is the line under the name; the
+                        // provider's own display name is the email the binding
+                        // wrote, so it stays the account even after a rename.
+                        sub={
+                            provider.displayName ||
+                            settings.sourceLabels?.[provider.id]?.note ||
+                            t("aw_datasource_ente_account")
+                        }
                         markSrc={sourceIconSrc(icons[provider.id])}
                         iconId={icons[provider.id]}
                         mode={sourceModeOf(provider)}
@@ -182,23 +210,16 @@ const DataSourcesPage: React.FC = () => {
             </AuthWorkersCard>
 
             {unlocked ? (
-                <>
-                    {/* The bound Ente sessions are the account-level half of a
-                        data source: which account, whether its sync runs, and
-                        what the last run did. The rows above edit what a source
-                        *is*; this card edits its connection. */}
-                    <VaultSyncControls onChange={refresh} />
-                    <FocusVisibleButton
-                        color="secondary"
-                        onClick={() => {
-                            requestEnteBinding();
-                            void router.push("/login-ente");
-                        }}
-                        sx={secondaryButtonSx}
-                    >
-                        {t("aw_datasource_add_title")}
-                    </FocusVisibleButton>
-                </>
+                <FocusVisibleButton
+                    color="secondary"
+                    onClick={() => {
+                        requestEnteBinding();
+                        void router.push("/login-ente");
+                    }}
+                    sx={secondaryButtonSx}
+                >
+                    {t("aw_datasource_add_title")}
+                </FocusVisibleButton>
             ) : (
                 <Stack direction="row" sx={{ gap: 1, alignItems: "center" }}>
                     <FocusVisibleButton
@@ -236,26 +257,23 @@ export default DataSourcesPage;
 
 interface DataSourceRowProps {
     source: "kv" | "ente";
-    /** The line that names the source. */
+    /** The line that names the account, on top. */
     name: string;
-    /** The line under it: the account, or what the source stores. */
+    /** The account (or what the source stores), under the name. */
     sub: string;
     /** Chosen logo file, when the user picked one of the eight. */
     markSrc?: string;
-    /** The stored id of that logo, so the editor opens on it. */
-    iconId?: string;
     summary: SyncSummary;
     /** Extra status line, used when the source itself is unreachable. */
     statusText?: string;
-    /** Right-hand control slot; identical width policy for every row. */
-    trailing?: React.ReactNode;
+    /** The right-hand action line: the same slot for every row. */
+    actions?: React.ReactNode;
     /**
      * The editor for this row: shown under the row's controls, inside the same
      * card. It sits in the row's own box, which is why the row keeps its height
      * and the card grows instead.
      */
     editor?: React.ReactNode;
-    onEdit?: () => void;
 }
 
 /** The one row shape the list uses, for this deployment's vault and for Ente. */
@@ -266,24 +284,19 @@ const DataSourceRow: React.FC<DataSourceRowProps> = ({
     markSrc,
     summary,
     statusText,
-    trailing,
+    actions,
     editor,
-    onEdit,
 }) => (
     <Stack
         data-testid="source-row"
         sx={(theme) => ({
             position: "relative",
             px: { xs: 1.5, sm: 2 },
-            // Phone rows use two lines (mark, name, status, pen / actions), so
-            // they need a little more height than the one-line desktop row. Every
-            // row reserves the action line, even the vault row with no actions,
-            // so a mixed list still lines up.
-            minHeight: { xs: 76, sm: 72 },
+            minHeight: { xs: 72, sm: 56 },
             justifyContent: "center",
-            // A border would add its own height to every row but the last, which
-            // is exactly how two rows that should match ended a pixel apart. The
-            // line is drawn on a pseudo-element, outside layout.
+            // A border would add its own height to every row but the last,
+            // which is exactly how two rows that should match ended a pixel
+            // apart. The line is drawn on a pseudo-element, outside layout.
             "&:not(:last-of-type)::after": {
                 content: '""',
                 position: "absolute",
@@ -304,7 +317,7 @@ const DataSourceRow: React.FC<DataSourceRowProps> = ({
                 columnGap: { xs: 1, sm: 1.5 },
                 rowGap: "2px",
                 minWidth: 0,
-                py: { xs: 0.5, sm: 1.25 },
+                py: { xs: 0.75, sm: 1 },
             }}
         >
             <DataSourceIcon source={source} markSrc={markSrc} />
@@ -317,17 +330,6 @@ const DataSourceRow: React.FC<DataSourceRowProps> = ({
                 </Typography>
             </Stack>
             <SyncStatusBubble summary={summary} />
-            {onEdit && (
-                <Box
-                    sx={{
-                        display: "flex",
-                        flexShrink: 0,
-                        order: { xs: 2, sm: 3 },
-                    }}
-                >
-                    <DataSourceEditButton onClick={onEdit} />
-                </Box>
-            )}
             {/* On a phone the row actions get their own line; the empty line is
                 still drawn for rows without actions so heights stay equal. */}
             <Box
@@ -335,20 +337,21 @@ const DataSourceRow: React.FC<DataSourceRowProps> = ({
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "flex-end",
+                    gap: 0.5,
                     flexShrink: 0,
                     order: { xs: 3, sm: 2 },
                     flexBasis: { xs: "100%", sm: "auto" },
                     minHeight: { xs: 30, sm: 0 },
                 }}
             >
-                {trailing}
+                {actions}
             </Box>
         </Stack>
         {editor}
     </Stack>
 );
 
-/** One bound Ente source: same row, plus its mode control and sync action. */
+/** One bound Ente source: same row, plus its mode, actions and session switch. */
 const EnteRow: React.FC<{
     id: string;
     name: string;
@@ -435,17 +438,30 @@ const EnteRow: React.FC<{
         }
     };
 
+    const unbind = async () => {
+        if (!window.confirm(t("aw_vault_unbind_confirm"))) return;
+        setBusy(true);
+        try {
+            await removeEnteSession(id);
+            onNotice({ tone: "ok", text: t("aw_vault_unbind_done") });
+            onChange();
+        } catch (e) {
+            log.error("Failed to unbind Ente source", e);
+            onNotice({ tone: "error", text: t("aw_vault_sync_vault_error") });
+        } finally {
+            setBusy(false);
+        }
+    };
+
     return (
         <DataSourceRow
             source="ente"
             name={name}
             sub={sub}
             markSrc={markSrc}
-            iconId={iconId}
             summary={summary}
-            onEdit={() => setEditing((open) => !open)}
-            trailing={
-                <Stack direction="row" sx={{ gap: 0.5, alignItems: "center" }}>
+            actions={
+                <>
                     <FocusVisibleButton
                         color="secondary"
                         disabled={busy}
@@ -453,39 +469,47 @@ const EnteRow: React.FC<{
                         aria-label={t("aw_datasource_mirror_now")}
                         title={t("aw_datasource_mirror_now")}
                         aria-busy={busy}
-                        sx={iconButtonSx}
+                        sx={actionButtonSx}
                     >
                         {busy ? (
-                            <InlineSpinner size={15} />
+                            <InlineSpinner size={13} />
                         ) : (
                             <HugeiconsIcon
                                 icon={Refresh03Icon}
-                                size={15}
-                                strokeWidth={1.9}
+                                size={13}
+                                strokeWidth={2}
                             />
                         )}
+                        {t("aw_vault_sync_now")}
                     </FocusVisibleButton>
                     <SourceModeSelect
                         value={mode}
                         disabled={busy}
                         onChange={(next) => void changeMode(next)}
                     />
-                    <DataSourceUnbindButton
+                    <FocusVisibleButton
+                        color="secondary"
+                        onClick={() => setEditing((open) => !open)}
+                        sx={actionButtonSx}
+                    >
+                        {t("aw_datasource_edit_title")}
+                    </FocusVisibleButton>
+                    <FocusVisibleButton
+                        color="secondary"
                         disabled={busy}
-                        onClick={() =>
-                            onNotice({
-                                tone: "ok",
-                                text: t("aw_datasource_unbind_hint"),
-                            })
-                        }
-                    />
-                </Stack>
+                        onClick={() => void unbind()}
+                        sx={criticalActionButtonSx}
+                    >
+                        {t("aw_vault_unbind")}
+                    </FocusVisibleButton>
+                </>
             }
             editor={
                 editing && (
                     <Box sx={{ pb: 1.25 }}>
                         <DataSourceEdit
                             source="ente"
+                            sourceId={id}
                             name={name}
                             iconId={iconId}
                             onDone={() => setEditing(false)}
@@ -497,6 +521,7 @@ const EnteRow: React.FC<{
                                 });
                             }}
                         />
+                        <SourceSessionToggle id={id} onChange={onChange} />
                     </Box>
                 )
             }
@@ -515,6 +540,7 @@ const primaryButtonSx = (theme: Theme) => ({
     minWidth: 0,
     height: 36,
     px: 2,
+    alignSelf: "flex-start",
     borderRadius: "10px",
     fontSize: 13,
     fontWeight: 700,
@@ -552,20 +578,38 @@ const secondaryButtonSx = (theme: Theme) => ({
     }),
 });
 
-const iconButtonSx = (theme: Theme) => ({
+const actionButtonSx = (theme: Theme) => ({
     minWidth: 0,
-    width: 30,
     height: 30,
-    p: 0,
+    px: 1.1,
+    gap: 0.5,
     flexShrink: 0,
     borderRadius: "8px",
-    color: "text.muted",
-    backgroundColor: "transparent",
-    "&:hover": { backgroundColor: "fill.faint" },
+    fontSize: 12,
+    fontWeight: 600,
+    textTransform: "none",
+    color: "text.base",
+    backgroundColor: "fill.faint",
+    "&:hover": { backgroundColor: "#ececec" },
+    "&.Mui-disabled": { color: "text.faint", backgroundColor: "transparent" },
     "&.Mui-focusVisible": {
         outline: "2px solid",
         outlineColor: "accent.main",
         outlineOffset: 1,
     },
-    ...theme.applyStyles("dark", { color: "text.faint" }),
+    ...theme.applyStyles("dark", {
+        backgroundColor: "#262626",
+        "&:hover": { backgroundColor: "#2f2f2f" },
+    }),
+});
+
+const criticalActionButtonSx = (theme: Theme) => ({
+    ...actionButtonSx(theme),
+    color: theme.vars.palette.critical.main,
+    backgroundColor: "transparent",
+    "&:hover": { backgroundColor: "rgba(220, 38, 38, 0.08)" },
+    ...theme.applyStyles("dark", {
+        backgroundColor: "transparent",
+        "&:hover": { backgroundColor: "rgba(248, 113, 113, 0.14)" },
+    }),
 });

@@ -52,6 +52,11 @@ type SaveState =
 
 interface DataSourceEditProps {
     source: "kv" | "ente";
+    /**
+     * The bound account's id. Each Ente account keeps its own label, so renaming
+     * one does not rename every other account of the same type.
+     */
+    sourceId?: string;
     /** Name currently displayed, used to seed the field. */
     name: string;
     /** Chosen logo id for this source, if any. */
@@ -62,6 +67,7 @@ interface DataSourceEditProps {
 
 export const DataSourceEdit: React.FC<DataSourceEditProps> = ({
     source,
+    sourceId,
     name,
     iconId,
     onDone,
@@ -83,9 +89,10 @@ export const DataSourceEdit: React.FC<DataSourceEditProps> = ({
                 await writeSourceIcon(source, draftIcon);
                 onSaved?.({ name: saved.name, iconId: draftIcon });
             } else {
+                const labelId = sourceId ?? "ente";
                 await saveUiSettings({
-                    sourceLabels: { ente: { name: nextName } },
-                    sourceIcons: iconPatch(source, draftIcon),
+                    sourceLabels: { [labelId]: { name: nextName } },
+                    sourceIcons: iconPatch(labelId, draftIcon),
                 });
                 onSaved?.({ name: nextName, iconId: draftIcon });
             }
@@ -100,7 +107,7 @@ export const DataSourceEdit: React.FC<DataSourceEditProps> = ({
                     : t("aw_datasource_edit_failed"),
             });
         }
-    }, [draftIcon, draftName, onDone, onSaved, source]);
+    }, [draftIcon, draftName, onDone, onSaved, source, sourceId]);
 
     return (
         <Stack

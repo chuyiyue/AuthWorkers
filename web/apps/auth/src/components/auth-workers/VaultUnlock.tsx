@@ -1,10 +1,8 @@
 import {
-    createVaultNow,
     migrateVault,
-    type CreateVaultFailure,
     type MigrationFailure,
 } from "@/services/auth-workers/vault/ui-session";
-import { Add01Icon, LockPasswordIcon, ShieldKeyIcon } from "@hugeicons/core-free-icons";
+import { LockPasswordIcon, ShieldKeyIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Box, Stack, TextField, Typography, type Theme } from "@mui/material";
 import { FocusVisibleButton } from "ente-base/components/mui/FocusVisibleButton";
@@ -14,21 +12,18 @@ import React, { useCallback, useState } from "react";
 import { InfoHint } from "./primitives";
 
 /**
- * The two screens that stand between signing in and the codes.
+ * The states between signing in and the codes.
  *
- * Neither of them was in the design before Roye removed the vault password on
- * 2026-12-22 09:11. The old screens asked for a vault password on every load,
- * then offered a PIN, then a lock policy — all three are gone, because the
- * account sign-in is the only credential now.
+ * There is no "create a vault" screen: the deployment has one vault, and the
+ * first visit initializes it silently (`ensureVaultReady`). What remains:
  *
- * What is left:
- *
- * - `VaultNotInitialized` — there is no vault yet. It creates one on a click.
- *   There is no password to pick and nothing to remember, so the screen says
- *   so instead of pretending there is.
- * - `VaultMigration` — the vault was created before the change and its key is
- *   still sealed under the vault password of that time. It asks for that one
- *   password, once, and then never again.
+ * - `VaultMigration` — the vault was created before the vault password was
+ *   removed and its key is still sealed under the password of that time. It
+ *   asks for that one password, once, and then never again.
+ * - `VaultPrepareFailed` — the automatic first-run initialization could not
+ *   finish. It offers a retry, not a creation form.
+ * - `VaultUnreadable` — the key record is there but this deployment's secret no
+ *   longer opens it, which no input can fix.
  */
 
 const primaryButtonSx = (theme: Theme) => ({
@@ -79,17 +74,6 @@ const iconSx = (theme: Theme) => ({
     }),
 });
 
-const createFailureText = (failure: CreateVaultFailure) => {
-    switch (failure) {
-        case "conflict":
-            return t("aw_vault_create_conflict");
-        case "unreadable":
-            return t("aw_vault_key_unreadable");
-        default:
-            return t("aw_vault_error_network");
-    }
-};
-
 const migrationFailureText = (failure: MigrationFailure) => {
     switch (failure) {
         case "invalid":
@@ -102,108 +86,50 @@ const migrationFailureText = (failure: MigrationFailure) => {
 };
 
 /**
- * First run: no vault exists yet.
+ * The automatic first run could not finish.
  *
- * One button, because there is nothing to fill in. The button shows what it is
- * doing while it works, and the screen reports a failure in place rather than
- * navigating away.
+ * There is no form here on purpose: the deployment initializes its one vault by
+ * itself, and a failure is a network or server state, so the only action is to
+ * try the same thing again.
  */
-export const VaultNotInitialized: React.FC<{ onCreated: () => void }> = ({
-    onCreated,
-}) => {
-    const [busy, setBusy] = useState(false);
-    const [failure, setFailure] = useState<CreateVaultFailure>();
-
-    const create = useCallback(async () => {
-        if (busy) return;
-        setBusy(true);
-        setFailure(undefined);
-        try {
-            const result = await createVaultNow();
-            if (!result.ok) {
-                setFailure(result.failure);
-                return;
-            }
-            onCreated();
-        } catch (e) {
-            log.error("Vault creation threw", e);
-            setFailure("network");
-        } finally {
-            setBusy(false);
-        }
-    }, [busy, onCreated]);
-
-    return (
-        <Stack sx={cardSx}>
-            <Stack direction="row" sx={{ gap: 1.5, alignItems: "flex-start" }}>
-                <Box aria-hidden sx={iconSx}>
-                    <HugeiconsIcon
-                        icon={ShieldKeyIcon}
-                        size={22}
-                        strokeWidth={1.7}
-                    />
-                </Box>
-                <Stack sx={{ gap: 0.5, minWidth: 0 }}>
-                    <Stack
-                        direction="row"
-                        sx={{ gap: 0.5, alignItems: "center" }}
-                    >
-                        <Typography sx={{ fontSize: 16, fontWeight: 700 }}>
-                            {t("aw_vault_init_title")}
-                        </Typography>
-                        <InfoHint text={t("aw_vault_init_hint")} />
-                    </Stack>
-                    <Typography
-                        sx={{
-                            fontSize: 13,
-                            fontWeight: 500,
-                            lineHeight: "20px",
-                            color: "text.muted",
-                            textWrap: "pretty",
-                        }}
-                    >
-                        {t("aw_vault_init_body")}
-                    </Typography>
-                </Stack>
-            </Stack>
-
-            <FocusVisibleButton
-                color="primary"
-                onClick={() => void create()}
-                disabled={busy}
-                startIcon={
-                    <Box component="span" sx={{ display: "flex" }}>
-                        <HugeiconsIcon
-                            icon={Add01Icon}
-                            size={16}
-                            strokeWidth={2.4}
-                        />
-                    </Box>
-                }
-                sx={primaryButtonSx}
-            >
-                {busy
-                    ? t("aw_vault_init_submitting")
-                    : t("aw_vault_init_submit")}
-            </FocusVisibleButton>
-
-            {failure && (
+export const VaultPrepareFailed: React.FC<{ onRetry: () => void }> = ({
+    onRetry,
+}) => (
+    <Stack sx={cardSx}>
+        <Stack direction="row" sx={{ gap: 1.5, alignItems: "flex-start" }}>
+            <Box aria-hidden sx={iconSx}>
+                <HugeiconsIcon
+                    icon={ShieldKeyIcon}
+                    size={22}
+                    strokeWidth={1.7}
+                />
+            </Box>
+            <Stack sx={{ gap: 0.5, minWidth: 0 }}>
+                <Typography sx={{ fontSize: 16, fontWeight: 700 }}>
+                    {t("aw_vault_prepare_failed_title")}
+                </Typography>
                 <Typography
-                    role="alert"
                     sx={{
-                        fontSize: 12,
+                        fontSize: 13,
                         fontWeight: 500,
-                        lineHeight: "18px",
-                        color: "critical.main",
+                        lineHeight: "20px",
+                        color: "text.muted",
                         textWrap: "pretty",
                     }}
                 >
-                    {createFailureText(failure)}
+                    {t("aw_vault_prepare_failed_body")}
                 </Typography>
-            )}
+            </Stack>
         </Stack>
-    );
-};
+        <FocusVisibleButton
+            color="primary"
+            onClick={onRetry}
+            sx={primaryButtonSx}
+        >
+            {t("aw_retry")}
+        </FocusVisibleButton>
+    </Stack>
+);
 
 /**
  * The one-time migration prompt.

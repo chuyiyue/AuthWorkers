@@ -8,7 +8,6 @@ export const zhCN = {
     aw_nav_codes: "验证码",
     aw_onboarding_title: "使用引导",
     aw_onboarding_subtitle: "验证码的来源",
-    aw_onboarding_open_vault: "打开保险库",
     aw_onboarding_footnote: "本页仅为引导，登录后直接进入验证码列表",
     aw_app_description: "自托管验证码与数据源管理",
     aw_username: "用户名",
@@ -67,8 +66,6 @@ export const zhCN = {
     aw_entry_ente_hint:
         "登录过程走 Ente Auth 原版页面，随后验证码读取到本保险库",
 
-    aw_entry_kv_title: "保险库",
-    aw_entry_kv_body: "验证码存放在本部署自有的保险库中",
     aw_entry_restore_title: "恢复备份",
     aw_entry_restore_body: "从加密备份文件恢复验证码",
     aw_settings_vault_body: "验证码加密后存放在本部署",
@@ -95,7 +92,9 @@ export const zhCN = {
     aw_about_license: "许可证",
     aw_about_colophon_title: "版权",
     aw_about_derivative_notice: "基于 Ente Auth 修改，按 AGPL-3.0 用于自托管",
-    aw_about_no_telemetry: "无第三方统计，无远程账号图标查询",
+    aw_about_icon_source:
+        "条目图标先用内置图标库，匹配不到时按 issuer 名称或域名远程查询，绝不携带账号信息",
+    aw_about_no_telemetry: "无第三方统计，不向任何地方发送账号信息",
     aw_datasource_title: "数据源",
     aw_datasource_ente_name: "Ente Auth",
     aw_datasource_ente_kind: "只读绑定",

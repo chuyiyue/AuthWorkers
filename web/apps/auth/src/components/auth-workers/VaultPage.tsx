@@ -10,8 +10,8 @@ import {
     getUiSettings,
     getVaultStatusIfAvailable,
     isUnlocked,
+    ensureVaultReady,
     lock,
-    prepareVault,
     updateVaultEntry,
     type VaultEntryInput,
     type VaultStatus,
@@ -61,7 +61,7 @@ import { VaultEntryForm, type VaultFormSubmission } from "./VaultEntryForm";
 import { VaultSyncControls } from "./VaultSyncControls";
 import {
     VaultMigration,
-    VaultNotInitialized,
+    VaultPrepareFailed,
     VaultUnreadable,
 } from "./VaultUnlock";
 
@@ -70,10 +70,11 @@ import {
  *
  * `migration` and `unreadable` are the only two states that exist because of
  * something outside this tab: a vault created before the vault password was
- * removed, and a key record this deployment's secret no longer opens. There is
- * no `locked`: the sign-in is the lock.
+ * removed, and a key record this deployment's secret no longer opens. `failed`
+ * is the automatic first-run initialization not finishing; it offers a retry,
+ * never a creation form. There is no `locked`: the sign-in is the lock.
  */
-type View = "loading" | "uninitialized" | "migration" | "unreadable" | "list";
+type View = "loading" | "migration" | "unreadable" | "failed" | "list";
 
 const VaultPage: React.FC = () => {
     const router = useRouter();
@@ -125,17 +126,18 @@ const VaultPage: React.FC = () => {
     // First paint: one call decides. The session is already proved by the time
     // this screen renders, so the only questions are whether a vault exists and
     // whether it still needs its old password once.
+    const [attempt, setAttempt] = useState(0);
+
     useEffect(() => {
         let cancelled = false;
         const run = async () => {
             try {
-                const prepared = await prepareVault();
+                // One call: opens the existing vault, initializes the only vault
+                // of a fresh deployment, or reports what the vault screen has to
+                // ask for. There is no setup step between sign-in and codes.
+                const prepared = await ensureVaultReady();
                 if (cancelled) return;
                 setStatus(await getVaultStatusIfAvailable().catch(() => undefined));
-                if (prepared.status === "missing") {
-                    setView("uninitialized");
-                    return;
-                }
                 if (prepared.status === "migration") {
                     setView("migration");
                     return;
@@ -144,25 +146,22 @@ const VaultPage: React.FC = () => {
                     setView("unreadable");
                     return;
                 }
+                if (prepared.status === "failed") {
+                    setView("failed");
+                    return;
+                }
                 setView("list");
                 void loadEntries();
             } catch (e) {
                 log.error("Failed to read vault status", e);
-                if (!cancelled) setView("unreadable");
+                if (!cancelled) setView("failed");
             }
         };
         void run();
         return () => {
             cancelled = true;
         };
-    }, [loadEntries]);
-
-    const onCreated = useCallback(async () => {
-        const next = await getVaultStatusIfAvailable();
-        setStatus(next);
-        setView("list");
-        void loadEntries();
-    }, [loadEntries]);
+    }, [loadEntries, attempt]);
 
     const submitEntry = useCallback(
         async (input: VaultEntryInput, targets: string[]) => {
@@ -408,13 +407,18 @@ const VaultPage: React.FC = () => {
                 >
                     {view == "loading" ? (
                         <VaultLoading />
-                    ) : view == "uninitialized" ? (
-                        <VaultNotInitialized onCreated={() => void onCreated()} />
+                    ) : view == "failed" ? (
+                        <VaultPrepareFailed
+                            onRetry={() => {
+                                setView("loading");
+                                setAttempt((value) => value + 1);
+                            }}
+                        />
                     ) : view == "migration" ? (
                         <VaultMigration
                             onMigrated={() => {
                                 setView("list");
-                                void onCreated();
+                                void loadEntries();
                             }}
                         />
                     ) : view == "unreadable" ? (

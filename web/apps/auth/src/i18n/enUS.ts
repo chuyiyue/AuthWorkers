@@ -8,7 +8,6 @@ export const enUS = {
     aw_nav_codes: "Codes",
     aw_onboarding_title: "Getting started",
     aw_onboarding_subtitle: "Where the codes come from",
-    aw_onboarding_open_vault: "Open vault",
     aw_onboarding_footnote:
         "This page is a guide only, the code list opens first after sign-in",
     aw_app_description: "Self-hosted authenticator and data source manager",
@@ -76,9 +75,6 @@ export const enUS = {
     aw_entry_ente_hint:
         "The Ente Auth sign-in runs on Ente's own pages, the codes are then read into this vault",
 
-    aw_entry_kv_title: "Vault",
-    aw_entry_kv_body:
-        "Self-contained codes stored in this deployment's own vault",
     aw_entry_restore_title: "Restore backup",
     aw_entry_restore_body: "Recover codes from an encrypted backup file",
     aw_settings_vault_body: "Your codes, encrypted in this deployment",
@@ -108,8 +104,10 @@ export const enUS = {
     aw_about_colophon_title: "Copyright",
     aw_about_derivative_notice:
         "Based on Ente Auth, modified for self-hosting under the AGPL-3.0",
+    aw_about_icon_source:
+        "Entry icons use the bundled catalogue first; an unmatched issuer may be looked up remotely by name or domain only, never with the account",
     aw_about_no_telemetry:
-        "No third-party analytics and no remote account lookups",
+        "No third-party analytics and no account information sent anywhere",
     aw_datasource_title: "Data sources",
     aw_datasource_ente_name: "Ente Auth",
     aw_datasource_ente_kind: "Read-only binding",

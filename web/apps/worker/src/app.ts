@@ -4,6 +4,7 @@ import {
     type VaultKeySecrets,
 } from "./vault";
 import { forgetVaultKey } from "./vault-key";
+import { resolveIssuerIcon } from "./icons";
 import { Hono } from "hono";
 import { createLogin, sameOrigin, unauthorized } from "./login";
 import { PASSWORD_ITERATIONS, base64, parsePasswordHash } from "./password";
@@ -88,6 +89,7 @@ const KNOWN_ROUTES = new Map<string, readonly string[]>([
     ["/auth/login", ["POST"]],
     ["/auth/logout", ["POST"]],
     ["/auth/session", ["GET"]],
+    ["/icons", READ_ONLY],
 ]);
 
 export const createApiApp = () => {
@@ -253,6 +255,11 @@ const handleApi = async (
             response.headers.set("Set-Cookie", sessionCookie("", 0));
             return response;
         }
+
+        // An issuer's mark, looked up here so the browser only ever tells this
+        // deployment the issuer. Signed in like every other data route.
+        if (path === "/icons" && method === "GET")
+            return resolveIssuerIcon(request, env.AUTH_KV);
 
         if (path === "/vault" || path.startsWith("/vault/")) {
             return vault(request, path, env.AUTH_KV, session, keySecrets(env));
