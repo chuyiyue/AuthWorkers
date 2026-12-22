@@ -32,4 +32,7 @@
 
 ## 部署
 
-部署运行结果待补录。真实账号的 KV / Ente 数字由用户在自己的登录态点击检查后确认。
+- 功能合并提交 `05c91fb05b9bf132a5dc9c03ee4109fba331fdd3`，部署标签 `deploy-20261222-26`。
+- GitHub Actions 部署成功（含 Web Auth 构建、静态导出检查和 Worker 测试）。[Run 51052573239](https://github.com/chuyiyue/AuthWorkers/actions/runs/51052573239)
+- 部署后请求 `https://auth.oonn.me/` 与 `https://auth.oonn.me/api/v1/health` 均返回 HTTP 200，health 响应确认正常。
+- 使用合成数据完成验证。真实账号的 KV / Ente 数字由用户在自己的登录态点击检查后确认。
