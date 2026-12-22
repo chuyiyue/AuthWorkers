@@ -1,8 +1,4 @@
-import {
-    adoptAccountKdf,
-    endSession,
-    startSession,
-} from "../../services/auth-workers/vault/vault-session";
+import { endSession, startSession } from "../../services/auth-workers/vault/vault-session";
 /**
  * Client for this deployment's own Workers API (`web/apps/worker`, mounted at
  * `/api/v1`). The Worker routes themselves belong to another line; this module
@@ -24,15 +20,15 @@ import log from "ente-base/log";
 
 export const authWorkersAPIBasePath = "/api/v1";
 
+/**
+ * What the session endpoint answers.
+ *
+ * It used to carry a KDF salt the client derived its vault account key from.
+ * The vault password and the PIN are gone, so nothing is derived any more and
+ * nothing but the username is echoed back.
+ */
 export interface AdminSession {
     username: string;
-    /**
-     * Public KDF parameters for the account key. The salt has to be the same on
-     * every page load or the device name changes and the PIN stops finding its
-     * record, which is why it is stored server-side and handed out here. It is
-     * a salt and an iteration count: public by design.
-     */
-    kdf?: { salt: string; iterations: number };
 }
 
 interface APIErrorBody {
@@ -102,16 +98,13 @@ const isAdminSession = (data: unknown): data is AdminSession =>
  * caller shows the login screen instead of an error screen for a plain 401.
  */
 export const getAdminSession = async (): Promise<AdminSession | undefined> => {
-    // The cookie is the whole proof. Nothing is offered with the request: the
-    // page does not send its password to this endpoint, because an endpoint that
-    // turns a proof into a password is a password oracle for whoever holds the
-    // cookie. What comes back is the session and the public account salt; the
-    // vault password lives for one page load in memory, which is why a reload
-    // asks for the master password and a soft route change does not.
+    // The cookie is the whole proof, for the session and for the vault key
+    // alike. Nothing is offered with the request: the page does not send its
+    // password here, because an endpoint that turns a proof into a password is a
+    // password oracle for whoever holds the cookie.
     try {
         const data = await request("/auth/session");
         if (!isAdminSession(data)) return undefined;
-        if (data.kdf) adoptAccountKdf(data.kdf);
         return data;
     } catch (e) {
         if (e instanceof APIError && e.status >= 400 && e.status < 500) {
@@ -133,10 +126,10 @@ export const loginAdmin = async (
         method: "POST",
         body: JSON.stringify({ username, password }),
     });
-    // The password stays in memory for this page load: it is how the vault
-    // re-derives the account key, and how a reload keeps the vault open without
-    // a second prompt. Nothing writes it anywhere.
-    startSession({ password });
+    // The password is not kept: the vault opens from the session cookie this
+    // call set, not from anything the user typed. `startSession` only clears
+    // leftovers from older versions.
+    startSession();
     if (isAdminSession(data)) return data;
     // The Worker sets the cookie anyway; fall back to what it echoed, but do
     // not invent a session if it echoed nothing.
@@ -147,11 +140,11 @@ export const loginAdmin = async (
 /**
  * Signs out.
  *
- * The in-memory password and the browser's PIN identity go first,
- * unconditionally: whatever the network says, a signed-out tab must not be able
- * to reopen the vault, and a PIN must not survive a sign-out either (Roye's rule:
- * signing out means the master password next time). The Worker then deletes the
- * unlock records in KV on its way out.
+ * The master key in memory goes first, unconditionally: whatever the network
+ * says, a signed-out tab must not be able to read a code. The Worker then
+ * deletes the wrapped key and the Ente session records from KV on its way out,
+ * so signing out is the one lock there is — the next sign-in has nothing to
+ * open and asks for the vault password once.
  */
 export const logoutAdmin = async (): Promise<void> => {
     endSession();

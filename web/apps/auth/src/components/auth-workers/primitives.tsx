@@ -1,10 +1,8 @@
 import {
-    DatabaseIcon,
-    FileDownloadIcon,
     InformationCircleIcon,
-    LockKeyholeIcon,
     Logout03Icon,
     MoreVerticalIcon,
+    Settings01Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -260,40 +258,39 @@ const menuItemSx = {
 };
 
 interface AppMenuProps {
-    onDataSources: () => void;
-    onExport: () => void;
-    onAbout: () => void;
+    /** Opens the settings screen, which holds every other entry. */
+    onSettings: () => void;
     onLogout: () => void;
-    /** Extra entries for the screen it is drawn on (trash, sync). */
+    /**
+     * Entries for the screen it is drawn on (its sections). They sit above the
+     * general ones and are separated, so a screen-specific action never looks
+     * like an app-wide destination.
+     */
     extra?: {
         label: string;
         icon: typeof InformationCircleIcon;
         onSelect: () => void;
     }[];
-    /** Present only when the vault is open and can be locked by hand. */
-    onLock?: () => void;
 }
 
 /**
  * The signed-in app's one overflow menu, in the header of every screen.
  *
- * The flattening Roye asked for: the destinations are here directly — data
- * sources, export and backup, about, sign out — with no settings hub in between
- * and no second "logout" one level down. The menu replaces the old
- * settings-then-logout pair, which made the user open a page to reach an entry
- * that was already a menu item.
+ * Roye 09:13 asked for the opposite of what this menu had grown into: keep it to
+ * the fewest possible entries and move the rest into settings. It now carries
+ * exactly two — settings and sign-out. Data sources, export and backup, about,
+ * the guide, and the vault page's own sections (its list, trash and sync) are one
+ * tap away, in settings, in one flat list with no nesting.
  *
- * A screen that has its own sections passes them as `extra` instead of drawing a
- * second row of buttons next to this one.
+ * Sign-out stays here, separated, because it is an action and not a destination:
+ * a settings page with a "sign out" row would be a page you open to leave.
+ *
+ * A screen used to be able to add its own entries with `extra`; that is what let
+ * the vault page keep a second copy of the settings list (codes, trash, sync),
+ * which is the nesting this change removes. Those sections are now rows in
+ * settings, so the prop is gone and nothing carries a destination any more.
  */
-export const AppMenu: React.FC<AppMenuProps> = ({
-    onDataSources,
-    onExport,
-    onAbout,
-    onLogout,
-    extra,
-    onLock,
-}) => {
+export const AppMenu: React.FC<AppMenuProps> = ({ onSettings, onLogout }) => {
     const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
 
     const close = () => setAnchorEl(null);
@@ -350,55 +347,14 @@ export const AppMenu: React.FC<AppMenuProps> = ({
                     list: { sx: { py: 0.5 } },
                 }}
             >
-                {extra?.map((entry) => (
-                    <MenuItem
-                        key={entry.label}
-                        onClick={run(entry.onSelect)}
-                        sx={menuItemSx}
-                    >
-                        <HugeiconsIcon
-                            icon={entry.icon}
-                            size={18}
-                            strokeWidth={1.8}
-                        />
-                        {entry.label}
-                    </MenuItem>
-                ))}
-                {!!extra?.length && <Divider sx={{ my: "4px !important" }} />}
-                <MenuItem onClick={run(onDataSources)} sx={menuItemSx}>
+                <MenuItem onClick={run(onSettings)} sx={menuItemSx}>
                     <HugeiconsIcon
-                        icon={DatabaseIcon}
+                        icon={Settings01Icon}
                         size={18}
                         strokeWidth={1.8}
                     />
-                    {t("aw_datasource_title")}
+                    {t("settings")}
                 </MenuItem>
-                <MenuItem onClick={run(onExport)} sx={menuItemSx}>
-                    <HugeiconsIcon
-                        icon={FileDownloadIcon}
-                        size={18}
-                        strokeWidth={1.8}
-                    />
-                    {t("aw_export_title")}
-                </MenuItem>
-                <MenuItem onClick={run(onAbout)} sx={menuItemSx}>
-                    <HugeiconsIcon
-                        icon={InformationCircleIcon}
-                        size={18}
-                        strokeWidth={1.8}
-                    />
-                    {t("aw_about_title")}
-                </MenuItem>
-                {onLock && (
-                    <MenuItem onClick={run(onLock)} sx={menuItemSx}>
-                        <HugeiconsIcon
-                            icon={LockKeyholeIcon}
-                            size={18}
-                            strokeWidth={1.8}
-                        />
-                        {t("aw_vault_lock_now")}
-                    </MenuItem>
-                )}
                 <Divider sx={{ my: "4px !important" }} />
                 <MenuItem
                     onClick={run(onLogout)}

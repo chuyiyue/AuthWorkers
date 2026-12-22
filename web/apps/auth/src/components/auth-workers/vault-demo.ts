@@ -32,7 +32,12 @@ import {
 const secret = "JBSWY3DPEHPK3PXP";
 const sharedSecret = "MFRGGZDFMZTWQ2LK";
 const t0 = 1_765_000_000_000;
-const password = "synthetic screenshot password";
+/**
+ * The master key the harness files under the stub session. Nothing here is a
+ * credential: the stub answers `GET /vault/key` with this key, which is exactly
+ * what the real Worker does for a signed-in tab.
+ */
+const masterKey = crypto.getRandomValues(new Uint8Array(32));
 
 const sourceA = "6f1c0a2e-1f1e-4c1a-9b4e-1a2b3c4d5e01";
 const sourceB = "6f1c0a2e-1f1e-4c1a-9b4e-1a2b3c4d5e02";
@@ -148,20 +153,25 @@ export const demoUiSettings = {
     },
 };
 
-const json = (data: unknown) =>
-    new Response(JSON.stringify({ success: true, data }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-    });
+const json = (data: unknown, status = 200) =>
+    new Response(
+        JSON.stringify(
+            status >= 400
+                ? { success: false, error: data }
+                : { success: true, data },
+        ),
+        { status, headers: { "Content-Type": "application/json" } },
+    );
 
 /**
  * Build the encrypted envelopes the page will read. Done once, at install
  * time, with the same functions the app uses to write a real vault.
  */
 async function buildVault() {
-    const envelope: VaultEnvelope = await createVaultEnvelope(password);
-    const { unwrapVaultKey } = await import("@/services/auth-workers/vault/crypto");
-    const key = await unwrapVaultKey(password, envelope);
+    // The real creation path: the envelope seals the key under a random wrap
+    // nobody opens, and the key itself travels through `/vault/key`.
+    const envelope: VaultEnvelope = await createVaultEnvelope(masterKey);
+    const key = masterKey;
 
     const bySource = new Map<string, typeof entries>();
     for (const row of entries) {
@@ -210,10 +220,7 @@ export const installVaultDemo = async () => {
     const settingsBox = await encryptSettings(
         { ...demoUiSettings, updatedAt: t0 },
         built.envelope.vaultId,
-        await (await import("@/services/auth-workers/vault/crypto")).unwrapVaultKey(
-            password,
-            built.envelope,
-        ),
+        masterKey,
     );
     let settingsRevision = 1;
 
@@ -231,6 +238,13 @@ export const installVaultDemo = async () => {
 
         if (path.endsWith("/api/v1/auth/session"))
             return json({ username: "demo-admin" });
+
+        // The unlock: the key, for the stub session. Same shape as the Worker.
+        if (path.endsWith("/api/v1/vault/key") && method === "GET")
+            return json({
+                vaultId: built.envelope.vaultId,
+                key: btoa(String.fromCharCode(...masterKey)),
+            });
 
         // The session probe every Ente source runs after unlock. Answering
         // "nothing saved" is honest here: there is no real Ente session, and a
@@ -291,4 +305,205 @@ export const installVaultDemo = async () => {
     };
 };
 
-export const demoVaultPassword = password;
+/**
+ * A vault created before the vault password was removed, for the migration
+ * screenshot: the key sealed under an old password, no key record, and no
+ * `migrated` flag. The page runs the real `migrate` path against it, so the
+ * capture shows what that path actually renders rather than a mock card.
+ *
+ * Everything the migration writes is answered here as the Worker would answer
+ * it: the new key record, the replacement envelope and the marker. Nothing
+ * leaves the page.
+ */
+export const installLegacyVaultDemo = async () => {
+    const { sealXChaCha, deriveArgon2idKey } = await import(
+        "ente-base/crypto/xchacha"
+    );
+    const legacyPassword = "synthetic legacy vault password";
+    const vaultId = crypto.randomUUID();
+    const kdf = {
+        algorithm: "argon2id" as const,
+        salt: btoa(
+            String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))),
+        ),
+        opsLimit: 2,
+        memLimit: 64 * 1024 * 1024,
+    };
+    const kek = await deriveArgon2idKey(
+        legacyPassword,
+        Uint8Array.from(atob(kdf.salt), (c) => c.charCodeAt(0)),
+        kdf.opsLimit,
+        kdf.memLimit,
+    );
+    const box = await sealXChaCha(
+        masterKey,
+        JSON.stringify(["auth-workers:vault-key", vaultId, 1]),
+        kek,
+    );
+    kek.fill(0);
+    const envelope: VaultEnvelope = { version: 1, vaultId, kdf, ...box };
+    const original = globalThis.fetch.bind(globalThis);
+    let migrated = false;
+    // The status answers with the envelope it was given, before migration and
+    // after it: the page reads the status once, on first paint, and exactly what
+    // the shipped Worker would say is what the capture shows.
+
+    // The entries exist either way: the migration re-wraps the key, so the
+    // codes are readable before it and after it. Building them here is what
+    // lets the capture prove that, instead of describing it.
+    const { encryptEntry } = await import(
+        "@/services/auth-workers/vault/crypto"
+    );
+    const index: { id: string; revision: number; updatedAt: number }[] = [];
+    const boxes = new Map<string, { ciphertext: string; nonce: string }>();
+    for (const row of entries.filter(({ sourceId }) => sourceId === LOCAL_SOURCE_ID)) {
+        const sealed = await encryptEntry(row, vaultId, 1, masterKey);
+        boxes.set(row.id, sealed);
+        index.push({ id: row.id, revision: 1, updatedAt: row.updatedAt });
+    }
+
+    globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url =
+            typeof input == "string"
+                ? input
+                : input instanceof URL
+                  ? input.toString()
+                  : input.url;
+        const path = new URL(url, "http://local.invalid").pathname;
+        const method = (init?.method ?? "GET").toUpperCase();
+
+        if (path.endsWith("/api/v1/auth/session"))
+            return json({ username: "demo-admin" });
+        if (path.endsWith("/api/v1/vault/status"))
+            return json({
+                initialized: true,
+                displayName: "Vault",
+                entryCount: 0,
+                vaultRevision: 0,
+                migrated,
+            });
+        if (path.endsWith("/api/v1/vault/key")) {
+            if (method === "GET")
+                // Before the migration there is nothing filed under the
+                // session, which is exactly what the real Worker answers.
+                return migrated
+                    ? json({
+                          vaultId,
+                          key: btoa(String.fromCharCode(...masterKey)),
+                      })
+                    : json(
+                          {
+                              code: "VAULT_KEY_MISSING",
+                              message:
+                                  "This vault has not been migrated to account sign-in yet",
+                          },
+                          404,
+                      );
+            // The migration post: the vault stays the same, only the seal and
+            // the marker change.
+            migrated = true;
+            return json({ vaultId, migrated: true });
+        }
+        if (path.endsWith("/api/v1/vault") && method === "GET")
+            return json({
+                envelope,
+                index: { vaultRevision: index.length, entries: index },
+                vaultRevision: index.length,
+            });
+        if (path.endsWith("/api/v1/vault/entries/batch")) {
+            const ids = (
+                JSON.parse(String(init?.body ?? "{}")) as { ids: string[] }
+            ).ids;
+            return json({
+                entries: ids
+                    .map((id) => {
+                        const found = boxes.get(id);
+                        return found && { id, ...found, revision: 1 };
+                    })
+                    .filter(Boolean),
+                missing: ids.filter((id) => !boxes.has(id)),
+            });
+        }
+        if (path.endsWith("/api/v1/vault/settings"))
+            return json({ box: null, revision: 0 });
+        // The harness envelope is what a post-migration page opens:
+        return await original(input, init);
+    };
+
+    return { legacyPassword, migrated: false, envelope };
+};
+
+export const demoVaultPassword = masterKey;
+
+/**
+ * The ordinary signed-in page with no vault under it, for the first-run capture.
+ *
+ * `GET /vault/key` answers 404 and the status says `initialized: false`, which is
+ * the state a fresh deployment is in; `POST /vault/key` records the vault the
+ * page creates so the next screen (the code list) opens normally.
+ */
+export const installEmptyVaultDemo = async () => {
+    const original = globalThis.fetch.bind(globalThis);
+    let created: { vaultId: string; envelope: VaultEnvelope } | undefined;
+
+    globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url =
+            typeof input == "string"
+                ? input
+                : input instanceof URL
+                  ? input.toString()
+                  : input.url;
+        const path = new URL(url, "http://local.invalid").pathname;
+        const method = (init?.method ?? "GET").toUpperCase();
+        if (path.endsWith("/api/v1/auth/session"))
+            return json({ username: "demo-admin" });
+        if (path.endsWith("/api/v1/vault/status"))
+            return json(
+                created
+                    ? {
+                          initialized: true,
+                          displayName: "Vault",
+                          entryCount: 0,
+                          vaultRevision: 0,
+                          migrated: true,
+                      }
+                    : {
+                          initialized: false,
+                          entryCount: 0,
+                          vaultRevision: 0,
+                      },
+            );
+        if (path.endsWith("/api/v1/vault/key")) {
+            if (method === "POST") {
+                const body = JSON.parse(String(init?.body ?? "{}")) as {
+                    vaultId: string;
+                    envelope: VaultEnvelope;
+                };
+                created = { vaultId: body.vaultId, envelope: body.envelope };
+                return json({ vaultId: body.vaultId, migrated: true }, 201);
+            }
+            return created
+                ? json({
+                      vaultId: created.vaultId,
+                      key: btoa(String.fromCharCode(...masterKey)),
+                  })
+                : json(
+                      {
+                          code: "VAULT_KEY_MISSING",
+                          message:
+                              "This vault has not been migrated to account sign-in yet",
+                      },
+                      404,
+                  );
+        }
+        if (path.endsWith("/api/v1/vault") && method === "GET" && created)
+            return json({
+                envelope: created.envelope,
+                index: { vaultRevision: 0, entries: [] },
+                vaultRevision: 0,
+            });
+        if (path.endsWith("/api/v1/vault/settings"))
+            return json({ box: null, revision: 0 });
+        return await original(input, init);
+    };
+};

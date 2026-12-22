@@ -1,22 +1,33 @@
 import type {
     CipherBox,
     VaultEnvelope,
-    VaultPinBox,
 } from "../../src/services/auth-workers/vault/types";
 import {
     createVaultEnvelope,
     encryptEntry,
+    newVaultKey,
 } from "../../src/services/auth-workers/vault/crypto";
+import { sealVaultKey, type WrappedVaultKey } from "./worker-bridge";
 
 /**
  * A synthetic Worker for the client tests.
  *
- * It mirrors `apps/worker/src/vault-security.ts` closely enough that the client
- * is exercised against the contract rather than against a mock that always says
- * yes: the same tag/gen rotation, the same per-device and per-account counters,
- * the same rotation of `gen` on every read, the same master-only switch. Every
- * value here is a fixture and no request leaves this process.
+ * It mirrors `apps/worker/src/vault.ts` and `apps/worker/src/vault-key.ts`
+ * closely enough that the client is exercised against the contract rather than
+ * against a mock that always says yes: one `vault:key` record sealed under a
+ * stand-in for `SESSION_SECRET`, the one-time migration marker, the
+ * `migrated` flag on the status, and the same codes for the same refusals.
+ * Every value here is a fixture and no request leaves this process.
+ *
+ * The vault password and the PIN are gone (Roye 2026-12-22 09:11), so nothing
+ * in this fixture can be unlocked with a password: the session cookie is the
+ * whole proof and `GET /vault/key` is the whole unlock. The single exception is
+ * `legacyVault`, which builds a vault sealed under a password by the version
+ * that still had one — that is what the migration path is tested against.
  */
+
+/** The stand-in for `SESSION_SECRET`; the fixture "deployment secret". */
+export const sessionSecret = "fixture-session-secret-0000000000000000";
 
 export interface FakeVault {
     envelope: VaultEnvelope;
@@ -26,42 +37,20 @@ export interface FakeVault {
     settings?: { ciphertext: string; nonce: string; revision: number };
 }
 
-export interface FakeDevice {
-    device: string;
-    marker: string;
-    torig: CipherBox;
-    seenAt: number;
-}
-
-export interface Counter {
-    failures: number;
-    lockedUntil: number;
-    remaining: number;
-}
-
 export interface FakeState {
     vault?: FakeVault;
-    devices: Map<string, FakeDevice>;
-    pins: Map<string, VaultPinBox>;
-    unlock: Map<string, { unlocked: boolean; keeper: boolean; masterOnly: boolean; openedAt: number }>;
-    deviceCounters: Map<string, Counter>;
-    accountCounter: Counter;
-    policy: { followSession: true; idleMinutes: number; lockOnHidden: boolean };
+    /** The kv record `vault:key`, exactly as the Worker stores it. */
+    keyRecord?: WrappedVaultKey;
+    /** The one-time migration marker; written after the key record. */
+    migrated?: { vaultId: string; migratedAt: number };
+    /** True once the vault predates vault-password removal and is unmigrated. */
+    legacy?: boolean;
     signedIn: boolean;
     /** Every request the client made, for the "nothing local" assertions. */
     calls: string[];
 }
 
-export const newState = (): FakeState => ({
-    devices: new Map(),
-    pins: new Map(),
-    unlock: new Map(),
-    deviceCounters: new Map(),
-    accountCounter: { failures: 0, lockedUntil: 0, remaining: 10 },
-    policy: { followSession: true, idleMinutes: 0, lockOnHidden: false },
-    signedIn: true,
-    calls: [],
-});
+export const newState = (): FakeState => ({ signedIn: true, calls: [] });
 
 const respond = (data: unknown, status = 200) =>
     Promise.resolve(
@@ -73,131 +62,190 @@ const respond = (data: unknown, status = 200) =>
         ),
     );
 
-const counter = async (state: FakeState, device: string): Promise<Counter> => {
-    const existing = state.deviceCounters.get(device);
-    if (existing) return existing;
-    const created = { failures: 0, lockedUntil: 0, remaining: 20 };
-    state.deviceCounters.set(device, created);
-    return created;
+const failure = (code: string, message: string, status: number) =>
+    respond({ code, message }, status);
+
+const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
+
+const keyBytes = (value: unknown) => {
+    if (typeof value !== "string") return undefined;
+    try {
+        const bytes = Uint8Array.from(atob(value), (char) => char.charCodeAt(0));
+        return bytes.length === 32 && base64(bytes) === value ? bytes : undefined;
+    } catch {
+        return undefined;
+    }
 };
 
-const nextGen = async (gen: string, ciphertext: string) => {
-    const digest = new Uint8Array(
-        await crypto.subtle.digest(
-            "SHA-256",
-            new TextEncoder().encode(
-                `auth-workers:pin-gen-next:${gen}:${ciphertext}`,
-            ),
-        ),
-    );
-    return btoa(String.fromCharCode(...digest));
-};
+const sameKey = (a: Uint8Array, b: Uint8Array) =>
+    a.length === b.length && a.every((byte, index) => byte === b[index]);
 
-export const runtimeOf = (state: FakeState, device: string) => {
-    const keep = state.unlock.get(device);
-    const policy = state.policy;
-    if (!keep || !keep.unlocked || keep.masterOnly)
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+/** The fields `storeKey` accepts, and nothing else. */
+const writeBody = (body: unknown) => {
+    if (typeof body !== "object" || body === null || Array.isArray(body))
+        return undefined;
+    const value = body as Record<string, unknown>;
+    const key = keyBytes(value.key);
+    if (!key || typeof value.vaultId !== "string" || !UUID.test(value.vaultId))
+        return undefined;
+    const fields = Object.keys(value).sort().join(",");
+    if (fields === "key,vaultId") return { key, vaultId: value.vaultId };
+    if (
+        fields === "envelope,key,vaultId,wrap" &&
+        typeof value.envelope === "object" &&
+        value.envelope !== null &&
+        (value.envelope as VaultEnvelope).vaultId === value.vaultId &&
+        typeof value.wrap === "object" &&
+        value.wrap !== null
+    )
         return {
-            masterOnly: keep?.masterOnly ?? false,
-            lockAt: 0,
-            policy,
-            ...(keep?.openedAt ? { openedAt: keep.openedAt } : {}),
+            key,
+            vaultId: value.vaultId,
+            envelope: value.envelope as VaultEnvelope,
+            wrap: value.wrap as CipherBox,
         };
-    return {
-        masterOnly: false,
-        lockAt: policy.idleMinutes > 0 ? keep.openedAt + policy.idleMinutes * 60_000 : 0,
-        openedAt: keep.openedAt,
-        policy,
-    };
+    return undefined;
 };
 
-const pinIndex = new Map<string, string>();
+/** `GET /vault/key` for a vault that has been filed under the sign-in. */
+async function handover(state: FakeState) {
+    if (!state.keyRecord)
+        return failure(
+            "VAULT_KEY_MISSING",
+            "This vault has not been migrated to account sign-in yet",
+            404,
+        );
+    const { openVaultKey } = await import("./worker-bridge");
+    const key = await openVaultKey(sessionSecret, state.keyRecord);
+    if (!key)
+        return failure(
+            "VAULT_KEY_UNREADABLE",
+            "The vault key cannot be read with this deployment's secret",
+            503,
+        );
+    return respond({ vaultId: state.keyRecord.vaultId, key: base64(key) });
+}
 
-const devicePin = (state: FakeState, device: string) => {
-    const name = pinIndex.get(device);
-    const box = name ? state.pins.get(`${device}:${name}`) : undefined;
-    return name && box ? { name, box } : undefined;
-};
+/**
+ * `POST /vault/key` for both the first run and the one-time migration.
+ *
+ * The order matters and is the same as the Worker's: key record, then the
+ * marker, then (for a new vault) the meta. Nothing is marked migrated before
+ * there is a key that opens the entries.
+ */
+async function storeKey(state: FakeState, body: unknown) {
+    const request = writeBody(body);
+    if (!request) return failure("INVALID_REQUEST", "invalid", 400);
+    const existingVault = state.vault;
+    const creating = existingVault === undefined;
+    if (creating) {
+        if (!request.envelope) return failure("INVALID_REQUEST", "envelope", 400);
+    } else {
+        if (state.migrated)
+            return failure(
+                "VAULT_ALREADY_MIGRATED",
+                "This vault already opens with the account sign-in",
+                409,
+            );
+        if (
+            !request.envelope ||
+            existingVault.envelope.vaultId !== request.vaultId
+        )
+            return failure(
+                "ENVELOPE_CONFLICT",
+                "The vault changed while the migration was running",
+                409,
+            );
+    }
+    if (state.keyRecord) {
+        const { openVaultKey } = await import("./worker-bridge");
+        const existing = await openVaultKey(sessionSecret, state.keyRecord);
+        const matches = existing ? sameKey(existing, request.key) : false;
+        if (!matches)
+            return failure(
+                "VAULT_KEY_EXISTS",
+                "A different vault key is already stored",
+                409,
+            );
+        return respond({ vaultId: request.vaultId, migrated: true });
+    }
+    const record = await sealVaultKey(
+        sessionSecret,
+        request.vaultId,
+        request.key,
+    );
+    if (creating) {
+        state.migrated = { vaultId: request.vaultId, migratedAt: Date.now() };
+        state.keyRecord = record;
+        state.vault = {
+            envelope: request.envelope!,
+            entries: new Map(),
+            providers: [],
+        };
+        return respond({ vaultId: request.vaultId, migrated: true }, 201);
+    }
+    existingVault.envelope = request.envelope!;
+    state.keyRecord = record;
+    state.migrated = { vaultId: request.vaultId, migratedAt: Date.now() };
+    state.legacy = false;
+    return respond({ vaultId: request.vaultId, migrated: true });
+}
 
-const statusOf = async (state: FakeState, device: string) => {
-    const row = state.devices.get(device);
-    const owned = await counter(state, device);
-    const pin = devicePin(state, device);
-    return {
-        deviceMarker: row?.marker,
-        pinName: pin?.name,
-        torig: row?.torig,
-        kdf: pin
-            ? { salt: pin.box.salt, iterations: pin.box.iterations }
-            : { salt: "", iterations: 0 },
-        attemptsRemaining: Math.min(owned.remaining, state.accountCounter.remaining),
-        lockedUntil: Math.max(owned.lockedUntil, state.accountCounter.lockedUntil),
-        blocked: false,
-        tainted: false,
-    };
-};
+const statusOf = (state: FakeState) =>
+    state.vault
+        ? {
+              initialized: true,
+              entryCount: state.vault.entries.size,
+              vaultRevision: state.vault.entries.size,
+              // An old vault has an envelope and no key record; a new one is
+              // filed under the sign-in from the request that creates it.
+              migrated: state.legacy && !state.migrated ? false : true,
+          }
+        : { initialized: false, entryCount: 0, vaultRevision: 0 };
 
+/**
+ * The routes.
+ *
+ * `path` is what `vaultApi` asked for, relative to `api/v1/vault`; the same
+ * string a reader finds in `apps/worker/src/vault.ts`.
+ */
 export function fakeWorker(state: FakeState) {
-    const spend = (device: string, correct: boolean) => {
-        const owned = state.deviceCounters.get(device) ?? {
-            failures: 0,
-            lockedUntil: 0,
-            remaining: 20,
-        };
-        state.deviceCounters.set(device, owned);
-        if (correct) {
-            owned.failures = 0;
-            owned.remaining = 20;
-            owned.lockedUntil = 0;
-            state.accountCounter = { failures: 0, lockedUntil: 0, remaining: 10 };
-            return;
-        }
-        const miss = (target: Counter, budget: number) => {
-            target.failures += 1;
-            target.remaining -= 1;
-            if (target.remaining <= 0) {
-                target.lockedUntil = Date.now() + 60_000;
-                target.remaining = budget;
-            }
-        };
-        miss(owned, 20);
-        miss(state.accountCounter, 10);
-    };
-
     return async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input);
         const method = init?.method ?? "GET";
         const body = init?.body
             ? (JSON.parse(String(init.body)) as Record<string, unknown>)
             : undefined;
-        // `String(input)` keeps a `URL` object's serialised form, which is
-        // absolute; comparing the raw string to a relative path only works by
-        // accident. Strip everything up to the API prefix instead.
         const path =
             url
                 .slice(url.indexOf("/api/v1/vault") + "/api/v1/vault".length)
                 .split("?")[0] ?? "";
         state.calls.push(`${method} ${path}`);
         if (!state.signedIn)
-            return respond({ code: "UNAUTHORIZED", message: "signed out" }, 401);
+            return failure("UNAUTHORIZED", "signed out", 401);
+        if (method !== "GET" && init?.headers) {
+            const headers = JSON.stringify(init.headers);
+            // The only thing this client may send is JSON: no password, no
+            // PIN, no vault key in a header.
+            if (headers.includes("x-auth-workers"))
+                return failure("FORBIDDEN", "no proof header", 403);
+        }
 
-        if (path === "/status")
-            return respond(
-                state.vault
-                    ? {
-                          initialized: true,
-                          entryCount: state.vault.entries.size,
-                          vaultRevision: state.vault.entries.size,
-                      }
-                    : { initialized: false, entryCount: 0, vaultRevision: 0 },
-            );
+        if (path === "/status") return respond(statusOf(state));
+        if (path === "/key") {
+            if (method === "GET") return await handover(state);
+            return await storeKey(state, body);
+        }
+        // Everything below needs an initialised vault, like the Worker's gate.
+        if (!state.vault)
+            return failure("VAULT_NOT_INITIALIZED", "none", 404);
         if (path === "") {
-            if (!state.vault)
-                return respond(
-                    { code: "VAULT_NOT_INITIALIZED", message: "none" },
-                    404,
-                );
+            if (method !== "GET")
+                return failure("METHOD_NOT_ALLOWED", "method", 405);
             return respond({
+                providers: state.vault.providers,
                 envelope: state.vault.envelope,
                 index: {
                     vaultRevision: state.vault.entries.size,
@@ -205,6 +253,21 @@ export function fakeWorker(state: FakeState) {
                         (entry) => entry as object,
                     ),
                 },
+                vaultRevision: state.vault.entries.size,
+            });
+        }
+        if (path === "/entries" && method === "POST") {
+            const input = body as { id: string; ciphertext: string; nonce: string };
+            const revision = 1;
+            state.vault.entries.set(input.id, {
+                id: input.id,
+                revision,
+                updatedAt: Date.now(),
+                ciphertext: input.ciphertext,
+                nonce: input.nonce,
+            });
+            return respond({
+                entry: { id: input.id, revision, updatedAt: Date.now() },
                 vaultRevision: state.vault.entries.size,
             });
         }
@@ -220,11 +283,6 @@ export function fakeWorker(state: FakeState) {
         if (path === "/settings") {
             // Mirrors `apps/worker/src/vault.ts`: the box is opaque and the
             // revision is what rejects a stale write.
-            if (!state.vault)
-                return respond(
-                    { code: "VAULT_NOT_INITIALIZED", message: "none" },
-                    404,
-                );
             if (method === "GET")
                 return respond({
                     box: state.vault.settings ?? null,
@@ -236,11 +294,9 @@ export function fakeWorker(state: FakeState) {
                 baseRevision: number;
             };
             if (input.baseRevision !== (state.vault.settings?.revision ?? 0))
-                return respond(
-                    {
-                        code: "SETTINGS_CONFLICT",
-                        message: "Settings have changed elsewhere",
-                    },
+                return failure(
+                    "SETTINGS_CONFLICT",
+                    "Settings have changed elsewhere",
                     409,
                 );
             state.vault.settings = {
@@ -250,209 +306,7 @@ export function fakeWorker(state: FakeState) {
             };
             return respond({ revision: state.vault.settings.revision });
         }
-        if (path === "/lock-policy") {
-            if (method === "GET") return respond({ policy: state.policy });
-            state.policy = {
-                followSession: true,
-                idleMinutes: Number(
-                    (body as { policy: { idleMinutes: number } }).policy
-                        .idleMinutes,
-                ),
-                lockOnHidden: Boolean(
-                    (body as { policy: { lockOnHidden: boolean } }).policy
-                        .lockOnHidden,
-                ),
-            };
-            return respond({ policy: state.policy });
-        }
-        if (path === "/security") {
-            const device =
-                new URL(url, "https://fixture.test").searchParams.get(
-                    "device",
-                ) ?? "";
-            return respond({
-                pin: {
-                    // A registered browser without a record has no PIN to
-                    // offer; registering is not the same as setting one.
-                    configured: devicePin(state, device) !== undefined,
-                    ...(await statusOf(state, device)),
-                },
-                runtime: runtimeOf(state, device),
-            });
-        }
-        if (path === "/unlock" && method === "GET") {
-            // The pre-check the unlock screen asks before it derives anything:
-            // yes or no, never a row. Mirrors `apps/worker/src/vault.ts`.
-            const device =
-                new URL(url, "https://fixture.test").searchParams.get("device") ??
-                "";
-            return respond({ known: state.devices.has(device) });
-        }
-        if (path === "/unlock" && method === "POST") {
-            const input = body as {
-                account: string;
-                device: string;
-                marker?: string;
-                torig?: CipherBox;
-            };
-            if (init?.headers && "x-auth-workers-session" in init.headers) {
-                state.devices.set(input.account, {
-                    device: input.account,
-                    marker: input.marker!,
-                    torig: input.torig!,
-                    seenAt: Date.now(),
-                });
-                return respond({
-                    device: state.devices.get(input.account),
-                    runtime: runtimeOf(state, input.account),
-                });
-            }
-            if (input.account !== input.device || !state.devices.has(input.account))
-                return respond(
-                    {
-                        code: "ACCOUNT_MISMATCH",
-                        message: "This password does not match the vault",
-                    },
-                    401,
-                );
-            const status = await statusOf(state, input.account);
-            return respond({
-                envelope: state.vault!.envelope,
-                vaultId: state.vault!.envelope.vaultId,
-                status: {
-                    attemptsRemaining: status.attemptsRemaining,
-                    lockedUntil: status.lockedUntil,
-                    blocked: false,
-                    tainted: false,
-                },
-                runtime: runtimeOf(state, input.account),
-            });
-        }
-        if (path === "/unlock" && method === "PUT") {
-            const input = body as {
-                device: string;
-                unlocked?: boolean;
-                keep?: boolean;
-                masterOnly?: boolean;
-                openedAt?: number;
-            };
-            if (!state.devices.has(input.device))
-                return respond(
-                    { code: "DEVICE_UNKNOWN", message: "unknown" },
-                    404,
-                );
-            state.unlock.set(input.device, {
-                unlocked: input.unlocked ?? true,
-                keeper: input.keep ?? true,
-                masterOnly: input.masterOnly ?? false,
-                openedAt: input.openedAt ?? Date.now(),
-            });
-            return respond(runtimeOf(state, input.device));
-        }
-        if (path === "/pin" && method === "POST") {
-            const { device, tag } = body as { device: string; tag: string };
-            if (!state.devices.has(device))
-                return respond(
-                    { code: "PIN_NOT_CONFIGURED", message: "none" },
-                    404,
-                );
-            const owned = await counter(state, device);
-            if (
-                owned.lockedUntil > Date.now() ||
-                state.accountCounter.lockedUntil > Date.now() ||
-                owned.remaining <= 0 ||
-                state.accountCounter.remaining <= 0
-            )
-                return respond(
-                    {
-                        code: "PIN_LOCKED",
-                        message: "locked",
-                        lockedUntil: Math.max(
-                            owned.lockedUntil,
-                            state.accountCounter.lockedUntil,
-                        ),
-                    },
-                    429,
-                );
-            const box = state.pins.get(`${device}:${tag}`);
-            if (!box) {
-                spend(device, false);
-                return respond(
-                    {
-                        code: "PIN_INVALID",
-                        message: "incorrect",
-                        attemptsRemaining: Math.min(
-                            state.deviceCounters.get(device)!.remaining,
-                            state.accountCounter.remaining,
-                        ),
-                    },
-                    401,
-                );
-            }
-            if (box.blocked)
-                return respond(
-                    { code: "PIN_BLOCKED", message: "blocked" },
-                    403,
-                );
-            const answer = box.gen;
-            state.pins.set(`${device}:${tag}`, {
-                ...box,
-                gen: await nextGen(box.gen, box.ciphertext),
-            });
-            spend(device, true);
-            return respond({ ...box, gen: answer });
-        }
-        if (path === "/pin" && method === "PUT") {
-            const { device, name, torig, pin } = body as {
-                device: string;
-                name: string;
-                torig: CipherBox;
-                pin: VaultPinBox;
-            };
-            if (!state.devices.has(device))
-                return respond(
-                    { code: "PIN_NOT_CONFIGURED", message: "none" },
-                    404,
-                );
-            state.devices.set(device, {
-                ...state.devices.get(device)!,
-                torig,
-            });
-            const previous = devicePin(state, device);
-            if (pin.tag !== name)
-                return respond(
-                    { code: "PIN_TAG_MISMATCH", message: "name" },
-                    400,
-                );
-            state.pins.set(`${device}:${name}`, pin);
-            pinIndex.set(device, name);
-            if (previous && previous.name !== name)
-                state.pins.delete(`${device}:${previous.name}`);
-            spend(device, true);
-            return respond({
-                ...(await statusOf(state, device)),
-                kdf: { salt: pin.salt, iterations: pin.iterations },
-                box: pin,
-            });
-        }
-        if (path === "/pin" && method === "DELETE") {
-            const { device, name } = body as { device: string; name: string };
-            state.pins.delete(`${device}:${name}`);
-            pinIndex.delete(device);
-            return respond(await statusOf(state, device));
-        }
-        if (path === "/envelope" && method === "PATCH") {
-            const input = body as { envelope: VaultEnvelope; baseVaultId: string };
-            if (!state.vault) return respond({ code: "NONE", message: "none" }, 404);
-            if (state.vault.envelope.vaultId !== input.baseVaultId)
-                return respond(
-                    { code: "ENVELOPE_CONFLICT", message: "conflict" },
-                    409,
-                );
-            state.vault.envelope = input.envelope;
-            return respond({ vaultId: input.envelope.vaultId });
-        }
-        return respond({ code: "NOT_FOUND", message: path }, 404);
+        return failure("NOT_FOUND", path, 404);
     };
 }
 
@@ -466,13 +320,8 @@ export const entryOtp = {
     algorithm: "SHA1" as const,
 };
 
-/** A vault with one entry, built with the real crypto, so ids and AAD match. */
-export async function seededVault(password: string) {
-    const envelope = await createVaultEnvelope(password);
-    const { unwrapVaultKey } = await import(
-        "../../src/services/auth-workers/vault/crypto"
-    );
-    const key = await unwrapVaultKey(password, envelope);
+/** Entries for a vault, sealed with the key that opens it. */
+async function withEntry(vault: FakeVault, key: Uint8Array) {
     const id = crypto.randomUUID();
     const encrypted = await encryptEntry(
         {
@@ -485,20 +334,82 @@ export async function seededVault(password: string) {
             createdAt: 1,
             updatedAt: 2,
         },
-        envelope.vaultId,
+        vault.envelope.vaultId,
         1,
         key,
     );
+    vault.entries.set(id, {
+        id,
+        revision: 1,
+        updatedAt: Date.now(),
+        ...encrypted,
+    });
+    return vault;
+}
+
+/**
+ * A vault created by this version: no password anywhere, one entry, and its
+ * master key already filed under the fixture's session secret.
+ */
+export async function seededVault() {
+    const key = newVaultKey();
+    const envelope = await createVaultEnvelope(key);
+    const vault = await withEntry(
+        { envelope, entries: new Map(), providers: [] },
+        key,
+    );
+    const keyRecord = await sealVaultKey(sessionSecret, envelope.vaultId, key);
     key.fill(0);
-    return {
-        vault: {
-            envelope,
-            entries: new Map([
-                [id, { id, revision: 1, updatedAt: Date.now(), ...encrypted }],
-            ]),
-            providers: [],
-        } satisfies FakeVault,
+    return { vault, keyRecord, migrated: { vaultId: envelope.vaultId, migratedAt: 1 } };
+}
+
+/**
+ * A vault created before the vault password was removed.
+ *
+ * Its envelope is sealed under `password` with Argon2id + XChaCha20, exactly
+ * what the old version wrote, and there is no `vault:key` record — so the
+ * status says `migrated: false` and only the password can open it once.
+ */
+export async function legacyVault(password: string) {
+    const key = newVaultKey();
+    const envelope = await legacyEnvelope(password, key);
+    const vault = await withEntry(
+        { envelope, entries: new Map(), providers: [] },
+        key,
+    );
+    key.fill(0);
+    return { vault, password };
+}
+
+/** The old wrap, rebuilt here because this version no longer writes it. */
+export async function legacyEnvelope(password: string, key: Uint8Array) {
+    const { deriveArgon2idKey, sealXChaCha } = await import(
+        "ente-base/crypto/xchacha"
+    );
+    const vaultId = crypto.randomUUID();
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const kdf = {
+        algorithm: "argon2id" as const,
+        salt: btoa(String.fromCharCode(...salt)),
+        opsLimit: 2,
+        memLimit: 32 * 1024 * 1024,
     };
+    const kek = await deriveArgon2idKey(
+        password,
+        salt,
+        kdf.opsLimit,
+        kdf.memLimit,
+    );
+    try {
+        const box = await sealXChaCha(
+            key,
+            JSON.stringify(["auth-workers:vault-key", vaultId, 1]),
+            kek,
+        );
+        return { version: 1, vaultId, kdf, ...box } as VaultEnvelope;
+    } finally {
+        kek.fill(0);
+    }
 }
 
 export const memoryStorage = () => {

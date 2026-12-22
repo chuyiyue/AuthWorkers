@@ -8,7 +8,7 @@ export const enUS = {
     aw_nav_codes: "Codes",
     aw_onboarding_title: "Getting started",
     aw_onboarding_subtitle: "Where the codes come from",
-    aw_onboarding_open_vault: "Open",
+    aw_onboarding_open_vault: "Open vault",
     aw_onboarding_footnote:
         "This page is a guide only, the code list opens first after sign-in",
     aw_app_description: "Self-hosted authenticator and data source manager",
@@ -76,18 +76,24 @@ export const enUS = {
     aw_entry_ente_hint:
         "The Ente Auth sign-in runs on Ente's own pages, the codes are then read into this vault",
 
-    aw_entry_kv_title: "Create vault",
+    aw_entry_kv_title: "Vault",
     aw_entry_kv_body:
         "Self-contained codes stored in this deployment's own vault",
     aw_entry_restore_title: "Restore backup",
     aw_entry_restore_body: "Recover codes from an encrypted backup file",
-    aw_settings_datasource_body: "Bound sources and sync status",
+    aw_settings_vault_body: "Your codes, encrypted in this deployment",
+    aw_settings_vault_hint:
+        "Signing in opens the vault, and signing out closes it",
+    aw_settings_trash_body: "Codes deleted from the list, kept until purged",
+    aw_settings_sync_body: "Read the bound sources again and copy changes in",
+    aw_settings_datasources_body: "Bound sources and sync status",
     aw_settings_export_body: "Export, encrypted backup and restore",
+    aw_settings_export_hint: "Reads the vault and every bound source",
     aw_settings_about_body: "Version, copyright and source",
     aw_settings_guide_body: "Where codes come from, in one screen",
     aw_settings_guide_open: "Open",
     aw_settings_menu_note:
-        "Data sources, export and backup, about and sign-out are all in the menu at the top right",
+        "Every screen is in this list; the menu keeps the codes page and signing out",
     aw_settings_logout_body: "End this session on this browser",
     aw_about_title: "About",
     aw_about_version: "Version {{version}}",
