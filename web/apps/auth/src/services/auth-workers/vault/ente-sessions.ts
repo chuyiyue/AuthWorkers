@@ -30,6 +30,19 @@ export interface EnteSessionStoreOptions {
     recordHistory?: (entry: SyncHistoryRecordInput) => void;
 }
 
+/**
+ * Whether a restore also reaches Ente.
+ *
+ * `sync: false` is what opening the vault uses: the session record is read and
+ * decrypted so the screen knows the source's state, and the engine comes back
+ * ready to sync, but no Ente request is made and no history row is written. The
+ * only callers that sync are the ones a user asked for — the sync button, a
+ * mode switch to mirroring, and a fresh binding.
+ */
+export interface RestoreEnteSessionOptions {
+    sync?: boolean;
+}
+
 export function createEnteSessionStore(
     vaultId: string,
     key: Uint8Array,
@@ -67,6 +80,7 @@ export function createEnteSessionStore(
     async function restore(
         sourceId: string,
         trigger: SyncTrigger,
+        options?: RestoreEnteSessionOptions,
     ): Promise<EnteRestoration> {
         const state = await vaultApi.getEnteSession(sourceId);
         check(sourceId);
@@ -113,6 +127,8 @@ export function createEnteSessionStore(
             },
         );
         engines.set(sourceId, { abort, engine });
+        if (options?.sync === false)
+            return { status: "restored", syncEnabled };
         const syncResult = await engine
             .syncNow(trigger)
             .catch((error: unknown) => {
@@ -150,17 +166,24 @@ export function createEnteSessionStore(
     };
 
     return {
-        restore: (id: string, trigger: SyncTrigger = "open") =>
+        restore: (
+            id: string,
+            trigger: SyncTrigger = "manual",
+            restoreOptions?: RestoreEnteSessionOptions,
+        ) =>
             serialize(id, async () => {
                 let result: EnteRestoration;
                 try {
-                    result = await restore(id, trigger);
+                    result = await restore(id, trigger, restoreOptions);
                 } catch {
                     check(id);
                     result = { status: "error", failure: "vault" };
                 }
                 states.set(id, result);
-                recordRestoreFailure(id, trigger, result);
+                // A restore that was told not to sync has nothing to record: the
+                // user did not ask for a run, so history must not claim one.
+                if (restoreOptions?.sync !== false)
+                    recordRestoreFailure(id, trigger, result);
                 return result;
             }),
         readHealth: async (id: string) => {

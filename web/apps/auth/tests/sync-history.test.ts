@@ -11,6 +11,7 @@ import {
     syncHistoryFromMirror,
     syncHistoryFromRestoration,
     syncHistoryFromResult,
+    syncTriggerKey,
     type SyncHistoryEntry,
 } from "../src/services/auth-workers/sync/history";
 import type { CipherBox } from "../src/services/auth-workers/vault/types";
@@ -88,6 +89,9 @@ test("drops malformed records during normalization", () => {
 });
 
 test("maps sync engine, mirror, and restoration results accurately", () => {
+    // `open` still appears here on purpose. A manual-only vault stops producing
+    // page-open runs, but the records it already wrote stay in the history and
+    // must render like any other, so the mapping keeps accepting the trigger.
     const engineOk = syncHistoryFromResult({
         sourceId: "src-1",
         sourceName: "Ente Main",
@@ -306,4 +310,18 @@ test("retries once on revision conflict and swallows persistent errors", async (
     });
     await expect(failing.record(sample("lost", 7000))).resolves.toBeUndefined();
     expect(onError).toHaveBeenCalledTimes(1);
+});
+
+test("old page-open records still parse and label, but new runs never say open", () => {
+    // Reading history written before the manual-only change.
+    const [legacy] = normalizeSyncHistory([
+        { ...sample("legacy", 1000), trigger: "open" },
+    ]);
+    expect(legacy).toMatchObject({ id: "legacy", trigger: "open" });
+    expect(syncTriggerKey("open")).toBe("aw_sync_trigger_open");
+
+    // The three triggers a run can have now are the ones a user asked for; the
+    // manual label is what every button press records.
+    expect(syncTriggerKey("manual")).toBe("aw_sync_trigger_manual");
+    expect(syncTriggerKey("bind")).toBe("aw_sync_trigger_bind");
 });

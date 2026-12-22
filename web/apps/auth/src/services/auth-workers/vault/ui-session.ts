@@ -142,6 +142,7 @@ export {
     getVaultDisplayName,
     mirrorSourceIntoVault,
     setProviderMode,
+    syncEnteSource,
     isUnlocked as vaultUnlocked,
 } from "./vault-session";
 
