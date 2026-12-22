@@ -290,16 +290,20 @@ export const entryRows = (
     readings: readonly ExportSourceReading[],
     entries: readonly ExportEntry[],
 ): EntryRowModel[] => {
-    const labels = new Map(readings.map((r) => [r.sourceId, r.label]));
+    const sources = new Map(
+        readings.map((r) => [r.sourceId, { label: r.label, kind: r.kind }]),
+    );
     return entries.map((entry) => {
         const sourceId = entry.sourceId ?? localSourceId;
+        const source = sources.get(sourceId);
         return {
             id: entry.id,
             issuer: entry.issuer,
             account: entry.account,
             type: entry.type,
             sourceId,
-            sourceLabel: labels.get(sourceId) ?? sourceId,
+            sourceKind: source?.kind ?? "kv",
+            sourceLabel: source?.label ?? sourceId,
             trashed: (entry.trashedAt ?? null) !== null,
             notSynced: entry.syncWithEnte === false,
         };

@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { loadExportCapabilities, type ExportCapabilities } from "./export-formats";
-import { readSources, scopeSummary, type ExportSourceReading } from "./export-sources";
+import type { EntryRowModel } from "./ExportControls";
+import {
+    entriesOf,
+    entryRows,
+    readSources,
+    scopeSummary,
+    type ExportSourceReading,
+} from "./export-sources";
 import {
     entriesForDraft,
     exportBlock,
@@ -27,6 +34,13 @@ export interface ExportWorkspace {
     draft: ExportDraft;
     patch: (next: Partial<ExportDraft>) => void;
     entries: ReturnType<typeof entriesForDraft>;
+    /**
+     * Every row the "chosen codes" picker may offer: all sources, all entries,
+     * regardless of the scope in the draft. The picker must list the vault even
+     * while nothing is ticked yet, so it cannot read `entries` — under that
+     * scope `entries` is already filtered by the (still empty) selection.
+     */
+    entryRows: EntryRowModel[];
     summary: ReturnType<typeof scopeSummary>;
     refresh: () => Promise<void>;
     block: string | undefined;
@@ -46,6 +60,10 @@ export const useExportWorkspace = (): ExportWorkspace => {
         [readings, draft],
     );
     const summary = useMemo(() => scopeSummary(entries), [entries]);
+    const entryChoices = useMemo(
+        () => entryRows(readings, entriesOf(readings)),
+        [readings],
+    );
 
     const patch = useCallback(
         (next: Partial<ExportDraft>) =>
@@ -77,6 +95,7 @@ export const useExportWorkspace = (): ExportWorkspace => {
         draft,
         patch,
         entries,
+        entryRows: entryChoices,
         summary,
         refresh,
         block: block ? exportBlockMessage(block) : undefined,

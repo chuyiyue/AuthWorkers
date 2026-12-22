@@ -32,9 +32,23 @@ export const hoverDark = "#2b2b2b";
 export const pressLight = "#e2e2e2";
 export const pressDark = "#333333";
 
-/** Row heights. A list row is 56 px: tall enough for two lines, short enough
- * that a phone shows a real list instead of one row per screen. */
-export const rowMinHeight = 56;
+/**
+ * Row heights. A list row is 52 px: a 30 px mark and one 20 px line of text
+ * centred in it, so a list of single-line destinations reads as a compact
+ * column instead of a stack of cards, while a two-line row still fits.
+ */
+export const rowMinHeight = 52;
+
+/**
+ * The leading mark of a row, as a square. One number for the box and one for
+ * the tile radius, so the icon column of a list has one left edge and one size
+ * on both a desk and a phone.
+ */
+export const rowIconSize = 30;
+export const rowIconRadius = "9px";
+
+/** The gap between a row's mark and its text, and between its text and the edge. */
+export const rowGap = 1.25;
 
 /**
  * The wider columns the code list may take on a desktop: `grid` spreads to

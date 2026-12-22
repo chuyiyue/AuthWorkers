@@ -10,6 +10,7 @@ import {
     upstreamCopyrightNotice,
     upstreamProjectURL,
 } from "./brand";
+import { rowIconRadius, rowIconSize } from "./design";
 import { backTargetFor, settingsDestinations } from "./navigation";
 import { useAdminSession } from "./session";
 import { Card, ListRow, PageShell } from "./ui";
@@ -38,8 +39,14 @@ const SettingsPage: React.FC = () => {
             </Card>
             <Typography
                 component="footer"
-                sx={{ fontSize: 12 }}
-                color="text.muted"
+                sx={{
+                    fontSize: 11.5,
+                    fontWeight: 500,
+                    lineHeight: "16px",
+                    letterSpacing: 0,
+                    mt: -0.5,
+                    color: "text.muted",
+                }}
             >
                 {t("aw_about_version", { version: appVersion })}
                 {" · "}
@@ -55,7 +62,8 @@ const SettingsPage: React.FC = () => {
 
 export default SettingsPage;
 
-/** The leading mark of a settings row: the same square for every entry. */
+/** The leading mark of a settings row: the same square for every entry, sized
+ * from the shared row tokens so the icon column has one width and one radius. */
 const RowIcon: React.FC<{ icon: typeof ShieldKeyIcon }> = ({ icon }) => (
     <Stack
         aria-hidden
@@ -63,10 +71,10 @@ const RowIcon: React.FC<{ icon: typeof ShieldKeyIcon }> = ({ icon }) => (
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            width: 30,
-            height: 30,
+            width: rowIconSize,
+            height: rowIconSize,
             flexShrink: 0,
-            borderRadius: "9px",
+            borderRadius: rowIconRadius,
             color: "text.muted",
             backgroundColor: "rgba(0, 0, 0, 0.04)",
             ...theme.applyStyles("dark", {

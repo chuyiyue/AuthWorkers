@@ -16,7 +16,6 @@ import {
     needsPassword,
     type ExportFormatID,
 } from "./export-formats";
-import { entryRows } from "./export-sources";
 import {
     ActionButton,
     ActionStatusLine,
@@ -30,7 +29,14 @@ import { DataSourceIcon } from "./DataSourceIdentity";
 import { backTargetFor } from "./navigation";
 import { RestorePanel } from "./RestorePanel";
 import { useAdminSession } from "./session";
-import { Card, DisabledNote, PageShell, SectionHeader } from "./ui";
+import {
+    Card,
+    DisabledNote,
+    PageShell,
+    SectionHeader,
+    SegmentedControl,
+    type SegmentOption,
+} from "./ui";
 import { useExportWorkspace, type ExportWorkspace } from "./useExportWorkspace";
 import type { ExportDraft } from "./useExportAction";
 import { VaultRecoveryCard } from "./VaultRebuild";
@@ -136,8 +142,16 @@ const PlaintextWarning: React.FC = () => (
 const BackupCard: React.FC<{ workspace: ExportWorkspace }> = ({
     workspace,
 }) => {
-    const { readings, draft, patch, entries, summary, capabilities, action } =
-        workspace;
+    const {
+        readings,
+        draft,
+        patch,
+        entries,
+        entryRows,
+        summary,
+        capabilities,
+        action,
+    } = workspace;
     const unreadable = readings.filter((reading) => reading.status != "ready");
     const plaintext = isPlaintextFormat(draft.format);
 
@@ -153,7 +167,7 @@ const BackupCard: React.FC<{ workspace: ExportWorkspace }> = ({
                     readings={readings}
                     draft={draft}
                     patch={patch}
-                    entries={entries}
+                    entryChoices={entryRows}
                     summary={summary}
                     unreadable={unreadable}
                 />
@@ -227,106 +241,99 @@ const BackupCard: React.FC<{ workspace: ExportWorkspace }> = ({
     );
 };
 
-/** Scope: the three choices, the source checkboxes and the entry list. */
+/** Scope: the three choices as one segmented bar, then the source checkboxes or
+ * the entry picker that the chosen segment calls for. */
 const ScopeSteps: React.FC<{
     readings: ExportWorkspace["readings"];
     draft: ExportDraft;
     patch: ExportWorkspace["patch"];
-    entries: ExportWorkspace["entries"];
+    /** Every row the entry picker can offer, independent of the current scope. */
+    entryChoices: ExportWorkspace["entryRows"];
     summary: ExportWorkspace["summary"];
     unreadable: ExportWorkspace["readings"];
-}> = ({ readings, draft, patch, entries, summary, unreadable }) => (
-    <Stack sx={{ gap: 1 }}>
-        <SectionHeader title={t("aw_export_scope_title")} />
-        <ScopeRow
-            name="export-scope"
-            value="all"
-            current={draft.scopeKind}
-            label={t("aw_export_scope_all")}
-            onSelect={() => patch({ scopeKind: "all" })}
-        />
-        <ScopeRow
-            name="export-scope"
-            value="sources"
-            current={draft.scopeKind}
-            label={t("aw_export_scope_sources")}
-            disabled={readings.length < 2}
-            disabledReason={
-                readings.length < 2
-                    ? t("aw_source_filter_single_reason")
-                    : undefined
-            }
-            onSelect={() => patch({ scopeKind: "sources" })}
-        />
-        <ScopeRow
-            name="export-scope"
-            value="selected"
-            current={draft.scopeKind}
-            label={t("aw_export_scope_selected")}
-            onSelect={() => patch({ scopeKind: "selected" })}
-        />
-        {draft.scopeKind == "sources" && (
-            <Stack sx={{ gap: 0.75 }}>
-                {readings.map((source) => (
-                    <SourceChoice
-                        key={source.sourceId}
-                        source={source}
-                        checked={draft.sourceIds.includes(source.sourceId)}
-                        onToggle={(checked) =>
-                            patch({
-                                sourceIds: checked
-                                    ? [...draft.sourceIds, source.sourceId]
-                                    : draft.sourceIds.filter(
-                                          (id) => id != source.sourceId,
-                                      ),
-                            })
-                        }
-                    />
-                ))}
-            </Stack>
-        )}
-        {draft.scopeKind == "selected" && (
-            <EntrySelectionList
-                entries={entryRows(readings, entries)}
-                selected={draft.selectedIds}
-                onToggle={(id) => {
-                    const next = new Set(draft.selectedIds);
-                    if (next.has(id)) next.delete(id);
-                    else next.add(id);
-                    patch({ selectedIds: next });
-                }}
-                onAll={() =>
-                    patch({
-                        selectedIds: new Set(
-                            readings.flatMap((reading) =>
-                                reading.entries.map((entry) => entry.id),
-                            ),
-                        ),
-                    })
-                }
-                onNone={() => patch({ selectedIds: new Set() })}
+}> = ({
+    readings,
+    draft,
+    patch,
+    entryChoices,
+    summary,
+    unreadable,
+}) => {
+    const singleSource = readings.length < 2;
+    return (
+        <Stack sx={{ gap: 1 }}>
+            <SectionHeader title={t("aw_export_scope_title")} />
+            <SegmentedControl
+                label={t("aw_export_scope_title")}
+                value={draft.scopeKind}
+                options={scopeOptions()}
+                onChange={(scopeKind) => patch({ scopeKind })}
             />
-        )}
-        <Typography
-            sx={{
-                fontSize: 12,
-                fontWeight: 600,
-                color: "text.muted",
-                fontVariantNumeric: "tabular-nums",
-            }}
-        >
-            {t("aw_export_selection_summary", {
-                total: summary.total,
-                trashed: summary.trashed,
-                notSynced: summary.notSynced,
-                sources: summary.sources,
-            })}
-        </Typography>
-        {unreadable.length > 0 && (
-            <DisabledNote reason={t("aw_export_sources_failed")} />
-        )}
-    </Stack>
-);
+            {draft.scopeKind == "sources" && singleSource && (
+                <DisabledNote reason={t("aw_source_filter_single_reason")} />
+            )}
+            {draft.scopeKind == "sources" && !singleSource && (
+                <Stack sx={{ gap: 0.75 }}>
+                    {readings.map((source) => (
+                        <SourceChoice
+                            key={source.sourceId}
+                            source={source}
+                            checked={draft.sourceIds.includes(source.sourceId)}
+                            onToggle={(checked) =>
+                                patch({
+                                    sourceIds: checked
+                                        ? [...draft.sourceIds, source.sourceId]
+                                        : draft.sourceIds.filter(
+                                              (id) => id != source.sourceId,
+                                          ),
+                                })
+                            }
+                        />
+                    ))}
+                </Stack>
+            )}
+            {draft.scopeKind == "selected" && (
+                <EntrySelectionList
+                    entries={entryChoices}
+                    selected={draft.selectedIds}
+                    onToggle={(id) => {
+                        const next = new Set(draft.selectedIds);
+                        if (next.has(id)) next.delete(id);
+                        else next.add(id);
+                        patch({ selectedIds: next });
+                    }}
+                    onAll={(ids) =>
+                        patch({
+                            selectedIds: new Set([
+                                ...draft.selectedIds,
+                                ...ids,
+                            ]),
+                        })
+                    }
+                    onNone={() => patch({ selectedIds: new Set() })}
+                />
+            )}
+            <Typography
+                sx={{
+                    fontSize: 12,
+                    fontWeight: 600,
+                    color: "text.muted",
+                    fontVariantNumeric: "tabular-nums",
+                }}
+            >
+                {t("aw_export_selection_summary", {
+                    total: summary.total,
+                    trashed: summary.trashed,
+                    notSynced: summary.notSynced,
+                    sources: summary.sources,
+                })}
+            </Typography>
+            {unreadable.length > 0 && (
+                <DisabledNote reason={t("aw_export_sources_failed")} />
+            )}
+        </Stack>
+    );
+};
 
 /** Format: every implemented format as a card; the gated one says why it stays off. */
 const FormatStep: React.FC<{
@@ -448,46 +455,13 @@ const SourceChoice: React.FC<{
     </Box>
 );
 
-/** One row of the single-choice scope group, rendered as a native radio. */
-const ScopeRow: React.FC<{
-    name: string;
-    value: ExportDraft["scopeKind"];
-    current: ExportDraft["scopeKind"];
-    label: string;
-    onSelect: () => void;
-    disabled?: boolean;
-    disabledReason?: string;
-}> = ({ name, value, current, label, onSelect, disabled, disabledReason }) => (
-    <Stack sx={{ gap: 0.5 }}>
-        <Box
-            component="label"
-            sx={{
-                display: "flex",
-                gap: 1.25,
-                alignItems: "flex-start",
-                cursor: disabled ? "not-allowed" : "pointer",
-            }}
-        >
-            <Box
-                component="input"
-                type="radio"
-                name={name}
-                value={value}
-                checked={current == value}
-                disabled={disabled}
-                onChange={onSelect}
-                sx={{ m: 0, mt: "2px", flexShrink: 0 }}
-            />
-            <Stack sx={{ minWidth: 0 }}>
-                <Typography sx={{ fontSize: 13.5, fontWeight: 650 }}>
-                    {label}
-                </Typography>
-            </Stack>
-        </Box>
-        {disabledReason && (
-            <Box sx={{ pl: 3.5 }}>
-                <DisabledNote reason={disabledReason} />
-            </Box>
-        )}
-    </Stack>
-);
+/**
+ * The three scopes, in the order the bar shows them. Built per render, not at
+ * module load: `t` at import time runs before the app merges its locale files,
+ * which would freeze empty labels into the bar.
+ */
+const scopeOptions = (): SegmentOption<ExportDraft["scopeKind"]>[] => [
+    { value: "all", label: t("aw_export_scope_all") },
+    { value: "sources", label: t("aw_export_scope_sources") },
+    { value: "selected", label: t("aw_export_scope_selected") },
+];
