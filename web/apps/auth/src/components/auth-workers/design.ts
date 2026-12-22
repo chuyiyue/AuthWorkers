@@ -8,6 +8,11 @@ import {
 
 export const rowMinHeight = 48;
 export const rowIconSize = 20;
+export const settingsRowHeight = 52;
+export const settingsRowIconSize = 30;
+export const settingsRowIconRadius = "9px";
+export const codeCardRadius = "20px";
+
 export const rowGap = 1.25;
 
 export const pageMaxWidth = 760;

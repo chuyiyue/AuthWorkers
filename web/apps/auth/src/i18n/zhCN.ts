@@ -54,7 +54,6 @@ export const zhCN = {
     aw_ente_passkey_option_web_action: "打开 Ente Auth 网页版",
     aw_entry_restore_title: "恢复备份",
     aw_entry_restore_body: "从加密备份文件恢复验证码",
-    aw_about_version: "版本 {{version}}",
     aw_datasource_title: "数据源",
     aw_datasource_ente_name: "Ente Auth",
     aw_datasource_ente_kind: "只读绑定",

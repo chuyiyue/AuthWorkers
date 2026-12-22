@@ -57,7 +57,6 @@ export const enUS = {
     aw_ente_passkey_option_web_action: "Open the Ente Auth web app",
     aw_entry_restore_title: "Restore backup",
     aw_entry_restore_body: "Recover codes from an encrypted backup file",
-    aw_about_version: "Version {{version}}",
     aw_datasource_title: "Data sources",
     aw_datasource_ente_name: "Ente Auth",
     aw_datasource_ente_kind: "Read-only binding",

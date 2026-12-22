@@ -157,8 +157,8 @@ test("settings is one flat list, and the menu keeps only trash, settings and sig
     expect(found).toEqual(settingsHrefs);
     const page = read("components/auth-workers/SettingsPage.tsx");
     // Every row is the shared one; no screen carries its own list item.
-    expect(page).toContain("RowButtonGroup");
-    expect(page).toContain("<RowButton");
+    expect(page).toContain('<Card variant="plain">');
+    expect(page).toContain("<ListRow");
     expect(page).toContain("settingsDestinations");
     // A flat list has no nested sections to open.
     expect(page).not.toContain("Accordion");
@@ -205,22 +205,15 @@ test("settings is one flat list, and the menu keeps only trash, settings and sig
     );
 });
 
-test("settings uses the upstream row group with unboxed list icons", () => {
+test("settings uses boxed icons and omits the version footer", () => {
     const design = read("components/auth-workers/design.ts");
     const settings = read("components/auth-workers/SettingsPage.tsx");
-    expect(design).toMatch(/export const rowMinHeight = 48;/);
-    expect(design).toMatch(/export const rowIconSize = 20;/);
-    expect(settings).toContain("ente-base/components/RowButton");
-    expect(settings).toContain("<RowButtonDivider");
-    expect(settings).toContain("<ListIcon");
-});
-
-test("no settings row carries a background of its own", () => {
-    const settings = read("components/auth-workers/SettingsPage.tsx");
-    const ui = read("components/auth-workers/ui.tsx");
-    // The row links paint only on hover/active; the resting state is the card.
-    expect(ui).toContain('backgroundColor: "transparent"');
-    expect(settings).not.toMatch(/<RowButton[^>]*sx=\{\{[^}]*backgroundColor/);
+    expect(design).toContain("settingsRowHeight = 52");
+    expect(design).toContain("settingsRowIconSize = 30");
+    expect(design).toContain('settingsRowIconRadius = "9px"');
+    expect(settings).toContain('<RowIcon');
+    expect(settings).toContain('variant="settings"');
+    expect(settings).not.toContain('component="footer"');
 });
 
 test("settings rows have no subtitles or hints", () => {

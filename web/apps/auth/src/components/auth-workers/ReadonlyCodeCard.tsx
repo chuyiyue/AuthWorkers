@@ -12,6 +12,7 @@ import {
     islandControlLight,
     islandSurfaceLight,
 } from "../AuthLayout";
+import { codeCardRadius } from "./design";
 import { CodeCopy, useCodeCopy } from "./CodeCopy";
 import type { ReadonlyEntryView } from "./contract";
 import { ReadonlyBadge } from "./DataSourcePieces";
@@ -195,7 +196,7 @@ const cardSurfaceSx =
         textAlign: "left",
         font: "inherit",
         color: "text.base",
-        borderRadius: "20px",
+        borderRadius: codeCardRadius,
         overflow: "hidden",
         backgroundColor: islandSurfaceLight,
         boxShadow: isPinned ? pinnedCardShadow : "none",
