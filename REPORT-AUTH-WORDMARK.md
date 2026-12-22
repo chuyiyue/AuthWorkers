@@ -1,7 +1,7 @@
 # auth wordmark and settings — implementation report
 
 Branch `feat/auth-wordmark-settings`, worktree `/data/workspace/auth-wordmark-wt`,
-base `9bf6438715`. 39 files changed, +1242 / −3852.
+base `9bf6438715`. 44 files changed, +2938 / −3852.
 
 The round had two halves that turned out to be the same job: one shared visual
 language for every screen (`design.ts` + `ui.tsx`), and the wordmark/quick-nav

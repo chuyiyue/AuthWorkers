@@ -60,33 +60,33 @@ const OnmeWordmark = (): React.JSX.Element => (
 /**
  * The toolbar wordmark: `auth`.
  *
- * Four letters on the same baseline and cap height as the product word, drawn
- * with the same stroke weight (the `onme` strokes are about 62 units of 264) and
- * the same round terminals: the `a` keeps its single-storey bowl and its
- * straight stem, the `u` and the `t` are drawn as one and a half widths of bowl
- * plus stem, and the `h` repeats the `n` shape from `onme` with a taller stem.
- * Ascenders (`t`, `h`) run from y=33 to the baseline at y=238, the x-height
- * letters from y=112, exactly as in the product word.
+ * Four letters on the same baseline and height as the product word, drawn
+ * with the same stroke weight (about 60 units of 264): the `a` is the
+ * product word's bowl with a straight stem on its right, the `u` is that
+ * bowl opened at the top, the `t` is a stem with its cross bar, and the
+ * `h` repeats the `n` shape from `onme`. Each letter is its own path
+ * inside the viewBox, so the word stays legible at toolbar size.
  */
 const AuthWordmark = (): React.JSX.Element => (
     <svg
         role="img"
         aria-label="auth"
         height={18}
-        viewBox="0 0 556 264"
+        viewBox="0 0 744 264"
         xmlns="http://www.w3.org/2000/svg"
         fill="currentColor"
     >
-        {/* a — single-storey bowl, stem on the right */}
+        {/* a — bowl plus stem on the right */}
         <path
             fillRule="evenodd"
-            d="M104 100c-52 0-88 44-88 69s36 69 88 69c26 0 46-10 58-26v20h62V106h-62v20c-12-16-32-26-58-26Zm10 47c20 0 34 18 34 22s-14 22-34 22-32-18-32-22 12-22 32-22Z"
+            d="M92 33C38 33 0 81 0 148s38 116 92 116 92-49 92-116S146 33 92 33Zm0 66c19 0 31 19 31 49s-12 50-31 50-31-20-31-50 12-49 31-49Z"
         />
-        {/* u — bowl plus stem, the stem runs past the bowl's bottom */}
-        <path d="M196 112h58v87c0 20 10 31 27 31s30-14 30-35v-83h58v152h-58v-20c-12 16-29 25-51 25-40 0-64-32-64-79Z" />
-        {/* t — ascender with its cross bar */}
-        <path d="M376 33h62v79h46v52h-46v100h-62Z" />
+        <path d="M152 39h60v219h-60Z" />
+        {/* u — two stems joined by the bowl */}
+        <path d="M236 39h60v146c0 18 8 27 24 27s24-9 24-27V39h60v146c0 48-33 79-84 79s-84-31-84-79Z" />
+        {/* t — stem with its cross bar */}
+        <path d="M440 10h56v70h44v52h-44v126h-56V132h-28V80h28Z" />
         {/* h — stem plus the n shoulder from the product word */}
-        <path d="M494 33h62v91c12-15 29-24 51-24 40 0 61 33 61 82v82h-62V166c0-20-8-30-23-30-17 0-27 13-27 34v94h-62Z" />
+        <path d="M564 33h60v77c12-15 29-24 52-24 43 0 65 34 65 85v87h-61v-92c0-22-9-33-26-33-19 0-30 14-30 37v88h-60Z" />
     </svg>
 );
