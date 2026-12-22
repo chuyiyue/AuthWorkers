@@ -9,7 +9,7 @@ import {
     TextField,
     Typography,
 } from "@mui/material";
-import { t } from "i18next";
+import i18n, { t } from "i18next";
 import React, { useCallback, useEffect, useState } from "react";
 import { webDavCollectionUrl } from "../../services/auth-workers/export/webdav";
 import {
@@ -68,15 +68,9 @@ export const WebDavPanel: React.FC<{
     vaultReady: boolean;
     draft: ExportDraft;
     lastFile: ExportFile | undefined;
-    /**
-     * Why the file to upload cannot be built yet, when the page already knows:
-     * the cloud sync screen reads the same draft the backup form does, so its
-     * answers take precedence over this panel's own checks.
-     */
-    blockedReason?: string;
     /** Runs after a successful upload, so the page can re-read the sources. */
     onUploaded?: () => void;
-}> = ({ entries, draft, lastFile, blockedReason, onUploaded, vaultReady }) => {
+}> = ({ entries, draft, lastFile, onUploaded, vaultReady }) => {
     const [target, setTarget] = useState<WebDavSettings>();
     const [loadState, setLoadState] = useState<"loading" | "ready" | "failed">(
         "loading",
@@ -241,8 +235,7 @@ export const WebDavPanel: React.FC<{
             ? t("aw_export_selection_empty")
             : lastFile
               ? undefined
-              : ((needsUploadPassword ? undefined : blockedReason) ??
-                blockedExportReason()));
+              : blockedExportReason());
 
     return (
         <Card>
@@ -280,7 +273,9 @@ export const WebDavPanel: React.FC<{
                         <AppButton
                             size="row"
                             label={t(
-                                target ? "aw_webdav_edit" : "aw_webdav_configure",
+                                target
+                                    ? "aw_webdav_edit"
+                                    : "aw_webdav_configure",
                             )}
                             disabled={busy}
                             onClick={() => setDialog("edit")}
@@ -378,7 +373,7 @@ const TransferResult: React.FC<{ label: string; result?: WebDavResult }> = ({
                 dateTime={new Date(result.at).toISOString()}
                 sx={{ typography: "mini", color: "text.muted" }}
             >
-                {new Date(result.at).toLocaleString()}
+                {new Date(result.at).toLocaleString(i18n.resolvedLanguage)}
             </Typography>
         )}
         <Chip

@@ -4,10 +4,6 @@ import { Box, Stack, Typography } from "@mui/material";
 import { t } from "i18next";
 import { vaultUnlocked } from "../../services/auth-workers/vault/ui-session";
 import React from "react";
-import {
-    losesPartition,
-    needsPassword,
-} from "./export-formats";
 import { backTargetFor } from "./navigation";
 import { useAdminSession } from "./session";
 import { AppButton, Card, DisabledNote, PageShell, SectionHeader } from "./ui";
@@ -37,7 +33,6 @@ const CloudSyncPage: React.FC = () => {
     const vaultNotReady = workspace.readings.some(
         (reading) => reading.kind == "kv" && reading.status != "ready",
     );
-    const blocked = manualBlock(workspace);
 
     return (
         <PageShell
@@ -79,7 +74,6 @@ const CloudSyncPage: React.FC = () => {
                             onClick={() => void workspace.refresh()}
                         />
                     </Stack>
-                    {workspace.block && <DisabledNote reason={workspace.block} />}
                 </Stack>
             </Card>
 
@@ -88,7 +82,6 @@ const CloudSyncPage: React.FC = () => {
                 entries={workspace.entries}
                 draft={workspace.draft}
                 lastFile={workspace.action.lastFile}
-                blockedReason={blocked}
                 onUploaded={() => void workspace.refresh()}
             />
 
@@ -98,20 +91,6 @@ const CloudSyncPage: React.FC = () => {
 };
 
 export default CloudSyncPage;
-
-/**
- * Why a remote backup cannot be built from the current draft: the same reasons
- * the backup button reports, gathered here so the WebDAV panel can say one
- * sentence instead of repeating the whole form.
- */
-const manualBlock = (workspace: ExportWorkspace): string | undefined => {
-    const { draft, entries, readings, block } = workspace;
-    if (!readings.length) return t("aw_export_loading");
-    if (!entries.length) return t("aw_export_selection_empty");
-    if (block && needsPassword(draft.format)) return block;
-    if (block && losesPartition(draft.format, entries)) return block;
-    return undefined;
-};
 
 /**
  * What the export core read from each source, with the reason a source could
@@ -167,7 +146,7 @@ const DiagnosticRow: React.FC<{
         >
             <HugeiconsIcon
                 icon={DatabaseSyncIcon}
-                size={16}
+                size={20}
                 strokeWidth={1.8}
             />
         </Box>
