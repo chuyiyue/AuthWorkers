@@ -70,6 +70,31 @@ test("normalizes what it reads, dropping fields this build does not know", () =>
     expect(normalizeSettings({ locale: 5 })).toEqual({});
 });
 
+/**
+ * The card layout is the preference this round added. It is a closed set, so
+ * the check is that a name travels, that a value this build does not know is
+ * dropped instead of surviving, and that a record written before the choice
+ * existed reads back as "no choice" — which is what makes `grid` the default.
+ */
+test("the card layout survives as one of three names", () => {
+    for (const layout of ["grid", "large", "list"])
+        expect(normalizeSettings({ cardLayout: layout })).toEqual({
+            cardLayout: layout,
+        });
+    // An older record has no such field at all: it must not be invented.
+    expect(normalizeSettings({ locale: "zh-CN" })).toEqual({ locale: "zh-CN" });
+});
+
+test("a card layout this build does not know is dropped, not kept", () => {
+    const rejected = ["compact", "Grid", "", "masonry", 3, null, {}, ["list"]];
+    for (const value of rejected)
+        expect(normalizeSettings({ cardLayout: value })).toEqual({});
+    // The rest of the record still reads, so one bad field loses only itself.
+    expect(
+        normalizeSettings({ cardLayout: "masonry", locale: "en-US" }),
+    ).toEqual({ locale: "en-US" });
+});
+
 /** One fake account: settings route plus a vault that unlocks against it. */
 async function fakeAccount() {
     const envelope = await createVaultEnvelope(key);

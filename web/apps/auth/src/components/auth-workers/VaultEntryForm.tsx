@@ -32,14 +32,9 @@ import {
 import { FocusVisibleButton } from "ente-base/components/mui/FocusVisibleButton";
 import { t } from "i18next";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import {
-    islandControlDark,
-    islandControlLight,
-    islandSurfaceLight,
-} from "../AuthLayout";
 import { DataSourceIcon } from "./DataSourceIdentity";
 import { sourceIconSrc } from "./source-icons";
-import { buttonSx, InfoHint } from "./ui";
+import { buttonSx, InfoHint, SegmentedControl } from "./ui";
 
 /**
  * One form for adding and for editing. The brief asks for exactly that: the
@@ -865,7 +860,8 @@ interface ChoiceFieldProps {
     onChange: (value: string) => void;
 }
 
-/** Segmented control; three options at most, so a select would be heavier. */
+/** Segmented control under its own label; the control itself is the shared one,
+ * so a two-choice field here looks like the code list's layout switcher. */
 const ChoiceField: React.FC<ChoiceFieldProps> = ({
     label,
     value,
@@ -878,57 +874,15 @@ const ChoiceField: React.FC<ChoiceFieldProps> = ({
         >
             {label}
         </Typography>
-        <Stack
-            direction="row"
-            sx={(theme) => ({
-                gap: 0.5,
-                p: 0.5,
-                borderRadius: "9px",
-                backgroundColor: islandControlLight,
-                ...theme.applyStyles("dark", {
-                    backgroundColor: islandControlDark,
-                }),
-            })}
-        >
-            {options.map((option) => {
-                const selected = option.value == value;
-                return (
-                    <Box
-                        component="button"
-                        type="button"
-                        key={option.value}
-                        onClick={() => onChange(option.value)}
-                        aria-pressed={selected}
-                        sx={(theme) => ({
-                            flex: 1,
-                            height: 28,
-                            border: "none",
-                            borderRadius: "6px",
-                            font: "inherit",
-                            fontSize: 12,
-                            fontWeight: 700,
-                            cursor: "pointer",
-                            color: selected ? "text.base" : "text.muted",
-                            backgroundColor: selected
-                                ? islandSurfaceLight
-                                : "transparent",
-                            "&:focus-visible": {
-                                outline: "2px solid",
-                                outlineColor: "accent.main",
-                                outlineOffset: 1,
-                            },
-                            ...theme.applyStyles("dark", {
-                                backgroundColor: selected
-                                    ? "#2b2b2b"
-                                    : "transparent",
-                            }),
-                        })}
-                    >
-                        {option.label}
-                    </Box>
-                );
-            })}
-        </Stack>
+        <SegmentedControl
+            label={label}
+            value={value}
+            options={options.map((option) => ({
+                value: option.value,
+                label: option.label,
+            }))}
+            onChange={onChange}
+        />
     </Stack>
 );
 

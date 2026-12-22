@@ -1,4 +1,5 @@
 import VaultPage from "@/components/auth-workers/VaultPage";
+import type { CardLayout } from "@/services/auth-workers/vault/ui-settings";
 import { startSession } from "@/services/auth-workers/vault/vault-session";
 import React, { useEffect, useState } from "react";
 
@@ -16,6 +17,16 @@ import React, { useEffect, useState } from "react";
  */
 const enabled = process.env.NEXT_PUBLIC_VAULT_DEMO == "1";
 
+/**
+ * `?layout=grid|large|list` seeds the harness account's settings record with
+ * that layout, so one capture per layout opens the real screen already in it.
+ * An unknown value is ignored and the account keeps `grid`.
+ */
+const layoutFromQuery = (): CardLayout => {
+    const value = new URLSearchParams(window.location.search).get("layout");
+    return value == "large" || value == "list" ? value : "grid";
+};
+
 const DemoVaultPage: React.FC = () => {
     const [ready, setReady] = useState(false);
 
@@ -24,7 +35,7 @@ const DemoVaultPage: React.FC = () => {
         void (async () => {
             const { installVaultDemo } =
                 await import("@/components/auth-workers/vault-demo");
-            await installVaultDemo();
+            await installVaultDemo(layoutFromQuery());
             // The same path a signed-in visitor takes; the key is synthetic.
             startSession();
             // The screens read their language from the vault's settings record,

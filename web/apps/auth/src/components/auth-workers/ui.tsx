@@ -31,6 +31,7 @@ import {
     controlDark,
     controlLight,
     fontSize,
+    pageColumnSx,
     pageGroundSx,
     pageMaxWidth,
     popupPaperSx,
@@ -79,6 +80,13 @@ interface PageShellProps extends React.PropsWithChildren {
     menu?: boolean;
     /** Centre the title block, for an empty screen. */
     align?: "start" | "center";
+    /**
+     * Width of the content column, in px. Only the code list passes something
+     * other than the default: 760 px suits a column of text, while a wall of
+     * short codes reads better across a wider page. The app bar follows it, so
+     * the header and the content keep one left edge.
+     */
+    width?: number;
 }
 
 /**
@@ -96,6 +104,7 @@ export const PageShell: React.FC<PageShellProps> = ({
     actions,
     menu = true,
     align = "start",
+    width = pageMaxWidth,
     children,
 }) => {
     const router = useRouter();
@@ -107,7 +116,11 @@ export const PageShell: React.FC<PageShellProps> = ({
                 title={`${title} | ${appBrandName}`}
                 description={t("aw_app_description")}
             />
-            <Stack component="header" direction="row" sx={appBarSx}>
+            <Stack
+                component="header"
+                direction="row"
+                sx={(theme) => appBarSx(theme, width)}
+            >
                 {backTo ? (
                     <>
                         <ToolButton
@@ -144,10 +157,7 @@ export const PageShell: React.FC<PageShellProps> = ({
                 component="main"
                 sx={{
                     flex: 1,
-                    width: "100%",
-                    maxWidth: pageMaxWidth,
-                    mx: "auto",
-                    px: { xs: 1.5, sm: 2 },
+                    ...pageColumnSx(width),
                     pb: {
                         xs: "calc(20px + env(safe-area-inset-bottom))",
                         sm: 3,
@@ -844,6 +854,128 @@ export const AppButton: React.FC<AppButtonProps> = ({
         </FocusVisibleButton>
     );
 };
+
+// ---------------------------------------------------------------- segcontrol
+
+export interface SegmentOption<T extends string> {
+    value: T;
+    /** The text shown on the segment, or its tooltip when it is icon-only. */
+    label: string;
+    icon?: IconType;
+}
+
+interface SegmentedControlProps<T extends string> {
+    /** The group's name, for the accessible role. */
+    label: string;
+    options: readonly SegmentOption<T>[];
+    value: T;
+    onChange: (value: T) => void;
+    /**
+     * Icon-only segments: the label moves to `title` and `aria-label`, and the
+     * group stays narrow enough for a phone's toolbar. Off by default, so the
+     * segments carry their text where there is room for it.
+     */
+    iconsOnly?: boolean;
+    sx?: Style;
+}
+
+/**
+ * A row of segments where exactly one is on: the app's one segmented control.
+ * It is the same control whether it sits in a form (a code's type, a source's
+ * storing mode) or in the code list's toolbar (three layouts) — the caller
+ * passes the options and the current value, the selected segment is drawn on a
+ * raised surface, and keyboard focus gets the accent outline.
+ */
+export const SegmentedControl = <T extends string>({
+    label,
+    options,
+    value,
+    onChange,
+    iconsOnly,
+    sx,
+}: SegmentedControlProps<T>) => (
+    <Stack
+        direction="row"
+        role="radiogroup"
+        aria-label={label}
+        sx={(theme) => ({
+            flexShrink: 0,
+            gap: 0.5,
+            p: 0.5,
+            borderRadius: radiusControl,
+            backgroundColor: controlLight,
+            ...theme.applyStyles("dark", { backgroundColor: controlDark }),
+            ...sx,
+        })}
+    >
+        {options.map((option) => {
+            const selected = option.value == value;
+            return (
+                <Box
+                    component="button"
+                    type="button"
+                    key={option.value}
+                    role="radio"
+                    aria-checked={selected}
+                    aria-label={iconsOnly ? option.label : undefined}
+                    title={iconsOnly ? option.label : undefined}
+                    onClick={() => onChange(option.value)}
+                    sx={(theme) => ({
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: 0.5,
+                        flex: iconsOnly ? "0 0 auto" : 1,
+                        width: iconsOnly ? 34 : "auto",
+                        minWidth: 0,
+                        height: 28,
+                        px: iconsOnly ? 0 : 1,
+                        border: "none",
+                        borderRadius: "6px",
+                        font: "inherit",
+                        fontSize: fontSize.caption,
+                        fontWeight: 700,
+                        whiteSpace: "nowrap",
+                        cursor: "pointer",
+                        color: selected ? "text.base" : "text.muted",
+                        backgroundColor: selected
+                            ? surfaceLight
+                            : "transparent",
+                        "&:hover": {
+                            backgroundColor: selected
+                                ? surfaceLight
+                                : "rgba(0, 0, 0, 0.04)",
+                        },
+                        "&:focus-visible": {
+                            outline: "2px solid",
+                            outlineColor: "accent.main",
+                            outlineOffset: 1,
+                        },
+                        ...theme.applyStyles("dark", {
+                            backgroundColor: selected
+                                ? "#2b2b2b"
+                                : "transparent",
+                            "&:hover": {
+                                backgroundColor: selected
+                                    ? "#2b2b2b"
+                                    : "rgba(255, 255, 255, 0.06)",
+                            },
+                        }),
+                    })}
+                >
+                    {option.icon && (
+                        <HugeiconsIcon
+                            icon={option.icon}
+                            size={15}
+                            strokeWidth={selected ? 2.2 : 1.9}
+                        />
+                    )}
+                    {!iconsOnly && <Box component="span">{option.label}</Box>}
+                </Box>
+            );
+        })}
+    </Stack>
+);
 
 // ---------------------------------------------------------------- states
 

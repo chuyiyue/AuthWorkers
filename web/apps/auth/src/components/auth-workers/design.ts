@@ -36,9 +36,43 @@ export const pressDark = "#333333";
  * that a phone shows a real list instead of one row per screen. */
 export const rowMinHeight = 56;
 
-/** One content width for every screen, so the text column never changes size
- * when the reader moves between pages. */
+/**
+ * The wider columns the code list may take on a desktop: `grid` spreads to
+ * `pageGridWidth` so its auto-fill settles on three or four columns instead of
+ * two, `large` stops at `pageWideWidth`. Everything else — settings, data
+ * sources, the form, the trash — keeps `pageMaxWidth`.
+ */
+export const pageWideWidth = 960;
+export const pageGridWidth = 1120;
+
+/** The one content width for every screen, so the text column never changes
+ * size when the reader moves between pages. */
 export const pageMaxWidth = 760;
+
+/**
+ * A screen's content column, from the whole phone up to `width`. The padding
+ * lives here so the app bar below can line up with it exactly.
+ */
+export const pageColumnSx = (width: number) => ({
+    width: "100%",
+    maxWidth: { xs: "100%", sm: width },
+    mx: "auto",
+    px: { xs: 1.5, sm: 2 },
+});
+
+/**
+ * The app bar's column: the content's own edge, plus the same padding and the
+ * desktop padding on the other side. A page that grows keeps its header, its
+ * title and its cards on one left edge instead of the header ending short of
+ * the list.
+ */
+export const appBarColumnSx = (width: number) => ({
+    width: "100%",
+    maxWidth: { xs: "100%", sm: width + 32 },
+    mx: "auto",
+    pl: { xs: 1.5, sm: 2 },
+    pr: { xs: 1.5, sm: 2 },
+});
 
 /** One border for cards, rows and menus. */
 export const borderWidth = "1px";
@@ -76,6 +110,67 @@ export const cardSx = (theme: Theme) => ({
 /** A card's inner padding, for the parts that are not rows. */
 export const cardPadding = { xs: 1.5, sm: 2 } as const;
 
+/**
+ * The three ways the code list can be drawn, and what each one changes.
+ *
+ * This is the one place the numbers live: a layout names a column template, the
+ * card's padding and code size, and the column width its grid repeats on. The
+ * card and the list both read it, so "large" cannot mean one size on the card
+ * and another in the gap. `pageGridWidth` and `pageWideWidth` are above; the
+ * compact row keeps `pageMaxWidth`, because a row that wide is already hard to
+ * scan.
+ */
+export const codeLayouts = {
+    grid: {
+        /** Content column for the list. */
+        pageWidth: pageGridWidth,
+        /** One surface per code, side by side. */
+        columns: "repeat(auto-fill, minmax(290px, 1fr))",
+        gap: 1.25,
+        /** The code figure: large enough to read across a desk. */
+        codeSize: 30,
+        codeLineHeight: "34px",
+        /** The card's own padding, per breakpoint. */
+        cardX: 2,
+        cardTop: 1.5,
+        cardBottom: 1.5,
+        cardGap: 1.25,
+        issuerSize: 20,
+    },
+    large: {
+        pageWidth: pageWideWidth,
+        /**
+         * Two on a desk (a 380 px track under a 960 px column cannot fit three),
+         * one on a phone, where the list keeps its own single-column rule.
+         */
+        columns: "repeat(auto-fill, minmax(380px, 1fr))",
+        gap: 1.5,
+        codeSize: 40,
+        codeLineHeight: "46px",
+        cardX: 2.5,
+        cardTop: 2,
+        cardBottom: 2,
+        cardGap: 1.5,
+        issuerSize: 24,
+    },
+    list: {
+        pageWidth: pageMaxWidth,
+        /** One row per code, in one column. */
+        columns: "1fr",
+        gap: 0.5,
+        codeSize: 19,
+        codeLineHeight: "23px",
+        cardX: 1.5,
+        cardTop: 0.75,
+        cardBottom: 0.75,
+        cardGap: 0.5,
+        issuerSize: 20,
+    },
+} as const;
+
+/** What one layout calls for. */
+export type CodeLayout = keyof typeof codeLayouts;
+
 /** Ground + width for a screen. */
 export const pageGroundSx = (theme: Theme) => ({
     minHeight: "100svh",
@@ -83,15 +178,13 @@ export const pageGroundSx = (theme: Theme) => ({
     ...theme.applyStyles("dark", { backgroundColor: groundDark }),
 });
 
-/** The pinned app bar at the top of every signed-in screen. */
-export const appBarSx = (theme: Theme) => ({
+/** The pinned app bar at the top of every signed-in screen. Its column follows
+ * the page's width, so a wider list keeps the brand on the same left edge. */
+export const appBarSx = (theme: Theme, width: number = pageMaxWidth) => ({
     flexShrink: 0,
-    px: { xs: 1.5, sm: 2 },
     py: { xs: 1, sm: 1.25 },
     gap: 1,
-    width: "100%",
-    maxWidth: pageMaxWidth + 64,
-    mx: "auto",
+    ...appBarColumnSx(width),
     ...theme.applyStyles("dark", {}),
 });
 
