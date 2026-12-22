@@ -1,41 +1,23 @@
 import { generateOTPs, type Code } from "@/services/code";
-import { prettyFormatCode } from "@/utils/format";
-import { AlertCircleIcon, Tick02Icon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
 import {
     Box,
-    ButtonBase,
-    Snackbar,
     Stack,
     Typography,
     type SxProps,
     type Theme,
 } from "@mui/material";
-import log from "ente-base/log";
-import { t } from "i18next";
 import React, { useCallback, useEffect, useState } from "react";
 import {
     islandControlDark,
     islandControlLight,
     islandSurfaceLight,
 } from "../AuthLayout";
+import { CodeCopy, useCodeCopy } from "./CodeCopy";
 import type { ReadonlyEntryView } from "./contract";
 import { ReadonlyBadge } from "./DataSourcePieces";
 import { IssuerIcon } from "./IssuerIcon";
 import { Tags } from "./ui";
 
-/**
- * Read-only counterpart of upstream's `CodeCard`. It keeps the card surface,
- * the validity bar, the countdown, the formatted code and the copy interaction,
- * and adds two things the read-only data source requires:
- *
- * - a visible "read-only" marker, because editing and deleting are refused
- *   rather than merely unavailable;
- * - tags, which upstream keeps in the mobile app only.
- *
- * Tags render below the account line instead of replacing it, so the card
- * height changes only by the height of one small chip row.
- */
 interface ReadonlyCodeCardProps {
     code: Code;
     timeOffset: number;
@@ -56,7 +38,7 @@ export const ReadonlyCodeCard: React.FC<ReadonlyCodeCardProps> = ({
     const [otp, setOtp] = useState("");
     const [nextOTP, setNextOTP] = useState("");
     const [errorMessage, setErrorMessage] = useState("");
-    const [copyStatus, setCopyStatus] = useState<"copied" | "failed">();
+    const { copy, feedback } = useCodeCopy();
 
     const regen = useCallback(() => {
         try {
@@ -87,28 +69,9 @@ export const ReadonlyCodeCard: React.FC<ReadonlyCodeCardProps> = ({
         };
     }, [code, timeOffset, regen]);
 
-    useEffect(() => {
-        if (!copyStatus) return;
-        const timeout = setTimeout(
-            () => setCopyStatus(undefined),
-            copyStatus === "failed" ? 3000 : 1500,
-        );
-        return () => clearTimeout(timeout);
-    }, [copyStatus]);
-
-    const copyCode = async () => {
-        try {
-            await navigator.clipboard.writeText(otp);
-            setCopyStatus("copied");
-        } catch (e) {
-            log.error("Failed to copy code", e);
-            setCopyStatus("failed");
-        }
-    };
-
     if (errorMessage) {
         return (
-            <Box sx={cardSurfaceSx(false, false)}>
+            <Box sx={cardSurfaceSx(false)}>
                 <Stack sx={{ p: 2, gap: 1 }}>
                     <Typography sx={{ fontSize: 15, fontWeight: 600 }}>
                         {code.issuer}
@@ -125,18 +88,7 @@ export const ReadonlyCodeCard: React.FC<ReadonlyCodeCardProps> = ({
     const tags = entry.tags ?? [];
 
     return (
-        <ButtonBase
-            onClick={() => void copyCode()}
-            sx={cardSurfaceSx(isPinned, true)}
-            aria-label={[
-                code.issuer,
-                code.account,
-                prettyFormatCode(otp),
-                t("aw_readonly_badge"),
-            ]
-                .filter((s) => !!s)
-                .join(", ")}
-        >
+        <Box sx={cardSurfaceSx(isPinned)}>
             {isPinned && <PinnedBadge />}
             <Box
                 sx={{
@@ -172,9 +124,7 @@ export const ReadonlyCodeCard: React.FC<ReadonlyCodeCardProps> = ({
                             >
                                 {code.issuer.trim()}
                             </Typography>
-                            {!!tags.length && (
-                                <Tags tags={tags} />
-                            )}
+                            {!!tags.length && <Tags tags={tags} />}
                         </Stack>
                         <Typography
                             noWrap
@@ -201,73 +151,19 @@ export const ReadonlyCodeCard: React.FC<ReadonlyCodeCardProps> = ({
                         justifyContent: "space-between",
                     }}
                 >
-                    <Typography
+                    <CodeCopy
+                        value={otp}
+                        copy={copy}
                         sx={{
-                            whiteSpace: "nowrap",
                             fontFamily: '"Outfit Variable", Outfit, sans-serif',
                             fontSize: 32,
                             fontWeight: 700,
                             lineHeight: "38px",
-                            fontVariantNumeric: "tabular-nums",
                             letterSpacing: "0.02em",
                         }}
-                    >
-                        {prettyFormatCode(otp)}
-                    </Typography>
-                    {copyStatus ? (
-                        <Stack
-                            role="status"
-                            direction="row"
-                            sx={{
-                                gap: 0.5,
-                                alignItems: "center",
-                                color:
-                                    copyStatus === "failed"
-                                        ? "critical.main"
-                                        : progressColor,
-                                fontSize: 14,
-                                fontWeight: 600,
-                                pb: "4px",
-                            }}
-                        >
-                            <HugeiconsIcon
-                                icon={
-                                    copyStatus === "failed"
-                                        ? AlertCircleIcon
-                                        : Tick02Icon
-                                }
-                                size={18}
-                                strokeWidth={2.5}
-                            />
-                            {copyStatus === "failed"
-                                ? t("auth_copy_code_failed")
-                                : t("copied")}
-                        </Stack>
-                    ) : (
-                        <Stack sx={{ ml: "auto", alignItems: "flex-end" }}>
-                            <Typography
-                                sx={{
-                                    fontSize: 12,
-                                    fontWeight: 500,
-                                    lineHeight: "16px",
-                                    color: "text.faint",
-                                }}
-                            >
-                                {t("auth_next")}
-                            </Typography>
-                            <Typography
-                                noWrap
-                                sx={{
-                                    fontSize: 14,
-                                    fontWeight: 500,
-                                    color: "text.faint",
-                                    lineHeight: "18px",
-                                    fontVariantNumeric: "tabular-nums",
-                                }}
-                            >
-                                {prettyFormatCode(nextOTP)}
-                            </Typography>
-                        </Stack>
+                    />
+                    {code.type === "totp" && (
+                        <CodeCopy kind="next" value={nextOTP} copy={copy} />
                     )}
                 </Stack>
                 <Stack
@@ -282,17 +178,13 @@ export const ReadonlyCodeCard: React.FC<ReadonlyCodeCardProps> = ({
                     <ReadonlyBadge />
                 </Stack>
             </Stack>
-            <Snackbar
-                open={copyStatus == "failed"}
-                message={t("auth_copy_code_failed")}
-                autoHideDuration={3000}
-            />
-        </ButtonBase>
+            {feedback}
+        </Box>
     );
 };
 
 const cardSurfaceSx =
-    (isPinned: boolean, isClickable: boolean): SxProps<Theme> =>
+    (isPinned: boolean): SxProps<Theme> =>
     (theme) => ({
         position: "relative",
         width: "100%",
@@ -313,19 +205,11 @@ const cardSurfaceSx =
             outline: `2px solid ${progressColor}`,
             outlineOffset: "2px",
         },
-        ...(isClickable && { "&:hover": { backgroundColor: "#fafafa" } }),
-        [theme.breakpoints.up("sm")]: {
-            backgroundColor: islandControlLight,
-            ...(isClickable && { "&:hover": { backgroundColor: "#ececec" } }),
-        },
+        [theme.breakpoints.up("sm")]: { backgroundColor: islandControlLight },
         ...theme.applyStyles("dark", {
             backgroundColor: "#212121",
-            ...(isClickable && { "&:hover": { backgroundColor: "#282828" } }),
             [theme.breakpoints.up("sm")]: {
                 backgroundColor: islandControlDark,
-                ...(isClickable && {
-                    "&:hover": { backgroundColor: "#1b1b1b" },
-                }),
             },
         }),
     });

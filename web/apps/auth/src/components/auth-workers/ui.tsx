@@ -1,4 +1,3 @@
-import type { ButtonProps } from "@mui/material";
 import {
     ArrowDown01Icon,
     ArrowLeft01Icon,
@@ -7,6 +6,7 @@ import {
     Tick02Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
+import type { ButtonProps } from "@mui/material";
 import {
     Box,
     CircularProgress,
@@ -23,7 +23,6 @@ import { t } from "i18next";
 import { useRouter } from "next/router";
 import React, { useState } from "react";
 import { AppMenu } from "./AppMenu";
-import { appBrandName } from "./brand";
 import { BrandLogo } from "./BrandLogo";
 import { BrandWordmark, WordmarkVariant } from "./BrandWordmark";
 import {
@@ -32,16 +31,16 @@ import {
     controlDark,
     controlLight,
     fontSize,
+    hiddenTagCount,
     pageColumnSx,
     pageGroundSx,
     pageMaxWidth,
     popupPaperSx,
     radiusControl,
     rowMinHeight,
+    shownTags,
     surfaceDark,
     surfaceLight,
-    hiddenTagCount,
-    shownTags,
     visibleTagCount,
 } from "./design";
 
@@ -115,10 +114,7 @@ export const PageShell: React.FC<PageShellProps> = ({
 
     return (
         <Stack sx={pageGroundSx}>
-            <CustomHead
-                title={`${title} | ${appBrandName}`}
-                description={t("aw_app_description")}
-            />
+            <CustomHead title={title} description={t("aw_app_description")} />
             <Stack
                 component="header"
                 direction="row"
@@ -129,7 +125,13 @@ export const PageShell: React.FC<PageShellProps> = ({
                         <ToolButton
                             icon={ArrowLeft01Icon}
                             label={t("go_back")}
-                            onClick={() => void router.push(backTo)}
+                            onClick={() =>
+                                void router.push(
+                                    router.query.from === "settings"
+                                        ? "/settings"
+                                        : backTo,
+                                )
+                            }
                         />
                         <Typography
                             component="h1"
@@ -151,6 +153,11 @@ export const PageShell: React.FC<PageShellProps> = ({
                 {actions}
                 {menu && (
                     <AppMenu
+                        onNavigate={
+                            backTo
+                                ? undefined
+                                : (href) => void router.push(href)
+                        }
                         onSettings={() => void router.push("/settings")}
                         onLogout={() => void router.push("/logout")}
                     />
@@ -240,29 +247,23 @@ const AppBarBrand: React.FC = () => (
  * else that only shows an icon uses this, so they share a size and a press
  * state.
  */
-export const ToolButton: React.FC<{
-    icon: IconType;
-    label: string;
-    onClick: (e: React.MouseEvent<HTMLElement>) => void;
-    /**
-     * What the control says after it acted, for one that reports a result: the
-     * copy button keeps one accessible name ("Copy") and puts what happened in
-     * the tooltip ("Copy, copied"), so it is never renamed under a screen reader
-     * mid-action.
-     */
-    status?: string;
-    /** Paints the icon for a transient result, e.g. a copied check mark. */
-    iconColor?: string;
-    sx?: Style;
-} & Pick<ButtonProps, "aria-haspopup" | "aria-expanded">> = ({
-    icon,
-    label,
-    onClick,
-    status,
-    iconColor,
-    sx,
-    ...props
-}) => (
+export const ToolButton: React.FC<
+    {
+        icon: IconType;
+        label: string;
+        onClick: (e: React.MouseEvent<HTMLElement>) => void;
+        /**
+         * What the control says after it acted, for one that reports a result: the
+         * copy button keeps one accessible name ("Copy") and puts what happened in
+         * the tooltip ("Copy, copied"), so it is never renamed under a screen reader
+         * mid-action.
+         */
+        status?: string;
+        /** Paints the icon for a transient result, e.g. a copied check mark. */
+        iconColor?: string;
+        sx?: Style;
+    } & Pick<ButtonProps, "aria-haspopup" | "aria-expanded">
+> = ({ icon, label, onClick, status, iconColor, sx, ...props }) => (
     <AppButton
         {...props}
         label={label}

@@ -2,7 +2,13 @@
 import { exportEnUS } from "@/components/auth-workers/export-strings";
 import { vaultEnUS } from "./vault";
 export const enUS = {
-    aw_title: "onme",
+    aw_copy_current: "Copy current code",
+    aw_copy_next: "Copy next code",
+    aw_copied_current: "Current code copied",
+    aw_copied_next: "Next code copied",
+    aw_export_advanced: "Advanced options",
+    aw_title: "Codes",
+
     // Navigation and first-run guide
     aw_app_description: "Self-hosted authenticator and data source manager",
     aw_username: "Username",

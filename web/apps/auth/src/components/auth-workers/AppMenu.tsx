@@ -5,14 +5,16 @@ import {
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Divider, Menu, MenuItem } from "@mui/material";
-import { AppButton } from "./ui";
 import { t } from "i18next";
 import React, { useState } from "react";
 import { popupPaperSx } from "./design";
+import { settingsDestinations } from "./navigation";
+import { AppButton } from "./ui";
 
 interface AppMenuProps {
     /** Opens the settings screen, which holds every other entry. */
     onSettings: () => void;
+    onNavigate?: (href: string) => void;
     onLogout: () => void;
 }
 
@@ -26,20 +28,11 @@ const menuItemSx = {
     fontWeight: 600,
 };
 
-/**
- * The signed-in app's one overflow menu, in the app bar of every screen.
- *
- * Roye 09:13 asked for the opposite of what this menu had grown into: keep it to
- * the fewest possible entries and move the rest into settings. It carries
- * exactly two — settings and sign-out. Every other destination (the code list,
- * data sources, export and backup, about, the guide, the vault's own sections)
- * is a row on the settings screen, in one flat list with no nesting.
- *
- * Sign-out stays here, separated, because it is an action and not a
- * destination: a settings page with a "sign out" row would be a page you open
- * to leave.
- */
-export const AppMenu: React.FC<AppMenuProps> = ({ onSettings, onLogout }) => {
+export const AppMenu: React.FC<AppMenuProps> = ({
+    onSettings,
+    onNavigate,
+    onLogout,
+}) => {
     const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
 
     const close = () => setAnchorEl(null);
@@ -81,6 +74,21 @@ export const AppMenu: React.FC<AppMenuProps> = ({ onSettings, onLogout }) => {
                     list: { sx: { py: 0.5 } },
                 }}
             >
+                {onNavigate &&
+                    settingsDestinations.map(({ href, labelKey, icon }) => (
+                        <MenuItem
+                            key={href}
+                            onClick={run(() => onNavigate(href))}
+                            sx={menuItemSx}
+                        >
+                            <HugeiconsIcon
+                                icon={icon}
+                                size={17}
+                                strokeWidth={1.8}
+                            />
+                            {t(labelKey)}
+                        </MenuItem>
+                    ))}
                 <MenuItem onClick={run(onSettings)} sx={menuItemSx}>
                     <HugeiconsIcon
                         icon={Settings01Icon}

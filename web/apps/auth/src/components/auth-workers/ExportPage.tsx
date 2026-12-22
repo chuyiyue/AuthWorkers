@@ -5,11 +5,13 @@ import { t } from "i18next";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
     exportFormatOptions,
+    formatLabelKey,
     isPlaintextFormat,
     loadExportCapabilities,
     losesPartition,
     needsPassword,
     type ExportCapabilities,
+    type ExportFormatID,
 } from "./export-formats";
 import {
     entryRows,
@@ -23,12 +25,11 @@ import {
     BackupPasswordPanel,
     CheckRow,
     EntrySelectionList,
-    FormatRadioGroup,
 } from "./ExportControls";
 import { backTargetFor } from "./navigation";
-import { AppButton, Card, DisabledNote, PageShell, SectionHeader } from "./ui";
 import { RestorePanel } from "./RestorePanel";
 import { useAdminSession } from "./session";
+import { AppButton, Card, DisabledNote, PageShell, SectionHeader } from "./ui";
 import {
     entriesForDraft,
     exportBlock,
@@ -206,50 +207,6 @@ const ExportPanel: React.FC = () => {
             )}
             <Card>
                 <Stack sx={{ gap: 1.5 }}>
-                    <SectionHeader title={t("aw_export_run_title")} />
-                    <Stack
-                        direction="row"
-                        sx={{
-                            gap: 1,
-                            alignItems: "flex-start",
-                            flexWrap: "wrap",
-                        }}
-                    >
-                        <Box sx={{ flex: 1, minWidth: 200 }}>
-                            <SectionHeader
-                                title={t("aw_export_sources_title")}
-                            />
-                        </Box>
-                        <AppButton
-                            label={t("aw_export_refresh")}
-                            startIcon={DatabaseExportIcon}
-                            busy={reading}
-                            onClick={() => void refresh()}
-                        />
-                    </Stack>
-                    {readings.length == 0 && reading && (
-                        <DisabledNote reason={t("aw_export_loading")} />
-                    )}
-                    {readings.map((source) => (
-                        <SourceRow
-                            key={source.sourceId}
-                            reading={source}
-                            onToggle={() =>
-                                patch({
-                                    sourceIds: draft.sourceIds.includes(
-                                        source.sourceId,
-                                    )
-                                        ? draft.sourceIds.filter(
-                                              (id) => id != source.sourceId,
-                                          )
-                                        : [...draft.sourceIds, source.sourceId],
-                                })
-                            }
-                        />
-                    ))}
-                    {unreadable.length > 0 && (
-                        <DisabledNote reason={t("aw_export_sources_failed")} />
-                    )}
                     <SectionHeader title={t("aw_export_scope_title")} />
                     <ScopeRow
                         name="export-scope"
@@ -341,14 +298,47 @@ const ExportPanel: React.FC = () => {
                             onNone={() => patch({ selectedIds: new Set() })}
                         />
                     )}
-                    <FormatRadioGroup
-                        options={exportFormatOptions.filter(
-                            (option) => option.plaintext,
-                        )}
-                        value={draft.format}
-                        onChange={(format) => patch({ format })}
-                        gatedReason={() => undefined}
-                    />
+                    <Stack component="label" sx={{ gap: 0.5 }}>
+                        <SectionHeader title={t("aw_export_format_title")} />
+                        <Box
+                            component="select"
+                            value={draft.format}
+                            onChange={(event) =>
+                                patch({
+                                    format: event.target
+                                        .value as ExportFormatID,
+                                })
+                            }
+                            sx={{
+                                bgcolor: "background.paper",
+                                color: "text.primary",
+                                font: "inherit",
+                                border: "1px solid",
+                                borderColor: "stroke.faint",
+                                borderRadius: 2,
+                                px: 1,
+                                minHeight: 40,
+                            }}
+                        >
+                            {exportFormatOptions.map((option) => {
+                                const gated =
+                                    option.capability ===
+                                        "enteOfficialExport" &&
+                                    !capabilities.enteOfficialExport.enabled;
+                                return (
+                                    <option
+                                        key={option.id}
+                                        value={option.id}
+                                        disabled={gated}
+                                    >
+                                        {t(formatLabelKey(option.id))}
+                                        {gated &&
+                                            ` · ${t("aw_export_format_awaiting")}`}
+                                    </option>
+                                );
+                            })}
+                        </Box>
+                    </Stack>
                     {isPlaintextFormat(draft.format) && <PlaintextWarning />}
                     {isPlaintextFormat(draft.format) && (
                         <CheckRow
@@ -372,25 +362,6 @@ const ExportPanel: React.FC = () => {
                             />
                         </Stack>
                     )}
-                    {isPlaintextFormat(draft.format) && action}
-                </Stack>
-            </Card>
-            <Card>
-                <Stack sx={{ gap: 1.5 }}>
-                    <SectionHeader title={t("aw_backup_title")} />
-                    <FormatRadioGroup
-                        options={exportFormatOptions.filter(
-                            (option) => !option.plaintext,
-                        )}
-                        value={draft.format}
-                        onChange={(format) => patch({ format })}
-                        gatedReason={(option) =>
-                            option.capability == "enteOfficialExport" &&
-                            !capabilities.enteOfficialExport.enabled
-                                ? t("aw_export_format_awaiting")
-                                : undefined
-                        }
-                    />
                     {needsPassword(draft.format) && (
                         <BackupPasswordPanel
                             password={draft.password}
@@ -399,29 +370,74 @@ const ExportPanel: React.FC = () => {
                             onRepeat={(repeat) => patch({ repeat })}
                         />
                     )}
-                    {needsPassword(draft.format) && action}
+                    {action}
                 </Stack>
             </Card>
 
-            <RestorePanel
-                readings={readings}
-                entries={entries}
-                onRefresh={() => void refresh()}
-            />
-            <WebDavPanel
-                entries={entries}
-                draft={draft}
-                lastFile={exportAction.lastFile}
-            />
+            <Box component="details">
+                <Box
+                    component="summary"
+                    sx={{ cursor: "pointer", fontWeight: 650, p: 1 }}
+                >
+                    {t("aw_export_advanced")}
+                </Box>
+                <Stack sx={{ gap: 1.5, mt: 1 }}>
+                    <Card>
+                        <Stack sx={{ gap: 1.5 }}>
+                            <Stack
+                                direction="row"
+                                sx={{
+                                    gap: 1,
+                                    alignItems: "flex-start",
+                                    flexWrap: "wrap",
+                                }}
+                            >
+                                <Box sx={{ flex: 1, minWidth: 200 }}>
+                                    <SectionHeader
+                                        title={t("aw_export_sources_title")}
+                                    />
+                                </Box>
+                                <AppButton
+                                    label={t("aw_export_refresh")}
+                                    startIcon={DatabaseExportIcon}
+                                    busy={reading}
+                                    onClick={() => void refresh()}
+                                />
+                            </Stack>
+                            {readings.length == 0 && reading && (
+                                <DisabledNote reason={t("aw_export_loading")} />
+                            )}
+                            {readings.map((source) => (
+                                <SourceRow
+                                    key={source.sourceId}
+                                    reading={source}
+                                />
+                            ))}
+                            {unreadable.length > 0 && (
+                                <DisabledNote
+                                    reason={t("aw_export_sources_failed")}
+                                />
+                            )}
+                        </Stack>
+                    </Card>
+                    <RestorePanel
+                        readings={readings}
+                        entries={entries}
+                        onRefresh={() => void refresh()}
+                    />
+                    <WebDavPanel
+                        entries={entries}
+                        draft={draft}
+                        lastFile={exportAction.lastFile}
+                    />
+                </Stack>
+            </Box>
         </>
     );
 };
 
 /** One source row: what it is, how much it holds, and why it is unreadable. */
-const SourceRow: React.FC<{
-    reading: ExportSourceReading;
-    onToggle: () => void;
-}> = ({ reading }) => {
+const SourceRow: React.FC<{ reading: ExportSourceReading }> = ({ reading }) => {
     const ready = reading.status == "ready";
     const trashed = reading.entries.filter(
         (entry) => (entry.trashedAt ?? null) !== null,

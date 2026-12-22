@@ -2,7 +2,13 @@
 import { exportZhCN } from "@/components/auth-workers/export-strings";
 import { vaultZhCN } from "./vault";
 export const zhCN = {
-    aw_title: "onme",
+    aw_copy_current: "复制当前验证码",
+    aw_copy_next: "复制下一个验证码",
+    aw_copied_current: "已复制当前验证码",
+    aw_copied_next: "已复制下一个验证码",
+    aw_export_advanced: "高级选项",
+    aw_title: "验证码",
+
     // 导航与首次引导
     aw_app_description: "自托管验证码与数据源管理",
     aw_username: "用户名",
