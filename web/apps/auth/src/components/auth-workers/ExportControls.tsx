@@ -453,27 +453,38 @@ export const BackupPasswordPanel: React.FC<BackupPasswordPanelProps> = ({
                     error={mismatch}
                 />
             </Stack>
-            <Stack sx={{ gap: 0.5 }}>
-                <Stack direction="row" sx={{ gap: 0.5, alignItems: "center" }}>
-                    <LinearProgress
-                        variant="determinate"
-                        value={((score + 1) / 4) * 100}
-                        aria-hidden
-                        sx={strengthBarSx(score)}
-                    />
-                    <Typography
-                        sx={{
-                            fontSize: 11.5,
-                            fontWeight: 700,
-                            minWidth: 32,
-                            textAlign: "right",
-                            color: "text.muted",
-                        }}
+            {password && (
+                <Box component="details">
+                    <Box
+                        component="summary"
+                        sx={{ cursor: "pointer", fontSize: 12 }}
                     >
-                        {password ? t(strengthLabels[score]) : ""}
-                    </Typography>
-                </Stack>
-            </Stack>
+                        {t("aw_backup_password_strength")}
+                    </Box>
+                    <Stack
+                        direction="row"
+                        sx={{ gap: 0.5, alignItems: "center" }}
+                    >
+                        <LinearProgress
+                            variant="determinate"
+                            value={((score + 1) / 4) * 100}
+                            aria-hidden
+                            sx={strengthBarSx(score)}
+                        />
+                        <Typography
+                            sx={{
+                                fontSize: 11.5,
+                                fontWeight: 700,
+                                minWidth: 32,
+                                textAlign: "right",
+                                color: "text.muted",
+                            }}
+                        >
+                            {password ? t(strengthLabels[score]) : ""}
+                        </Typography>
+                    </Stack>
+                </Box>
+            )}
         </Stack>
     );
 };
