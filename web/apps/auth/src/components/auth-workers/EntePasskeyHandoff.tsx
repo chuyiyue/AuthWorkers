@@ -1,17 +1,14 @@
 import { passkeyPollingVerifyURL } from "@/services/auth-workers/ente-passkey-handoff";
 import { Copy01Icon, LinkSquare02Icon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
 import { CircularProgress, Stack, Typography } from "@mui/material";
-import { Button } from "ente-accounts/components/auth/Button";
+import { AppButton } from "./ui";
 import { ScreenHeader } from "ente-accounts/components/auth/ScreenHeader";
 import type { VerifyingPasskeyPresentationProps } from "ente-accounts/components/LoginComponents";
-import { FocusVisibleButton } from "ente-base/components/mui/FocusVisibleButton";
 import log from "ente-base/log";
 import { t } from "i18next";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AuthShell } from "../AuthShell";
 import { EnteBindingNotice } from "./EnteBindingParts";
-import { InfoHint } from "./ui";
 
 /**
  * Passkey second factor for a deployment Ente Accounts cannot call back to.
@@ -34,7 +31,6 @@ type ActionFeedback = "idle" | "opened" | "copied" | "copy-failed";
 export const EntePasskeyHandoff: React.FC<
     VerifyingPasskeyPresentationProps
 > = ({
-    email,
     verificationStatus,
     isChecking,
     onRetry,
@@ -108,15 +104,7 @@ export const EntePasskeyHandoff: React.FC<
                     direction="row"
                     sx={{ gap: 1, alignItems: "flex-start" }}
                 >
-                    <ScreenHeader
-                        title={t("aw_ente_passkey_handoff_title")}
-                        subtitle={
-                            email
-                                ? t("aw_ente_passkey_handoff_for", { email })
-                                : t("aw_ente_passkey_handoff_subtitle")
-                        }
-                    />
-                    <InfoHint text={t("aw_ente_passkey_handoff_why")} />
+                    <ScreenHeader title={t("aw_ente_passkey_handoff_title")} />
                 </Stack>
 
                 <StatusCard stalled={stalled}>
@@ -134,30 +122,23 @@ export const EntePasskeyHandoff: React.FC<
                                   ? t("aw_ente_passkey_status_pending")
                                   : t("aw_ente_passkey_status_waiting")}
                         </Typography>
-                        <Typography sx={{ fontSize: 12, color: "text.muted" }}>
-                            {stalled
-                                ? t("aw_ente_passkey_status_pending_hint")
-                                : t("aw_ente_passkey_status_auto")}
-                        </Typography>
                     </Stack>
                 </StatusCard>
 
                 <Stack sx={{ gap: "8px" }}>
-                    <Button
+                    <AppButton
                         fullWidth
+                        tone="primary"
+                        label={t("aw_ente_passkey_check")}
                         onClick={onCheckStatus}
-                        loading={isChecking}
-                    >
-                        {t("aw_ente_passkey_check")}
-                    </Button>
-                    <Button
+                        busy={isChecking}
+                    />
+                    <AppButton
                         fullWidth
-                        variant="secondary"
+                        label={t("aw_ente_passkey_reopen")}
                         onClick={openAccounts}
                         disabled={!target || isChecking}
-                    >
-                        {t("aw_ente_passkey_reopen")}
-                    </Button>
+                    />
                     <FeedbackLine feedback={feedback} />
                 </Stack>
 
@@ -172,55 +153,34 @@ export const EntePasskeyHandoff: React.FC<
                         {t("aw_ente_passkey_alternatives")}
                     </Typography>
                     <Stack direction="row" sx={{ gap: "8px" }}>
-                        <FocusVisibleButton
-                            color="secondary"
+                        <AppButton
+                            label={t("aw_ente_passkey_recovery")}
+                            startIcon={LinkSquare02Icon}
                             onClick={onRecover}
                             disabled={isChecking}
-                            sx={{ flex: 1, minWidth: 0, gap: 0.5 }}
-                        >
-                            <HugeiconsIcon
-                                icon={LinkSquare02Icon}
-                                size={14}
-                                strokeWidth={2}
-                            />
-                            {t("aw_ente_passkey_recovery")}
-                        </FocusVisibleButton>
-                        <FocusVisibleButton
-                            color="secondary"
+                        />
+                        <AppButton
+                            label={t("aw_ente_passkey_copy_link")}
+                            startIcon={Copy01Icon}
                             onClick={() => void copyLink()}
                             disabled={!target}
-                            sx={{ flex: 1, minWidth: 0, gap: 0.5 }}
-                        >
-                            <HugeiconsIcon
-                                icon={Copy01Icon}
-                                size={14}
-                                strokeWidth={2}
-                            />
-                            {t("aw_ente_passkey_copy_link")}
-                        </FocusVisibleButton>
+                        />
                     </Stack>
-                    <Typography sx={{ fontSize: 12, color: "text.muted" }}>
-                        {t("aw_ente_passkey_recovery_hint")}
-                    </Typography>
                 </Stack>
 
                 <Stack direction="row" sx={{ gap: "16px" }}>
-                    <FocusVisibleButton
-                        color="secondary"
+                    <AppButton
                         onClick={onChangeEmail}
                         disabled={isChecking}
                         sx={{ minWidth: 0, height: 32, px: 1 }}
-                    >
-                        {t("aw_ente_passkey_change_email")}
-                    </FocusVisibleButton>
-                    <FocusVisibleButton
-                        color="secondary"
+                        label={t("aw_ente_passkey_change_email")}
+                    />
+                    <AppButton
                         onClick={onPasskeySessionExpired}
                         disabled={isChecking}
                         sx={{ ml: "auto", minWidth: 0, height: 32, px: 1 }}
-                    >
-                        {t("aw_ente_passkey_expired")}
-                    </FocusVisibleButton>
+                        label={t("aw_ente_passkey_expired")}
+                    />
                 </Stack>
             </Stack>
             {target ? null : (
@@ -229,7 +189,11 @@ export const EntePasskeyHandoff: React.FC<
                         {t("aw_ente_passkey_no_accounts_url")}
                     </Typography>
                     <Typography
-                        sx={{ fontSize: 12, color: "text.faint", wordBreak: "break-all" }}
+                        sx={{
+                            fontSize: 12,
+                            color: "text.faint",
+                            wordBreak: "break-all",
+                        }}
                     >
                         {returnURL}
                     </Typography>

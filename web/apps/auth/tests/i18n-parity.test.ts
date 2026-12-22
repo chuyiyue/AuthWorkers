@@ -1,12 +1,9 @@
 import { expect, test, vi } from "vitest";
 
-// The locale modules import their shared half through the app alias, which only
-// the Next build resolves; the dictionaries themselves are plain objects.
-vi.mock("@/components/auth-workers/export-strings", () => ({
-    exportEnUS: {},
-    exportZhCN: {},
-    exportZhTW: {},
-}));
+vi.mock(
+    "@/components/auth-workers/export-strings",
+    async () => import("../src/components/auth-workers/export-strings"),
+);
 
 import { enUS } from "../src/i18n/enUS";
 import { vaultEnUS, vaultZhCN, vaultZhTW } from "../src/i18n/vault";
@@ -36,8 +33,6 @@ test("every language has the same keys", () => {
 });
 
 test("no user-visible string ends with a full stop", () => {
-    // The brief's rule: a label or a short status line has no trailing period;
-    // anything longer belongs in a ⓘ bubble.
     const offenders: string[] = [];
     for (const [locale, dictionary] of dictionaries) {
         for (const [key, value] of Object.entries(dictionary)) {

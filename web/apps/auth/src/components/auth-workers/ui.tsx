@@ -1,3 +1,4 @@
+import type { ButtonProps } from "@mui/material";
 import {
     ArrowDown01Icon,
     ArrowLeft01Icon,
@@ -39,7 +40,6 @@ import {
     rowMinHeight,
     surfaceDark,
     surfaceLight,
-    toolButtonSx,
 } from "./design";
 
 /**
@@ -243,15 +243,13 @@ export const ToolButton: React.FC<{
     onClick: () => void;
     sx?: Style;
 }> = ({ icon, label, onClick, sx }) => (
-    <FocusVisibleButton
-        color="secondary"
-        aria-label={label}
-        title={label}
+    <AppButton
+        label={label}
+        iconOnly
+        startIcon={icon}
         onClick={onClick}
-        sx={(theme) => ({ ...toolButtonSx(theme), ...sx })}
-    >
-        <HugeiconsIcon icon={icon} size={17} strokeWidth={2} />
-    </FocusVisibleButton>
+        sx={sx}
+    />
 );
 
 /** A spinner sized for the inside of a button. */
@@ -586,7 +584,9 @@ export const ListRow: React.FC<ListRowProps> = ({
                     <FocusVisibleButton
                         color="secondary"
                         onClick={onClick}
-                        aria-label={typeof title == "string" ? title : undefined}
+                        aria-label={
+                            typeof title == "string" ? title : undefined
+                        }
                         sx={(theme) => ({
                             ...rowLinkSx,
                             "&.Mui-focusVisible": {
@@ -610,11 +610,7 @@ export const ListRow: React.FC<ListRowProps> = ({
 // ---------------------------------------------------------------- chips
 
 export type ChipTone =
-    | "neutral"
-    | "success"
-    | "warning"
-    | "critical"
-    | "accent";
+    "neutral" | "success" | "warning" | "critical" | "accent";
 
 const chipTones: Record<
     ChipTone,
@@ -749,7 +745,7 @@ const buttonToneSx = (theme: Theme, tone: ButtonTone) => {
             "&:hover": { backgroundColor: "rgba(220, 38, 38, 0.08)" },
             "&:active": { backgroundColor: "rgba(220, 38, 38, 0.14)" },
             ...theme.applyStyles("dark", {
-                color: "#f87171",
+                color: "critical.main",
                 "&:hover": { backgroundColor: "rgba(248, 113, 113, 0.14)" },
                 "&:active": { backgroundColor: "rgba(248, 113, 113, 0.2)" },
             }),
@@ -771,85 +767,119 @@ const buttonToneSx = (theme: Theme, tone: ButtonTone) => {
 
 /** The style of the shared button, exported for the two cases that need to draw
  * a non-button element (an anchor, a label) that must still look like one. */
-export const buttonSx = (
-    tone: ButtonTone = "secondary",
-    size: "page" | "row" = "page",
-) => (theme: Theme) => ({
-    minWidth: 0,
-    flexShrink: 0,
-    height: size == "row" ? 30 : 36,
-    px: size == "row" ? 1.25 : 1.75,
-    gap: 0.5,
-    borderRadius: size == "row" ? "8px" : radiusControl,
-    fontSize: size == "row" ? fontSize.caption : 12.5,
-    fontWeight: 700,
-    textTransform: "none" as const,
-    whiteSpace: "nowrap" as const,
-    ...buttonToneSx(theme, tone),
-    "&.Mui-focusVisible": {
-        outline: "2px solid",
-        outlineColor: "accent.main",
-        outlineOffset: 2,
-    },
-});
+export const buttonSx =
+    (tone: ButtonTone = "secondary", size: "page" | "row" = "page") =>
+    (theme: Theme) => ({
+        minWidth: 0,
+        flexShrink: 0,
+        height: size == "row" ? 30 : 36,
+        px: size == "row" ? 1.25 : 1.75,
+        gap: 0.5,
+        borderRadius: size == "row" ? "8px" : radiusControl,
+        fontSize: size == "row" ? fontSize.caption : 12.5,
+        fontWeight: 700,
+        textTransform: "none" as const,
+        whiteSpace: "nowrap" as const,
+        ...buttonToneSx(theme, tone),
+        "&.Mui-focusVisible": {
+            outline: "2px solid",
+            outlineColor: "accent.main",
+            outlineOffset: 2,
+        },
+    });
 
-interface AppButtonProps {
-    /** Fixed text: it never becomes "Working" and never grows an ellipsis. */
+interface AppButtonProps extends Omit<
+    ButtonProps,
+    "color" | "size" | "startIcon" | "endIcon" | "sx"
+> {
     label: string;
-    onClick: () => void;
     tone?: ButtonTone;
-    /** `row` is the compact height used inside a list row. */
     size?: "page" | "row";
     startIcon?: IconType;
     endIcon?: IconType;
-    /** While true the label stays and a spinner takes the icon's place. */
+    leading?: React.ReactNode;
     busy?: boolean;
-    disabled?: boolean;
-    title?: string;
+    iconOnly?: boolean;
     sx?: Style;
 }
 
-/**
- * The app's one button: three tones, two sizes, a fixed label, a spinner in the
- * icon slot while it works, and a visible press state.
- */
 export const AppButton: React.FC<AppButtonProps> = ({
     label,
-    onClick,
     tone = "secondary",
     size = "page",
     startIcon,
     endIcon,
+    leading,
     busy,
     disabled,
+    iconOnly,
     title,
     sx,
+    ...props
 }) => {
     const style = buttonSx(tone, size);
+    const iconSize = size === "row" ? 12 : 14;
     return (
         <FocusVisibleButton
+            {...props}
             color="secondary"
-            onClick={onClick}
             disabled={disabled || busy}
             aria-busy={busy}
-            aria-label={title ?? label}
+            aria-label={props["aria-label"] ?? title ?? label}
             title={title ?? label}
-            sx={(theme) => ({ ...style(theme), ...sx })}
+            sx={(theme) => ({
+                ...style(theme),
+                position: "relative",
+                ...(iconOnly ? { width: size === "row" ? 30 : 36, px: 0 } : {}),
+                ...sx,
+            })}
         >
-            {busy ? (
-                <InlineSpinner size={size == "row" ? 12 : 13} />
-            ) : (
-                startIcon && (
+            <Box
+                component="span"
+                sx={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 0.5,
+                    maxWidth: "100%",
+                    opacity: busy && iconOnly ? 0 : 1,
+                }}
+            >
+                {leading}
+                {startIcon && (
                     <HugeiconsIcon
                         icon={startIcon}
-                        size={size == "row" ? 12 : 14}
-                        strokeWidth={2.2}
+                        size={iconSize}
+                        strokeWidth={2}
                     />
-                )
-            )}
-            <Box component="span">{label}</Box>
-            {endIcon && !busy && (
-                <HugeiconsIcon icon={endIcon} size={14} strokeWidth={2.2} />
+                )}
+                {!iconOnly && (
+                    <Box
+                        component="span"
+                        sx={{ overflow: "hidden", textOverflow: "ellipsis" }}
+                    >
+                        {label}
+                    </Box>
+                )}
+                {endIcon && (
+                    <HugeiconsIcon icon={endIcon} size={14} strokeWidth={2} />
+                )}
+            </Box>
+            {busy !== undefined && (
+                <Box
+                    component="span"
+                    sx={{
+                        display: "grid",
+                        placeItems: "center",
+                        flexShrink: 0,
+                        width: iconSize,
+                        height: iconSize,
+                        ...(iconOnly
+                            ? { position: "absolute", inset: 0, m: "auto" }
+                            : {}),
+                    }}
+                >
+                    {busy && <InlineSpinner size={iconSize} />}
+                </Box>
             )}
         </FocusVisibleButton>
     );
@@ -1010,7 +1040,9 @@ export const EmptyState: React.FC<{
                 borderRadius: "14px",
                 color: "accent.main",
                 backgroundColor: "rgba(150, 16, 214, 0.09)",
-                ...(busy && { animation: "aw-pulse 1.4s ease-in-out infinite" }),
+                ...(busy && {
+                    animation: "aw-pulse 1.4s ease-in-out infinite",
+                }),
                 ...theme.applyStyles("dark", {
                     color: "#c76cff",
                     backgroundColor: "rgba(199, 108, 255, 0.16)",
@@ -1051,25 +1083,6 @@ export const EmptyState: React.FC<{
     </Stack>
 );
 
-/** The one-line footnote under a page: the sentence worth saying once and not
- * worth a row. */
-export const Footnote: React.FC<React.PropsWithChildren> = ({ children }) => (
-    <Typography
-        component="p"
-        sx={{
-            m: 0,
-            px: 0.5,
-            fontSize: fontSize.micro,
-            fontWeight: 500,
-            lineHeight: "16px",
-            color: "text.faint",
-            textWrap: "pretty",
-        }}
-    >
-        {children}
-    </Typography>
-);
-
 /** A problem banner shown above a form, with `role="alert"` for assistive
  * tech. */
 export const Notice: React.FC<React.PropsWithChildren> = ({ children }) => (
@@ -1085,7 +1098,7 @@ export const Notice: React.FC<React.PropsWithChildren> = ({ children }) => (
             color: "critical.main",
             backgroundColor: "rgba(220, 38, 38, 0.08)",
             ...theme.applyStyles("dark", {
-                color: "#f87171",
+                color: "critical.main",
                 backgroundColor: "rgba(248, 113, 113, 0.14)",
             }),
         })}
@@ -1195,7 +1208,9 @@ interface ChoiceMenuProps {
     disabled?: boolean;
     /** Draws the trigger; the caller supplies it so the menu owns only the
      * popup. */
-    children: (props: { open: (anchor: HTMLElement) => void }) => React.ReactNode;
+    children: (props: {
+        open: (anchor: HTMLElement) => void;
+    }) => React.ReactNode;
 }
 
 /**

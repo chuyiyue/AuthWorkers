@@ -1,10 +1,14 @@
-import { Logout03Icon, MoreVerticalIcon, Settings01Icon } from "@hugeicons/core-free-icons";
+import {
+    Logout03Icon,
+    MoreVerticalIcon,
+    Settings01Icon,
+} from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Divider, Menu, MenuItem } from "@mui/material";
-import { FocusVisibleButton } from "ente-base/components/mui/FocusVisibleButton";
+import { AppButton } from "./ui";
 import { t } from "i18next";
 import React, { useState } from "react";
-import { popupPaperSx, toolButtonSx } from "./design";
+import { popupPaperSx } from "./design";
 
 interface AppMenuProps {
     /** Opens the settings screen, which holds every other entry. */
@@ -47,21 +51,14 @@ export const AppMenu: React.FC<AppMenuProps> = ({ onSettings, onLogout }) => {
 
     return (
         <>
-            <FocusVisibleButton
-                color="secondary"
-                aria-label={t("aw_more_menu")}
-                title={t("aw_more_menu")}
+            <AppButton
+                iconOnly
+                startIcon={MoreVerticalIcon}
+                label={t("aw_more_menu")}
                 aria-haspopup="menu"
                 aria-expanded={!!anchorEl}
-                onClick={(e) => setAnchorEl(e.currentTarget)}
-                sx={toolButtonSx}
-            >
-                <HugeiconsIcon
-                    icon={MoreVerticalIcon}
-                    size={17}
-                    strokeWidth={2.2}
-                />
-            </FocusVisibleButton>
+                onClick={(event) => setAnchorEl(event.currentTarget)}
+            />
             <Menu
                 anchorEl={anchorEl}
                 open={!!anchorEl}

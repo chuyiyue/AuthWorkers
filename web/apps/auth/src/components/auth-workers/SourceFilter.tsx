@@ -1,10 +1,9 @@
 import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Box, Menu, MenuItem, Stack, type Theme } from "@mui/material";
-import { FocusVisibleButton } from "ente-base/components/mui/FocusVisibleButton";
+import { Box, Menu, MenuItem, Stack } from "@mui/material";
+import { AppButton } from "./ui";
 import { t } from "i18next";
 import React, { useState } from "react";
-import { islandControlDark, islandSurfaceLight } from "../AuthLayout";
+import { islandSurfaceLight } from "../AuthLayout";
 import { DataSourceIcon } from "./DataSourceIdentity";
 
 export interface SourceFilterOption {
@@ -53,48 +52,18 @@ export const SourceFilter: React.FC<SourceFilterProps> = ({
     return (
         <Stack sx={{ gap: 0.5 }}>
             <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
-                <FocusVisibleButton
-                    color="secondary"
+                <AppButton
                     data-testid="source-filter"
                     disabled={disabled}
-                    aria-disabled={disabled}
                     aria-haspopup={disabled ? undefined : "menu"}
                     aria-expanded={disabled ? undefined : !!anchorEl}
-                    aria-label={
-                        disabled
-                            ? `${t("aw_source_filter_label")}: ${disabledReason}`
-                            : t("aw_source_filter_label")
-                    }
-                    onClick={(e) => setAnchorEl(e.currentTarget)}
-                    startIcon={
-                        selected?.id && selected.id != "all" ? (
-                            <Box
-                                component="span"
-                                sx={{ display: "flex", ml: 0.75 }}
-                            >
-                                <DataSourceIcon
-                                    source={
-                                        selected.id === "kv" ? "kv" : "ente"
-                                    }
-                                    size="inline"
-                                    markSrc={selected.markSrc}
-                                />
-                            </Box>
-                        ) : undefined
-                    }
-                    endIcon={
-                        <Box component="span" sx={{ display: "flex", mr: 0.5 }}>
-                            <HugeiconsIcon
-                                icon={ArrowDown01Icon}
-                                size={14}
-                                strokeWidth={2}
-                            />
-                        </Box>
-                    }
-                    sx={filterButtonSx}
-                >
-                    {selected?.label ?? t("aw_source_all")}
-                </FocusVisibleButton>
+                    aria-label={t("aw_source_filter_label")}
+                    title={disabledReason ?? selected?.label}
+                    onClick={(event) => setAnchorEl(event.currentTarget)}
+                    label={selected?.label ?? t("aw_source_all")}
+                    endIcon={ArrowDown01Icon}
+                    sx={{ maxWidth: { xs: 112, sm: 220 } }}
+                />
             </Stack>
             <Menu
                 anchorEl={anchorEl}
@@ -194,22 +163,3 @@ const TickMark: React.FC = () => (
         ✓
     </Box>
 );
-
-const filterButtonSx = (theme: Theme) => ({
-    minWidth: 0,
-    height: 36,
-    px: 1.5,
-    borderRadius: "10px",
-    fontSize: 13,
-    fontWeight: 600,
-    color: "text.base",
-    textTransform: "none",
-    backgroundColor: islandSurfaceLight,
-    "&:hover": { backgroundColor: "#ececec" },
-    "&.Mui-disabled": { color: "text.faint" },
-    "& .MuiButton-startIcon": { mr: 0.75 },
-    ...theme.applyStyles("dark", {
-        backgroundColor: islandControlDark,
-        "&:hover": { backgroundColor: "#2b2b2b" },
-    }),
-});

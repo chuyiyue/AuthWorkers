@@ -44,14 +44,7 @@ const removedCopy = [
 ];
 
 /** The settings page's destinations, in the order it lists them. */
-const settingsHrefs = [
-    "/vault",
-    "/vault?panel=trash",
-    "/data-sources",
-    "/export",
-    "/about",
-    "/welcome?guide=1",
-];
+const settingsHrefs = ["/data-sources", "/export", "/vault?panel=trash"];
 
 test("no screen or string offers a vault password, a PIN or a lock again", () => {
     for (const locale of [vaultEnUS]) {
@@ -167,7 +160,7 @@ test("settings is one flat list, and the menu keeps only settings and sign-out",
     );
 });
 
-test("settings rows keep the subtitle inline and drop the per-row ⓘ", () => {
+test("settings rows have no subtitles or hints", () => {
     const settings = read("components/auth-workers/navigation.ts");
     expect(settings).not.toContain("InfoHint");
     for (const key of [
@@ -177,7 +170,7 @@ test("settings rows keep the subtitle inline and drop the per-row ⓘ", () => {
         "aw_settings_export_body",
         "aw_settings_about_body",
     ])
-        expect(settings).toContain(key);
+        expect(settings).not.toContain(key);
     // The component stays available for the other screens that still use it.
     expect(read("components/auth-workers/ui.tsx")).toContain(
         "export const InfoHint",
@@ -195,14 +188,9 @@ test("the code list has no footer block pointing to data sources or settings", (
     expect(strings).not.toContain("aw_grid_empty_start");
 });
 
-test("the guide has no create-or-open-vault step, and the vault screen initializes by itself", () => {
-    const guide = read("components/auth-workers/OnboardingPage.tsx");
-    // The guide is the screen an old link lands on. Signing in already opens the
-    // one vault, so the guide may not offer a vault step at all.
-    expect(guide).not.toContain("aw_vault_init");
-    expect(guide).not.toContain("aw_onboarding_open_vault");
-    expect(guide).not.toContain("aw_entry_kv_");
-    expect(guide).not.toContain('router.push("/vault")');
+test("legacy pages redirect and the vault screen initializes by itself", () => {
+    expect(read("pages/welcome.tsx")).toContain("router.replace(homeRoute)");
+    expect(read("pages/about.tsx")).toContain('from "./welcome"');
     // A missing vault is filled in on the way to the list, not by a button.
     const page = read("components/auth-workers/VaultPage.tsx");
     expect(page).toContain("ensureVaultReady");
@@ -225,7 +213,6 @@ test("the data source screen has a confirmed recovery entry instead of the dead 
     for (const language of [vaultEnUS, vaultZhCN, vaultZhTW])
         expect(language).toMatchObject({
             aw_vault_rebuild_title: expect.any(String),
-            aw_vault_rebuild_body: expect.any(String),
             aw_vault_rebuild_action: expect.any(String),
             aw_vault_rebuild_confirm_title: expect.any(String),
             aw_vault_rebuild_confirm_body: expect.any(String),

@@ -1,7 +1,5 @@
 import { Upload01Icon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
 import { Box, Stack, Typography } from "@mui/material";
-import { FocusVisibleButton } from "ente-base/components/mui/FocusVisibleButton";
 import { t } from "i18next";
 import React, { useCallback, useMemo, useRef, useState } from "react";
 import type {
@@ -25,13 +23,7 @@ import {
 } from "./ExportControls";
 import { failureMessage } from "./export-formats";
 import type { ExportSourceReading } from "./export-sources";
-import {
-    buttonSx,
-    Card,
-    DisabledNote,
-    InfoHint,
-    SectionHeader,
-} from "./ui";
+import { AppButton, Card, DisabledNote, SectionHeader } from "./ui";
 
 /**
  * Restore.
@@ -166,10 +158,7 @@ export const RestorePanel: React.FC<{
     return (
         <Card>
             <Stack sx={{ gap: 1.5 }}>
-                <SectionHeader
-                    title={t("aw_restore_title")}
-                    hint={t("aw_restore_hint")}
-                />
+                <SectionHeader title={t("aw_restore_title")} />
                 <Stack sx={{ gap: 1 }}>
                     <Typography sx={{ fontSize: 13, fontWeight: 700 }}>
                         {t("aw_restore_file_label")}
@@ -178,20 +167,11 @@ export const RestorePanel: React.FC<{
                         direction={{ xs: "column", sm: "row" }}
                         sx={{ gap: 1, alignItems: { sm: "center" } }}
                     >
-                        <FocusVisibleButton
-                            color="secondary"
+                        <AppButton
+                            label={t("aw_restore_file_choose")}
+                            startIcon={Upload01Icon}
                             onClick={() => inputRef.current?.click()}
-                            startIcon={
-                                <HugeiconsIcon
-                                    icon={Upload01Icon}
-                                    size={15}
-                                    strokeWidth={1.8}
-                                />
-                            }
-                            sx={buttonSx("secondary", "page")}
-                        >
-                            {t("aw_restore_file_choose")}
-                        </FocusVisibleButton>
+                        />
                         <Typography
                             sx={{
                                 fontSize: 12,
@@ -228,7 +208,6 @@ export const RestorePanel: React.FC<{
                 <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap" }}>
                     <ActionButton
                         label={t("aw_restore_preview")}
-                        workingLabel={t("aw_restore_previewing")}
                         status={status}
                         onClick={() => void preview()}
                         disabled={!content}
@@ -237,16 +216,13 @@ export const RestorePanel: React.FC<{
                         }
                     />
                     {plan && (
-                        <FocusVisibleButton
-                            color="secondary"
+                        <AppButton
+                            label={t("aw_restore_clear")}
                             onClick={() => {
                                 setPlan(undefined);
                                 setStatus({ state: "idle" });
                             }}
-                            sx={buttonSx("secondary", "page")}
-                        >
-                            {t("aw_restore_clear")}
-                        </FocusVisibleButton>
+                        />
                     )}
                 </Stack>
                 <ActionStatusLine status={status} />
@@ -257,7 +233,6 @@ export const RestorePanel: React.FC<{
                 {plan && (
                     <PreviewDetails
                         format={plan.format}
-                        experimental={plan.experimental}
                         plan={plan.plan}
                         strategy={strategy}
                         onStrategy={setStrategy}
@@ -281,23 +256,13 @@ const applyImportWrites = async (
 
 const PreviewDetails: React.FC<{
     format: string;
-    experimental: boolean;
     plan: ImportPlan;
     strategy: ImportStrategy;
     onStrategy: (next: ImportStrategy) => void;
     writes: readonly ImportWrite[];
     applyStatus: ActionStatus;
     onApply: () => void;
-}> = ({
-    format,
-    experimental,
-    plan,
-    strategy,
-    onStrategy,
-    writes,
-    applyStatus,
-    onApply,
-}) => {
+}> = ({ format, plan, strategy, onStrategy, writes, applyStatus, onApply }) => {
     const trashed = [...plan.additions, ...plan.conflicts].filter(
         (row) => (row.entry.trashedAt ?? null) !== null,
     ).length;
@@ -313,9 +278,6 @@ const PreviewDetails: React.FC<{
                 <Typography sx={{ fontSize: 13, fontWeight: 700 }}>
                     {t("aw_restore_format")}: {format}
                 </Typography>
-                {experimental && (
-                    <InfoHint text={t("aw_restore_experimental")} />
-                )}
             </Stack>
             <Box
                 sx={{
@@ -358,7 +320,6 @@ const PreviewDetails: React.FC<{
                         <Typography sx={{ fontSize: 13, fontWeight: 700 }}>
                             {t("aw_restore_strategy_label")}
                         </Typography>
-                        <InfoHint text={t("aw_restore_conflicts_hint")} />
                     </Stack>
                     <Box
                         component="fieldset"
@@ -377,7 +338,6 @@ const PreviewDetails: React.FC<{
                             checked={strategy == "skip"}
                             onSelect={() => onStrategy("skip")}
                             label={t("aw_restore_strategy_skip")}
-                            description={t("aw_restore_strategy_skip_body")}
                         />
                         <FormatRow
                             name="restore-strategy"
@@ -385,9 +345,6 @@ const PreviewDetails: React.FC<{
                             checked={strategy == "overwrite"}
                             onSelect={() => onStrategy("overwrite")}
                             label={t("aw_restore_strategy_overwrite")}
-                            description={t(
-                                "aw_restore_strategy_overwrite_body",
-                            )}
                         />
                     </Box>
                 </Stack>
@@ -419,18 +376,12 @@ const PreviewDetails: React.FC<{
                 <ActionButton
                     primary
                     label={t("aw_restore_apply")}
-                    workingLabel={t("aw_restore_applying")}
                     status={applyStatus}
                     onClick={onApply}
                     blockedReason={
                         writes.length ? undefined : t("aw_restore_nothing")
                     }
                 />
-                <Typography sx={{ fontSize: 12, color: "text.muted" }}>
-                    {strategy == "overwrite"
-                        ? t("aw_restore_strategy_overwrite_body")
-                        : t("aw_restore_strategy_skip_body")}
-                </Typography>
             </Stack>
             <ActionStatusLine status={applyStatus} />
         </Stack>

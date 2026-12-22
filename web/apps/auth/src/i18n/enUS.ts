@@ -4,22 +4,14 @@ import { vaultEnUS } from "./vault";
 export const enUS = {
     aw_title: "onme",
     // Navigation and first-run guide
-    aw_onboarding_title: "Getting started",
-    aw_onboarding_subtitle: "Where the codes come from",
-    aw_onboarding_footnote:
-        "This page is a guide only, the code list opens first after sign-in",
     aw_app_description: "Self-hosted authenticator and data source manager",
     aw_username: "Username",
     aw_login_title: "Sign in",
-    aw_login_subtitle: "Administrator account for this deployment",
     aw_login_submit: "Sign in",
-    aw_login_signing_in: "Signing in",
     aw_login_invalid: "Wrong username or password",
     aw_login_throttled: "Too many attempts, wait a moment and try again",
     aw_login_network:
         "Cannot reach the server, check the connection and try again",
-    aw_login_no_ente_hint: "Link Ente Auth from Data sources",
-    aw_login_independent_notice: "Independent project, not operated by Ente",
     aw_ente_optional_title: "Ente Auth",
     aw_ente_optional_hint:
         "The vault and Ente Auth work independently. The vault keeps a complete backup of synced codes by account",
@@ -31,29 +23,21 @@ export const enUS = {
     aw_ente_passkey_reason:
         "Ente will not call this site back, so the passkey step cannot complete here",
     aw_ente_passkey_handoff_title: "Verify the passkey with Ente",
-    aw_ente_passkey_handoff_for: "Passkey for {{email}}",
-    aw_ente_passkey_handoff_subtitle: "The passkey step happens on the Ente site",
-    aw_ente_passkey_handoff_why:
-        "The Ente Accounts page runs the passkey check on its own domain and this site reads the result back every few seconds, the same way the Ente Auth browser extension signs in. No token passes through a URL",
     aw_ente_passkey_status_waiting: "Waiting for the Ente site",
     aw_ente_passkey_status_checking: "Checking the result",
     aw_ente_passkey_status_pending: "Not verified yet",
-    aw_ente_passkey_status_auto:
-        "Finish the passkey prompt in the Ente tab, this screen updates by itself",
-    aw_ente_passkey_status_pending_hint: "If the Ente tab is gone, reopen it or check the result again",
-    aw_ente_passkey_check: "Check the result",
-    aw_ente_passkey_reopen: "Open the Ente passkey page again",
+    aw_ente_passkey_check: "Check",
+    aw_ente_passkey_reopen: "Reopen",
     aw_ente_passkey_alternatives: "If the passkey does not work",
-    aw_ente_passkey_recovery: "Use the recovery key",
-    aw_ente_passkey_recovery_hint:
-        "The recovery key verifies the second factor on the Ente site without a passkey; use Recover account on that page if you have it",
-    aw_ente_passkey_copy_link: "Copy the Ente link",
+    aw_ente_passkey_recovery: "Recover",
+    aw_ente_passkey_copy_link: "Copy link",
     aw_ente_passkey_copied: "Copied",
-    aw_ente_passkey_copy_failed: "Could not copy here, use the Ente link instead",
+    aw_ente_passkey_copy_failed:
+        "Could not copy here, use the Ente link instead",
     aw_ente_passkey_opened: "Ente page opened in a new tab",
-    aw_ente_passkey_change_email: "Use another account",
+    aw_ente_passkey_change_email: "Switch account",
     aw_ente_passkey_other_account: "Use another account",
-    aw_ente_passkey_expired: "Start over",
+    aw_ente_passkey_expired: "Restart",
     aw_ente_passkey_no_accounts_url:
         "This browser did not keep the Ente session. Start the sign-in again from the Ente site",
     aw_ente_passkey_option_recover_title: "Verify with the recovery key",
@@ -64,48 +48,9 @@ export const enUS = {
     aw_ente_passkey_option_web_body:
         "The official Ente Auth web app completes the passkey step on its own domain; sign in there, then open this list with the same account",
     aw_ente_passkey_option_web_action: "Open the Ente Auth web app",
-    aw_welcome_signed_in_as: "Signed in as {{username}}",
-    aw_welcome_version: "Version {{version}}",
-    aw_entry_ente_title: "Link Ente Auth",
-    aw_entry_ente_body:
-        "Save codes to the vault and choose which account to sync with",
-    aw_entry_ente_action: "Bind",
-    aw_entry_ente_hint:
-        "The Ente Auth sign-in runs on Ente's own pages, the codes are then read into this vault",
-
     aw_entry_restore_title: "Restore backup",
     aw_entry_restore_body: "Recover codes from an encrypted backup file",
-    aw_settings_subtitle: "Every screen of this deployment, in one list",
-    aw_settings_vault_body: "Your codes, encrypted in this deployment",
-    aw_settings_vault_hint:
-        "Signing in opens the vault, and signing out closes it",
-    aw_settings_trash_body: "Codes deleted from the list, kept until purged",
-    aw_settings_datasources_body: "Bound sources and sync status",
-    aw_settings_export_body: "Export, encrypted backup and restore",
-    aw_settings_export_hint: "Reads the vault and every bound source",
-    aw_settings_about_body: "Version, copyright and source",
-    aw_settings_guide_body: "Where codes come from, in one screen",
-    aw_settings_guide_open: "Open",
-    aw_settings_menu_note:
-        "Every screen is in this list; the menu keeps the codes page and signing out",
-    aw_settings_logout_body: "End this session on this browser",
-    aw_about_title: "About",
     aw_about_version: "Version {{version}}",
-    aw_about_identity_title: "About this app",
-    aw_about_identity_body:
-        "onme is an independent client that reads OTP codes from a bound Ente account and shows them here. It is not an Ente product and is not operated by Ente",
-    aw_about_links_title: "Links",
-    aw_about_source_code: "Source code",
-    aw_about_upstream_project: "Upstream project",
-    aw_about_upstream_product: "Ente Auth",
-    aw_about_license: "License",
-    aw_about_colophon_title: "Copyright",
-    aw_about_derivative_notice:
-        "Based on Ente Auth, modified for self-hosting under the AGPL-3.0",
-    aw_about_icon_source:
-        "Entry icons use the bundled catalogue first; an unmatched issuer may be looked up remotely by name or domain only, never with the account",
-    aw_about_no_telemetry:
-        "No third-party analytics and no account information sent anywhere",
     aw_datasource_title: "Data sources",
     aw_datasource_ente_name: "Ente Auth",
     aw_datasource_ente_kind: "Read-only binding",
@@ -129,7 +74,7 @@ export const enUS = {
     aw_datasource_unbind_body: "Remove this binding and its local snapshot",
     aw_datasource_unbind_reason:
         "Unbinding needs the vault and sync paths from v0.2, so it is disabled in v0.1",
-    aw_datasource_add_title: "Link another account",
+    aw_datasource_add_title: "Bind",
     aw_datasource_add_body: "A second Ente account or a vault",
     aw_datasource_add_reason: "v0.1 supports exactly one read-only source",
     aw_export_title: "Export and backup",

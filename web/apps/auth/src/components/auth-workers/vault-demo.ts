@@ -20,7 +20,10 @@
  * Imported only by `src/pages/vault-demo.tsx`, which renders nothing unless the
  * build set `NEXT_PUBLIC_VAULT_DEMO=1`.
  */
-import { createVaultEnvelope, encryptEntry } from "@/services/auth-workers/vault/crypto";
+import {
+    createVaultEnvelope,
+    encryptEntry,
+} from "@/services/auth-workers/vault/crypto";
 import type { CardLayout } from "@/services/auth-workers/vault/ui-settings";
 import {
     LOCAL_SOURCE_ID,
@@ -43,7 +46,9 @@ const masterKey = crypto.getRandomValues(new Uint8Array(32));
 const sourceA = "6f1c0a2e-1f1e-4c1a-9b4e-1a2b3c4d5e01";
 const sourceB = "6f1c0a2e-1f1e-4c1a-9b4e-1a2b3c4d5e02";
 
-const otp = (patch: Partial<VaultOtp> & Pick<VaultOtp, "issuer" | "account">): VaultOtp => ({
+const otp = (
+    patch: Partial<VaultOtp> & Pick<VaultOtp, "issuer" | "account">,
+): VaultOtp => ({
     secret,
     type: "totp",
     digits: 6,
@@ -81,47 +86,113 @@ const shared = otp({
 
 const entries: VaultEntry[] = [
     // The same code in the vault and in Ente source A: one card, two marks.
-    entry("kv-shared", LOCAL_SOURCE_ID, shared, { pinned: true, tags: ["work"] }),
-    entry(`${sourceA}-shared`, sourceA, shared, { tags: ["work"] }),
-    // Same account, different secret: a genuinely different code, two cards.
-    entry("kv-github-old", LOCAL_SOURCE_ID, otp({ issuer: "GitHub", account: "demo.user@example.com" }), {
+    entry("kv-shared", LOCAL_SOURCE_ID, shared, {
+        pinned: true,
         tags: ["work"],
     }),
-    entry(`${sourceA}-mail`, sourceA, otp({ issuer: "Google", account: "demo.user@gmail.example" })),
-    entry(`${sourceA}-cloudflare`, sourceA, otp({ issuer: "Cloudflare", account: "ops@example.com" })),
+    entry(`${sourceA}-shared`, sourceA, shared, { tags: ["work"] }),
+    // Same account, different secret: a genuinely different code, two cards.
+    entry(
+        "kv-github-old",
+        LOCAL_SOURCE_ID,
+        otp({ issuer: "GitHub", account: "demo.user@example.com" }),
+        {
+            tags: ["work"],
+        },
+    ),
+    entry(
+        `${sourceA}-mail`,
+        sourceA,
+        otp({ issuer: "Google", account: "demo.user@gmail.example" }),
+    ),
+    entry(
+        `${sourceA}-cloudflare`,
+        sourceA,
+        otp({ issuer: "Cloudflare", account: "ops@example.com" }),
+    ),
     // Four issuers the vendored catalogue really covers, next to each other on
     // one screen: if the matching failed they would all be the same letter
     // avatar, which is the thing round four had to fix.
-    entry(`${sourceA}-notion`, sourceA, otp({ issuer: "Notion", account: "notes@example.com" })),
-    entry(`${sourceA}-amazon`, sourceA, otp({ issuer: "Amazon", account: "shop@example.com" })),
-    entry(`${sourceA}-gitlab`, sourceA, otp({ issuer: "GitLab", account: "dev@example.com" })),
-    entry(`${sourceA}-binance`, sourceA, otp({ issuer: "Binance.com", account: "trader@example.com" })),
-    entry(`${sourceA}-dropbox`, sourceA, otp({ issuer: "Dropbox", account: "files@example.com" })),
-    entry(`${sourceB}-bank`, sourceB, otp({ issuer: "Example Bank", account: "demo.user@example.com" }), {
-        tags: ["finance"],
-        displayOnly: true,
-    }),
-    entry(`${sourceB}-host`, sourceB, otp({ issuer: "Example Host", account: "ops@example.com" }), {
-        tags: ["infra"],
-        displayOnly: true,
-    }),
+    entry(
+        `${sourceA}-notion`,
+        sourceA,
+        otp({ issuer: "Notion", account: "notes@example.com" }),
+    ),
+    entry(
+        `${sourceA}-amazon`,
+        sourceA,
+        otp({ issuer: "Amazon", account: "shop@example.com" }),
+    ),
+    entry(
+        `${sourceA}-gitlab`,
+        sourceA,
+        otp({ issuer: "GitLab", account: "dev@example.com" }),
+    ),
+    entry(
+        `${sourceA}-binance`,
+        sourceA,
+        otp({ issuer: "Binance.com", account: "trader@example.com" }),
+    ),
+    entry(
+        `${sourceA}-dropbox`,
+        sourceA,
+        otp({ issuer: "Dropbox", account: "files@example.com" }),
+    ),
+    entry(
+        `${sourceB}-bank`,
+        sourceB,
+        otp({ issuer: "Example Bank", account: "demo.user@example.com" }),
+        {
+            tags: ["finance"],
+            displayOnly: true,
+        },
+    ),
+    entry(
+        `${sourceB}-host`,
+        sourceB,
+        otp({ issuer: "Example Host", account: "ops@example.com" }),
+        {
+            tags: ["infra"],
+            displayOnly: true,
+        },
+    ),
     // No bundled artwork for this one, so it exercises the remote fallback
     // through this deployment's lookup endpoint (stubbed in installVaultDemo).
-    entry(`${sourceB}-gym`, sourceB, otp({ issuer: "Example Gym", account: "member@example.com" }), {
-        displayOnly: true,
-    }),
-    entry(`${sourceB}-discord`, sourceB, otp({ issuer: "Discord", account: "demo-user" }), {
-        displayOnly: true,
-    }),
+    entry(
+        `${sourceB}-gym`,
+        sourceB,
+        otp({ issuer: "Example Gym", account: "member@example.com" }),
+        {
+            displayOnly: true,
+        },
+    ),
+    entry(
+        `${sourceB}-discord`,
+        sourceB,
+        otp({ issuer: "Discord", account: "demo-user" }),
+        {
+            displayOnly: true,
+        },
+    ),
     entry(
         "kv-cycle",
         LOCAL_SOURCE_ID,
-        otp({ issuer: "Example Cycle", account: "cycling@example.com", digits: 8, period: 60 }),
+        otp({
+            issuer: "Example Cycle",
+            account: "cycling@example.com",
+            digits: 8,
+            period: 60,
+        }),
     ),
     // One entry in the trash, so the trash screen has a row.
-    entry("kv-trashed", LOCAL_SOURCE_ID, otp({ issuer: "Example Trashed", account: "old@example.com" }), {
-        trashedAt: t0,
-    }),
+    entry(
+        "kv-trashed",
+        LOCAL_SOURCE_ID,
+        otp({ issuer: "Example Trashed", account: "old@example.com" }),
+        {
+            trashedAt: t0,
+        },
+    ),
 ];
 
 const sources = [
@@ -182,21 +253,24 @@ const json = (data: unknown, status = 200) =>
  * Build the encrypted envelopes the page will read. Done once, at install
  * time, with the same functions the app uses to write a real vault.
  */
-async function buildVault() {
+async function buildVault(demoEntries = entries) {
     // The real creation path: the envelope seals the key under a random wrap
     // nobody opens, and the key itself travels through `/vault/key`.
     const envelope: VaultEnvelope = await createVaultEnvelope(masterKey);
     const key = masterKey;
 
     const bySource = new Map<string, typeof entries>();
-    for (const row of entries) {
+    for (const row of demoEntries) {
         const list = bySource.get(row.sourceId) ?? [];
         list.push(row);
         bySource.set(row.sourceId, list);
     }
 
     const boxes = new Map<string, { box: CipherBox; revision: number }>();
-    const indexes = new Map<string, { id: string; revision: number; updatedAt: number }[]>();
+    const indexes = new Map<
+        string,
+        { id: string; revision: number; updatedAt: number }[]
+    >();
     for (const [sourceId, rows] of bySource) {
         const index = [];
         for (const row of rows) {
@@ -227,18 +301,20 @@ const snapshot = (built: Built, sourceId?: string) => {
  * `cardLayout` seeds the account's settings record with one of the three
  * layouts, so a capture opens the list already in the layout it is shooting.
  */
-export const installVaultDemo = async (cardLayout: CardLayout = "grid") => {
-    const built = await buildVault();
+export const installVaultDemo = async (
+    cardLayout: CardLayout = "grid",
+    empty = false,
+) => {
+    const demoEntries = empty ? [] : entries;
+    const built = await buildVault(demoEntries);
     const original = globalThis.fetch.bind(globalThis);
 
     // The settings record the screens read: encrypted with the same vault key,
     // exactly like the deployed Worker's `vault:meta.settings`.
-    const { encryptSettings } = await import(
-        "@/services/auth-workers/vault/ui-settings"
-    );
-    const { encryptSyncHistory } = await import(
-        "@/services/auth-workers/sync/history"
-    );
+    const { encryptSettings } =
+        await import("@/services/auth-workers/vault/ui-settings");
+    const { encryptSyncHistory } =
+        await import("@/services/auth-workers/sync/history");
     const settingsBox = await encryptSettings(
         { ...demoUiSettings(cardLayout), updatedAt: t0 },
         built.envelope.vaultId,
@@ -267,7 +343,8 @@ export const installVaultDemo = async (cardLayout: CardLayout = "grid") => {
                 id: "demo-sync-2",
                 at: t0 + 72 * 60 * 1000,
                 sourceId: sourceB,
-                sourceName: "ops-very-long-account-name.example@subdomain.example.com",
+                sourceName:
+                    "ops-very-long-account-name.example@subdomain.example.com",
                 sourceType: "ente",
                 trigger: "open",
                 ok: false,
@@ -351,7 +428,9 @@ export const installVaultDemo = async (cardLayout: CardLayout = "grid") => {
             return json({
                 initialized: true,
                 displayName: "Vault",
-                entryCount: entries.filter((row) => row.sourceId === LOCAL_SOURCE_ID).length,
+                entryCount: demoEntries.filter(
+                    (row) => row.sourceId === LOCAL_SOURCE_ID,
+                ).length,
                 vaultRevision: 1,
                 migrated: true,
             });
@@ -381,7 +460,13 @@ export const installVaultDemo = async (cardLayout: CardLayout = "grid") => {
                 entries: ids
                     .map((id) => {
                         const found = built.boxes.get(id);
-                        return found && { id, ...found.box, revision: found.revision };
+                        return (
+                            found && {
+                                id,
+                                ...found.box,
+                                revision: found.revision,
+                            }
+                        );
                     })
                     .filter(Boolean),
                 missing: ids.filter((id) => !built.boxes.has(id)),
@@ -389,14 +474,18 @@ export const installVaultDemo = async (cardLayout: CardLayout = "grid") => {
         }
 
         if (path.endsWith("/api/v1/vault/settings")) {
-            if (method !== "PUT") return json({ box: settingsBox, revision: settingsRevision });
+            if (method !== "PUT")
+                return json({ box: settingsBox, revision: settingsRevision });
             settingsRevision += 1;
             return json({ revision: settingsRevision });
         }
 
         if (path.endsWith("/api/v1/vault/sync-history")) {
             if (method !== "PUT")
-                return json({ box: syncHistoryBox, revision: syncHistoryRevision });
+                return json({
+                    box: syncHistoryBox,
+                    revision: syncHistoryRevision,
+                });
             const body = JSON.parse(String(init?.body ?? "{}")) as CipherBox & {
                 baseRevision: number;
             };
@@ -460,9 +549,8 @@ export const installVaultDemo = async (cardLayout: CardLayout = "grid") => {
  * leaves the page.
  */
 export const installLegacyVaultDemo = async () => {
-    const { sealXChaCha, deriveArgon2idKey } = await import(
-        "ente-base/crypto/xchacha"
-    );
+    const { sealXChaCha, deriveArgon2idKey } =
+        await import("ente-base/crypto/xchacha");
     const legacyPassword = "synthetic legacy vault password";
     const vaultId = crypto.randomUUID();
     const kdf = {
@@ -495,12 +583,13 @@ export const installLegacyVaultDemo = async () => {
     // The entries exist either way: the migration re-wraps the key, so the
     // codes are readable before it and after it. Building them here is what
     // lets the capture prove that, instead of describing it.
-    const { encryptEntry } = await import(
-        "@/services/auth-workers/vault/crypto"
-    );
+    const { encryptEntry } =
+        await import("@/services/auth-workers/vault/crypto");
     const index: { id: string; revision: number; updatedAt: number }[] = [];
     const boxes = new Map<string, { ciphertext: string; nonce: string }>();
-    for (const row of entries.filter(({ sourceId }) => sourceId === LOCAL_SOURCE_ID)) {
+    for (const row of entries.filter(
+        ({ sourceId }) => sourceId === LOCAL_SOURCE_ID,
+    )) {
         const sealed = await encryptEntry(row, vaultId, 1, masterKey);
         boxes.set(row.id, sealed);
         index.push({ id: row.id, revision: 1, updatedAt: row.updatedAt });
@@ -578,4 +667,3 @@ export const installLegacyVaultDemo = async () => {
 };
 
 export const demoVaultPassword = masterKey;
-
