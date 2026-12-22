@@ -546,6 +546,7 @@ test("a confirmed reset removes every vault key and leaves the rest of KV alone"
         id: sourceEntry,
         ...box,
     });
+    await send("/sync-history", "PUT", { ...box, baseRevision: 0 });
     store.set("vault:stale-test-key", "leftover");
     store.set("auth:epoch", "0");
 
@@ -577,6 +578,94 @@ test("a confirmed reset removes every vault key and leaves the rest of KV alone"
     expect((await send("/key", "POST", createBody())).status).toBe(201);
     expect(await send("/status")).toMatchObject({
         body: { data: { initialized: true } },
+    });
+});
+
+test("stores sync history as an independent opaque box and refuses stale writes", async () => {
+    const { send, store } = fixture();
+    await send("/key", "POST", createBody());
+    const initialMeta = store.get("vault:meta");
+
+    expect(await send("/sync-history")).toMatchObject({
+        status: 200,
+        body: { data: { box: null, revision: 0 } },
+    });
+    expect(store.has("vault:sync-history")).toBe(false);
+
+    // Auth and origin guards apply.
+    expect(
+        (await send("/sync-history", "GET", undefined, { Cookie: "" })).status,
+    ).toBe(401);
+    expect(
+        (
+            await send(
+                "/sync-history",
+                "PUT",
+                { ...box, baseRevision: 0 },
+                { Origin: "https://elsewhere.test" },
+            )
+        ).status,
+    ).toBe(403);
+
+    // Source-scoped query param is refused.
+    expect(
+        (await send(`/sync-history?sourceId=${crypto.randomUUID()}`)).status,
+    ).toBe(400);
+
+    // First write creates independent KV key without modifying vault:meta.
+    expect(
+        await send("/sync-history", "PUT", { ...box, baseRevision: 0 }),
+    ).toMatchObject({
+        status: 200,
+        body: { data: { revision: 1 } },
+    });
+    expect(store.get("vault:meta")).toBe(initialMeta);
+    expect(JSON.parse(store.get("vault:sync-history")!)).toEqual({
+        ...box,
+        revision: 1,
+    });
+    expect(await send("/sync-history")).toMatchObject({
+        status: 200,
+        body: { data: { box, revision: 1 } },
+    });
+
+    // Stale write returns 409 with current revision.
+    const stale = { ...box, ciphertext: b64(33), baseRevision: 0 };
+    expect(await send("/sync-history", "PUT", stale)).toMatchObject({
+        status: 409,
+        body: { error: { code: "SYNC_HISTORY_CONFLICT", revision: 1 } },
+    });
+    expect(JSON.parse(store.get("vault:sync-history")!)).toEqual({
+        ...box,
+        revision: 1,
+    });
+
+    // Next valid write succeeds.
+    expect(
+        await send("/sync-history", "PUT", { ...box, baseRevision: 1 }),
+    ).toMatchObject({
+        status: 200,
+        body: { data: { revision: 2 } },
+    });
+
+    // Shape validation and method guards.
+    for (const invalid of [
+        {},
+        { ciphertext: box.ciphertext, nonce: box.nonce },
+        { ...box, baseRevision: -1 },
+        { ...box, baseRevision: 1.5 },
+        { ...box, baseRevision: 2, extra: "plaintext" },
+        { ciphertext: "not-base64", nonce: box.nonce, baseRevision: 2 },
+    ]) {
+        expect((await send("/sync-history", "PUT", invalid)).status).toBe(400);
+    }
+    expect((await send("/sync-history", "PATCH", {})).status).toBe(405);
+
+    // Damaged record reports 503.
+    store.set("vault:sync-history", "not-json");
+    expect(await send("/sync-history")).toMatchObject({
+        status: 503,
+        body: { error: { code: "VAULT_SYNC_HISTORY_DAMAGED" } },
     });
 });
 

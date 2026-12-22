@@ -132,6 +132,13 @@ export const vaultApi = {
             ...box,
             baseRevision,
         }),
+    getSyncHistory: () =>
+        request<{ box: CipherBox | null; revision: number }>("/sync-history"),
+    putSyncHistory: (box: CipherBox, baseRevision: number) =>
+        request<{ revision: number }>("/sync-history", "PUT", {
+            ...box,
+            baseRevision,
+        }),
     batch: (ids: string[], sourceId?: string) =>
         request<VaultBatch>(scoped("/entries/batch", sourceId), "POST", {
             ids,

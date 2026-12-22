@@ -72,6 +72,7 @@ export const zhTW = {
     aw_settings_vault_hint: "登入即打開保險庫，登出即關閉",
     aw_settings_trash_body: "清單裡刪掉的驗證碼，徹底刪除前都留著",
     aw_settings_sync_body: "重新讀取已綁定資料來源，把變動抄進保險庫",
+    aw_settings_sync_history_body: "查看每次同步的結果、數量與失敗原因",
     aw_settings_datasources_body: "已綁定資料來源與同步狀態",
     aw_settings_export_body: "匯出、加密備份與還原",
     aw_settings_export_hint: "讀取保險庫與所有已綁定資料來源",

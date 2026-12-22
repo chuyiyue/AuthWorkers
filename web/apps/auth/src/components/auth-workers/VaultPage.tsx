@@ -48,6 +48,7 @@ import { SourceFilter } from "./SourceFilter";
 import { VaultCodeCard } from "./VaultCodeCard";
 import { VaultEmptyState } from "./VaultEmptyState";
 import { VaultEntryForm, type VaultFormSubmission } from "./VaultEntryForm";
+import { SyncHistoryList } from "./SyncHistoryList";
 import { VaultSyncControls } from "./VaultSyncControls";
 import {
     VaultMigration,
@@ -84,6 +85,13 @@ const VaultPage: React.FC = () => {
         if (panel === "trash" || panel === "sync") setSection(panel);
         else if (router.query.panel !== undefined) setSection("codes");
     }, [router.isReady, router.query.panel]);
+    useEffect(() => {
+        if (view !== "list" || section !== "sync") return;
+        if (!router.asPath.includes("#sync-history")) return;
+        document
+            .getElementById("sync-history")
+            ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, [view, section, router.asPath]);
     const [query, setQuery] = useState("");
     const [sourceFilter, setSourceFilter] = useState("all");
     const [selectedTag, setSelectedTag] = useState<string>();
@@ -457,9 +465,12 @@ const VaultPage: React.FC = () => {
                                 </Box>
                             )}
                             {section === "sync" ? (
-                                <VaultSyncControls
-                                    onChange={() => void loadEntries()}
-                                />
+                                <Stack sx={{ gap: 2, minWidth: 0 }}>
+                                    <VaultSyncControls
+                                        onChange={() => void loadEntries()}
+                                    />
+                                    <SyncHistoryList />
+                                </Stack>
                             ) : section === "trash" ? (
                                 <TrashList
                                     entries={getTrashedEntries()}

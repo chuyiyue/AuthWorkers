@@ -72,6 +72,7 @@ export const zhCN = {
     aw_settings_vault_hint: "登录即打开保险库，退出即关闭",
     aw_settings_trash_body: "列表里删掉的验证码，彻底删除前都留着",
     aw_settings_sync_body: "重新读取已绑定数据源，把变化抄进保险库",
+    aw_settings_sync_history_body: "查看每次同步的结果、数量与失败原因",
     aw_settings_datasources_body: "已绑定数据源与同步状态",
     aw_settings_export_body: "导出、加密备份与恢复",
     aw_settings_export_hint: "读取保险库与所有已绑定数据源",

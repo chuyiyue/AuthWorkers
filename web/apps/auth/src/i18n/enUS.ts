@@ -82,6 +82,7 @@ export const enUS = {
         "Signing in opens the vault, and signing out closes it",
     aw_settings_trash_body: "Codes deleted from the list, kept until purged",
     aw_settings_sync_body: "Read the bound sources again and copy changes in",
+    aw_settings_sync_history_body: "View past sync results, counts and errors",
     aw_settings_datasources_body: "Bound sources and sync status",
     aw_settings_export_body: "Export, encrypted backup and restore",
     aw_settings_export_hint: "Reads the vault and every bound source",

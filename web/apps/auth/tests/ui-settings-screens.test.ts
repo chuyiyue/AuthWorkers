@@ -48,6 +48,7 @@ const settingsHrefs = [
     "/vault",
     "/vault?panel=trash",
     "/vault?panel=sync",
+    "/vault?panel=sync#sync-history",
     "/data-sources",
     "/export",
     "/about",

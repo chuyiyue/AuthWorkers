@@ -134,5 +134,5 @@ export async function bindVerifiedEnteAccount(
         pqEncryptedToken: undefined,
     });
     sessionStorage.removeItem("encryptionKey");
-    void restoreEnteSession(id).catch(() => undefined);
+    void restoreEnteSession(id, "bind").catch(() => undefined);
 }

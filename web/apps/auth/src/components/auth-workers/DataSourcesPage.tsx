@@ -416,7 +416,9 @@ const EnteRow: React.FC<{
             // the mode is the instruction, so a user should not have to press a
             // second button to see it happen.
             const counts =
-                next === "mirror" ? await mirrorSourceIntoVault(id) : undefined;
+                next === "mirror"
+                    ? await mirrorSourceIntoVault(id, "manual")
+                    : undefined;
             setSummary({
                 state: "synced",
                 count: counts?.total,
@@ -437,7 +439,7 @@ const EnteRow: React.FC<{
         setBusy(true);
         setSummary((current) => ({ ...current, state: "syncing" }));
         try {
-            const counts = await mirrorSourceIntoVault(id);
+            const counts = await mirrorSourceIntoVault(id, "manual");
             setSummary({
                 state: "synced",
                 count: counts.total,
