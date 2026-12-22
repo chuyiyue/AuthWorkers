@@ -156,6 +156,27 @@ const entries: VaultEntry[] = [
             displayOnly: true,
         },
     ),
+    // The two tag shapes a card has to survive: more tags than the title row
+    // lists (so the row counts the rest), and one tag long enough to need the
+    // room the issuer name gives back.
+    entry(
+        `${sourceB}-many`,
+        sourceB,
+        otp({ issuer: "Example Many", account: "many@example.com" }),
+        {
+            tags: ["work", "finance", "infra", "personal"],
+            displayOnly: true,
+        },
+    ),
+    entry(
+        `${sourceB}-long`,
+        sourceB,
+        otp({ issuer: "Example Long", account: "long@example.com" }),
+        {
+            tags: ["self-hosted-infrastructure-maintenance"],
+            displayOnly: true,
+        },
+    ),
     // No bundled artwork for this one, so it exercises the remote fallback
     // through this deployment's lookup endpoint (stubbed in installVaultDemo).
     entry(
