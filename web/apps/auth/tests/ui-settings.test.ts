@@ -133,8 +133,7 @@ async function fakeAccount() {
     vi.stubGlobal(
         "fetch",
         vi.fn<typeof globalThis.fetch>((url, init) => {
-            if (url === "api/v1/vault/key")
-                return respond({ ...handover });
+            if (url === "api/v1/vault/key") return respond({ ...handover });
             if (url === "api/v1/vault" && init?.method === "GET")
                 return respond({
                     envelope,
@@ -145,8 +144,9 @@ async function fakeAccount() {
                 if (init?.method !== "PUT") return respond(stored);
                 if (typeof init.body !== "string")
                     throw new Error("Expected JSON body");
-                const { baseRevision, ...box } = JSON.parse(init.body) as
-                    CipherBox & { baseRevision: number };
+                const { baseRevision, ...box } = JSON.parse(
+                    init.body,
+                ) as CipherBox & { baseRevision: number };
                 // The value itself never goes on the wire, only a box.
                 expect(JSON.stringify(box)).not.toContain("zh-TW");
                 if (conflictOnce || baseRevision !== stored.revision) {
@@ -215,4 +215,31 @@ test("a stale write is retried on the current revision instead of failing", asyn
         sourceLabels: { ente: { name: "Work" } },
     });
     expect(account.stored().revision).toBe(2);
+});
+
+test("WebDAV credentials and results reload from the encrypted account settings", async () => {
+    const account = await fakeAccount();
+    await account.open();
+    const target = {
+        url: "https://dav.example.test/backups",
+        username: "synthetic-webdav-user",
+        password: "synthetic-webdav-secret",
+    };
+    await saveSettings({ webDav: target });
+    account.conflictOnce();
+    const upload = { at: 1_800_000_000_000, ok: true };
+    await saveSettings(({ webDav }) =>
+        webDav ? { webDav: { ...webDav, upload } } : undefined,
+    );
+    const wire = JSON.stringify(account.written);
+    for (const value of Object.values(target))
+        expect(wire).not.toContain(value);
+
+    lock();
+    expect(getSettings().webDav).toBeUndefined();
+    await account.open();
+    expect(getSettings().webDav).toMatchObject({ ...target, upload });
+
+    await saveSettings(() => undefined);
+    expect(account.written).toHaveLength(2);
 });

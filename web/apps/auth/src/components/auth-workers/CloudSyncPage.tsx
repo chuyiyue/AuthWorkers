@@ -2,6 +2,7 @@ import { DatabaseSyncIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Box, Stack, Typography } from "@mui/material";
 import { t } from "i18next";
+import { vaultUnlocked } from "../../services/auth-workers/vault/ui-session";
 import React from "react";
 import {
     losesPartition,
@@ -83,6 +84,7 @@ const CloudSyncPage: React.FC = () => {
             </Card>
 
             <WebDavPanel
+                vaultReady={vaultUnlocked()}
                 entries={workspace.entries}
                 draft={workspace.draft}
                 lastFile={workspace.action.lastFile}
