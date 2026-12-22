@@ -32,10 +32,15 @@ import {
     islandControlLight,
     islandSurfaceLight,
 } from "../AuthLayout";
-import { DataSourceIcon, TagChip } from "./DataSourceIdentity";
-import { codeLayouts, rowMinHeight, type CodeLayout } from "./design";
+import { DataSourceIcon } from "./DataSourceIdentity";
+import {
+    codeLayouts,
+    rowMinHeight,
+    rowVisibleTagCount,
+    type CodeLayout,
+} from "./design";
 import { IssuerIcon } from "./IssuerIcon";
-import { AppButton } from "./ui";
+import { AppButton, Tags, ToolButton } from "./ui";
 import { sourceIconSrc } from "./source-icons";
 
 /**
@@ -174,11 +179,10 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
     const metrics = codeLayouts[layout];
     const isList = layout == "list";
 
-    const copyControl = isList ? (
-        <CopyButton {...{ copyStatus, copyCode }} iconOnly />
-    ) : (
-        <CopyButton {...{ copyStatus, copyCode }} />
-    );
+    // One copy control for all three layouts: the icon alone, on the shared
+    // toolbar square, so it and the overflow button beside it are the same
+    // width, height, radius and border. The label lives in the tooltip.
+    const copyControl = <CopyButton {...{ copyStatus, copyCode }} />;
 
     const nextCodeLine = isCounterBased ? (
         <Stack direction="row" sx={{ gap: 1, alignItems: "center" }}>
@@ -267,17 +271,11 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
     );
 
     const actionsButton = (
-        <FocusableIconButton
+        <ActionsButton
             label={t("aw_vault_actions")}
             onClick={(e) => setMenuAnchor(e.currentTarget)}
             open={!!menuAnchor}
-        >
-            <HugeiconsIcon
-                icon={MoreHorizontalIcon}
-                size={18}
-                strokeWidth={2}
-            />
-        </FocusableIconButton>
+        />
     );
 
     const sourceMarks = (
@@ -357,11 +355,17 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
                                     fontWeight: 650,
                                     lineHeight: "20px",
                                     minWidth: 0,
+                                    flexShrink: 1,
                                 }}
                             >
                                 {entry.issuer}
                             </Typography>
                             {sourceMarks}
+                            {/* A row is one line per side, so it gives the tags
+                                less room than a card: one tag, then the count. */}
+                            {!!entry.tags?.length && (
+                                <Tags tags={entry.tags} max={rowVisibleTagCount} />
+                            )}
                         </Stack>
                         <Stack
                             direction="row"
@@ -379,21 +383,6 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
                             >
                                 {entry.account}
                             </Typography>
-                            {!!entry.tags?.length && (
-                                <Typography
-                                    noWrap
-                                    sx={{
-                                        fontSize: 11,
-                                        fontWeight: 500,
-                                        color: "text.faint",
-                                        minWidth: 0,
-                                    }}
-                                >
-                                    {entry.tags
-                                        .map((tag) => `#${tag}`)
-                                        .join(" ")}
-                                </Typography>
-                            )}
                         </Stack>
                     </Stack>
                     <Stack
@@ -477,12 +466,19 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
                                     fontWeight: 600,
                                     lineHeight: "21px",
                                     letterSpacing: "-0.011em",
+                                    // The name yields before the tags do: a long
+                                    // issuer gets an ellipsis, a tag never wraps
+                                    // onto a line of its own.
                                     minWidth: 0,
+                                    flexShrink: 1,
                                 }}
                             >
                                 {entry.issuer}
                             </Typography>
                             {sourceMarks}
+                            {!!entry.tags?.length && (
+                                <Tags tags={entry.tags} />
+                            )}
                         </Stack>
                         <Typography
                             noWrap
@@ -499,38 +495,38 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
                     {actionsButton}
                 </Stack>
 
+                {/* The code, and the copy button on the same right edge as the
+                    menu above it: one column, both controls, no drift between
+                    the two rows. */}
                 <Stack
                     direction="row"
-                    sx={{ alignItems: "flex-end", gap: 1, flexWrap: "wrap" }}
+                    sx={{
+                        alignItems: "flex-end",
+                        justifyContent: "space-between",
+                        gap: 1,
+                    }}
                 >
-                    <Typography
-                        sx={{
-                            whiteSpace: "nowrap",
-                            fontFamily: '"Outfit Variable", Outfit, sans-serif',
-                            fontSize: metrics.codeSize,
-                            fontWeight: 700,
-                            lineHeight: metrics.codeLineHeight,
-                            fontVariantNumeric: "tabular-nums",
-                            letterSpacing: "0.02em",
-                        }}
-                    >
-                        <span data-demo-mask>{prettyFormatCode(otp)}</span>
-                    </Typography>
+                    <Stack sx={{ gap: 0.5, minWidth: 0 }}>
+                        <Typography
+                            sx={{
+                                whiteSpace: "nowrap",
+                                fontFamily:
+                                    '"Outfit Variable", Outfit, sans-serif',
+                                fontSize: metrics.codeSize,
+                                fontWeight: 700,
+                                lineHeight: metrics.codeLineHeight,
+                                fontVariantNumeric: "tabular-nums",
+                                letterSpacing: "0.02em",
+                            }}
+                        >
+                            <span data-demo-mask>
+                                {prettyFormatCode(otp)}
+                            </span>
+                        </Typography>
+                        {nextCodeLine}
+                    </Stack>
                     {copyControl}
                 </Stack>
-
-                {nextCodeLine}
-
-                {!!entry.tags?.length && (
-                    <Stack
-                        direction="row"
-                        sx={{ gap: 0.5, flexWrap: "wrap", rowGap: 0.5 }}
-                    >
-                        {entry.tags?.map((tag) => (
-                            <TagChip key={tag} label={tag} />
-                        ))}
-                    </Stack>
-                )}
             </Stack>
 
             {actionsMenu}
@@ -609,58 +605,51 @@ interface CopyButtonProps {
     copyCode: () => Promise<void>;
 }
 
-const CopyButton: React.FC<CopyButtonProps & { iconOnly?: boolean }> = ({
-    copyStatus,
-    copyCode,
-    iconOnly,
-}) => (
-    <AppButton
+const CopyButton: React.FC<CopyButtonProps> = ({ copyStatus, copyCode }) => (
+    <ToolButton
         label={t("aw_vault_copy")}
-        title={
+        status={
             copyStatus === "failed"
                 ? t("auth_copy_code_failed")
                 : copyStatus === "copied"
                   ? t("copied")
-                  : t("aw_vault_copy")
+                  : undefined
         }
-        aria-label={t("aw_vault_copy")}
-        startIcon={
+        icon={
             copyStatus === "failed"
                 ? AlertCircleIcon
                 : copyStatus === "copied"
                   ? Tick02Icon
                   : Copy01Icon
         }
-        tone={copyStatus === "failed" ? "danger" : "secondary"}
+        // The result is carried by the icon and the colour only; the box stays
+        // 30 px so the two buttons never shift against each other mid-click.
+        iconColor={
+            copyStatus === "failed"
+                ? "critical.main"
+                : copyStatus === "copied"
+                  ? progressColor
+                  : undefined
+        }
         onClick={() => void copyCode()}
-        size="row"
-        iconOnly={iconOnly}
-        sx={{ ml: "auto" }}
     />
 );
 
-interface FocusableIconButtonProps {
+/**
+ * The card's overflow button. Same shared square as the copy button, which is
+ * what keeps the two the same size and right-aligned to the card.
+ */
+const ActionsButton: React.FC<{
     label: string;
     open: boolean;
     onClick: (e: React.MouseEvent<HTMLElement>) => void;
-    children: React.ReactNode;
-}
-
-const FocusableIconButton: React.FC<FocusableIconButtonProps> = ({
-    label,
-    open,
-    onClick,
-    children,
-}) => (
-    <AppButton
+}> = ({ label, open, onClick }) => (
+    <ToolButton
         label={label}
-        iconOnly
-        size="row"
-        leading={children}
+        icon={MoreHorizontalIcon}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={onClick}
-        sx={{ ml: "auto" }}
     />
 );
 

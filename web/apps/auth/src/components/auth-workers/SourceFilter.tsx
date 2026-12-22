@@ -126,7 +126,6 @@ export const SourceFilter: React.FC<SourceFilterProps> = ({
                             <DataSourceIcon
                                 source={source.id === "kv" ? "kv" : "ente"}
                                 size="inline"
-                                active={!source.disabledReason}
                                 markSrc={source.markSrc}
                             />
                         )}

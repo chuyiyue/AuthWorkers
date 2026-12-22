@@ -40,6 +40,9 @@ import {
     rowMinHeight,
     surfaceDark,
     surfaceLight,
+    hiddenTagCount,
+    shownTags,
+    visibleTagCount,
 } from "./design";
 
 /**
@@ -240,15 +243,37 @@ const AppBarBrand: React.FC = () => (
 export const ToolButton: React.FC<{
     icon: IconType;
     label: string;
-    onClick: () => void;
+    onClick: (e: React.MouseEvent<HTMLElement>) => void;
+    /**
+     * What the control says after it acted, for one that reports a result: the
+     * copy button keeps one accessible name ("Copy") and puts what happened in
+     * the tooltip ("Copy, copied"), so it is never renamed under a screen reader
+     * mid-action.
+     */
+    status?: string;
+    /** Paints the icon for a transient result, e.g. a copied check mark. */
+    iconColor?: string;
     sx?: Style;
-}> = ({ icon, label, onClick, sx }) => (
+} & Pick<ButtonProps, "aria-haspopup" | "aria-expanded">> = ({
+    icon,
+    label,
+    onClick,
+    status,
+    iconColor,
+    sx,
+    ...props
+}) => (
     <AppButton
+        {...props}
         label={label}
+        title={status ? `${label}, ${status}` : label}
+        aria-live={status ? "polite" : undefined}
         iconOnly
         startIcon={icon}
         onClick={onClick}
-        sx={sx}
+        // The result colour is one value in both themes: accent purple for a
+        // copy, critical red for a failure.
+        sx={{ ...(iconColor && { color: iconColor }), ...sx }}
     />
 );
 
@@ -713,6 +738,55 @@ export const Chip: React.FC<{
             >
                 {label}
             </Typography>
+        </Stack>
+    );
+};
+
+/**
+ * A code's tags, as they appear on the card's title row.
+ *
+ * The row shares its width with the issuer name, the source marks and the two
+ * icon buttons, so the tags may not take a line of their own and may not push
+ * anything off the card: it draws `visibleTagLabels` and counts the rest. The
+ * full list stays in the row's own description, and in the editor, which is
+ * where tags are actually changed.
+ */
+export const Tags: React.FC<{ tags: string[]; max?: number }> = ({
+    tags,
+    max = visibleTagCount,
+}) => {
+    const shown = shownTags(tags, max);
+    const hidden = hiddenTagCount(tags, max);
+    return (
+        <Stack
+            component="span"
+            direction="row"
+            title={tags.map((tag) => `#${tag}`).join(" ")}
+            sx={{
+                gap: 0.5,
+                alignItems: "center",
+                minWidth: 0,
+                overflow: "hidden",
+            }}
+        >
+            {shown.map((tag) => (
+                <Chip key={tag} tone="neutral" label={`#${tag}`} />
+            ))}
+            {hidden > 0 && (
+                <Typography
+                    component="span"
+                    sx={{
+                        flexShrink: 0,
+                        fontSize: fontSize.micro,
+                        fontWeight: 650,
+                        lineHeight: "15px",
+                        color: "text.faint",
+                        whiteSpace: "nowrap",
+                    }}
+                >
+                    {`+${hidden}`}
+                </Typography>
+            )}
         </Stack>
     );
 };

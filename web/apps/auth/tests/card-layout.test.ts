@@ -1,9 +1,13 @@
 import { expect, test } from "vitest";
 import {
     codeLayouts,
+    hiddenTagCount,
     pageGridWidth,
     pageMaxWidth,
     pageWideWidth,
+    rowVisibleTagCount,
+    shownTags,
+    visibleTagCount,
 } from "../src/components/auth-workers/design";
 import {
     cardLayouts,
@@ -65,4 +69,22 @@ test("no choice, or an unknown one, means the grid", () => {
     expect(isCardLayout("large")).toBe(true);
     for (const value of ["compact", "GRID", "", undefined, 4, null])
         expect(isCardLayout(value)).toBe(false);
+});
+
+test("a card's title row lists a few tags and counts the rest", () => {
+    // Tags share the issuer's line, so the row has to stop somewhere: the
+    // number is a small fixed slice, and the count is what the caller draws as
+    // `+n`. Nothing here may grow with the number of tags.
+    expect(visibleTagCount).toBeGreaterThan(0);
+    expect(visibleTagCount).toBeLessThanOrEqual(3);
+    expect(shownTags(["a", "b", "c", "d"], visibleTagCount)).toEqual([
+        "a",
+        "b",
+    ]);
+    expect(hiddenTagCount(["a", "b", "c", "d"], visibleTagCount)).toBe(2);
+    // Fewer tags than the slice: all of them, and no counter.
+    expect(shownTags(["a"], visibleTagCount)).toEqual(["a"]);
+    expect(hiddenTagCount(["a"], visibleTagCount)).toBe(0);
+    // A row gives the tags half a card's room.
+    expect(visibleTagCount).toBeGreaterThan(rowVisibleTagCount);
 });
