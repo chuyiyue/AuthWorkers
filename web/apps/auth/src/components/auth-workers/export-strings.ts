@@ -61,6 +61,9 @@ export const exportEnUS = {
     aw_export_entry_not_synced: "Not synced",
     aw_export_entry_hotp: "HOTP",
     aw_export_entries_more: "{{count}} more not shown, they are still included",
+    aw_export_entries_search: "Search codes",
+    aw_export_entries_no_match: "No code matches the search",
+    aw_export_selected_count: "Selected {{count}}",
 
     // Formats
     aw_export_format_title: "Format",
@@ -199,6 +202,9 @@ export const exportZhCN: typeof exportEnUS = {
     aw_export_entry_not_synced: "未同步",
     aw_export_entry_hotp: "HOTP",
     aw_export_entries_more: "另有 {{count}} 条未显示，仍在导出范围内",
+    aw_export_entries_search: "搜索条目",
+    aw_export_entries_no_match: "没有匹配的条目",
+    aw_export_selected_count: "已选 {{count}}",
 
     // Formats
     aw_export_format_title: "格式",
@@ -331,6 +337,9 @@ export const exportZhTW: typeof exportEnUS = {
     aw_export_entry_not_synced: "未同步",
     aw_export_entry_hotp: "HOTP",
     aw_export_entries_more: "另有 {{count}} 筆未顯示，仍在匯出範圍內",
+    aw_export_entries_search: "搜尋項目",
+    aw_export_entries_no_match: "沒有符合的項目",
+    aw_export_selected_count: "已選 {{count}}",
 
     // Formats
     aw_export_format_title: "格式",

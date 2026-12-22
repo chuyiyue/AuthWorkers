@@ -2,10 +2,12 @@ import {
     Alert02Icon,
     ArchiveArrowDownIcon,
     CheckmarkCircle02Icon,
+    CircleIcon,
     CsvIcon,
     FileBracesIcon,
     InformationCircleIcon,
     Link01Icon,
+    Search01Icon,
     SquareLock02Icon,
     TextIcon,
     Tick02Icon,
@@ -25,6 +27,7 @@ import {
 import { t } from "i18next";
 import React, { useMemo, useState } from "react";
 import { islandControlDark, islandControlLight } from "../AuthLayout";
+import { DataSourceIcon, type DataSourceID } from "./DataSourceIdentity";
 import {
     minBackupPasswordLength,
     passwordScore,
@@ -664,6 +667,8 @@ export interface EntryRowModel {
     account: string;
     type: string;
     sourceId: string;
+    /** The source's kind, so the row draws the mark the source page draws. */
+    sourceKind: DataSourceID;
     sourceLabel: string;
     trashed: boolean;
     notSynced: boolean;
@@ -673,16 +678,34 @@ interface EntrySelectionListProps {
     entries: readonly EntryRowModel[];
     selected: ReadonlySet<string>;
     onToggle: (id: string) => void;
-    onAll: () => void;
+    /** Selects the rows the current search leaves on screen. */
+    onAll: (ids: readonly string[]) => void;
     onNone: () => void;
-    /** How many rows to render before summarising the rest. */
-    limit?: number;
+    /** Internal scroll: a long vault must not stretch the page. */
+    maxHeight?: number;
 }
 
+/** One entry row, the same height for every row so the list lines up. */
+const entryRowHeight = 44;
+
+/** Does this row match what was typed into the search box? */
+const entryMatches = (entry: EntryRowModel, query: string) => {
+    const needle = query.trim().toLocaleLowerCase();
+    if (!needle) return true;
+    return [entry.issuer, entry.account, entry.sourceLabel].some((field) =>
+        field.toLocaleLowerCase().includes(needle),
+    );
+};
+
 /**
- * The entry list used by the "chosen codes" scope. Secrets are deliberately
- * absent: a picker only needs to know which row is which, and rendering a
- * secret in a scrollable list is how it ends up in a screenshot.
+ * The entry list used by the "chosen codes" scope: a search box, a select-all
+ * for what the search leaves, the count of what is ticked, and one compact row
+ * per entry.
+ *
+ * Secrets are deliberately absent. A picker only needs to know which row is
+ * which, and rendering a secret in a scrollable list is how it ends up in a
+ * screenshot. The row is the label of a native checkbox, so the whole line
+ * toggles and the keyboard works; the tick sits on the right, after the text.
  */
 export const EntrySelectionList: React.FC<EntrySelectionListProps> = ({
     entries,
@@ -690,103 +713,193 @@ export const EntrySelectionList: React.FC<EntrySelectionListProps> = ({
     onToggle,
     onAll,
     onNone,
-    limit = 12,
+    maxHeight = 300,
 }) => {
-    const shown = entries.slice(0, limit);
-    const hidden = entries.length - shown.length;
+    const [query, setQuery] = useState("");
+    const visible = entries.filter((entry) => entryMatches(entry, query));
+    const selectedVisible = visible.filter((entry) => selected.has(entry.id));
+    const allVisibleSelected =
+        visible.length > 0 && selectedVisible.length == visible.length;
+    const noneSelected = selected.size == 0;
+
     return (
         <Stack sx={{ gap: 1 }}>
-            <Stack direction="row" sx={{ gap: 1, alignItems: "center" }}>
-                <AppButton onClick={onAll} label={t("aw_export_select_all")} />
-                <AppButton
-                    onClick={onNone}
-                    label={t("aw_export_select_none")}
-                />
-            </Stack>
-            <Box
-                component="ul"
+            <TextField
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={t("aw_export_entries_search")}
+                size="small"
+                fullWidth
+                slotProps={{
+                    htmlInput: {
+                        "aria-label": t("aw_export_entries_search"),
+                        autoComplete: "off",
+                        spellCheck: false,
+                    },
+                    input: {
+                        startAdornment: (
+                            <Box
+                                aria-hidden
+                                sx={{
+                                    display: "flex",
+                                    mr: 0.75,
+                                    color: "text.faint",
+                                }}
+                            >
+                                <HugeiconsIcon
+                                    icon={Search01Icon}
+                                    size={15}
+                                    strokeWidth={1.9}
+                                />
+                            </Box>
+                        ),
+                    },
+                }}
+                sx={searchFieldSx}
+            />
+            <Stack
+                direction="row"
                 sx={{
-                    listStyle: "none",
-                    m: 0,
-                    p: 0,
-                    display: "grid",
-                    gap: 0.5,
-                    maxHeight: 320,
-                    overflowY: "auto",
+                    gap: 1,
+                    alignItems: "center",
+                    flexWrap: "wrap",
                 }}
             >
-                {shown.map((entry) => (
-                    <Box component="li" key={entry.id}>
-                        <Box
-                            component="label"
-                            sx={{
-                                display: "flex",
-                                gap: 1,
-                                alignItems: "flex-start",
-                                px: 1,
-                                py: 0.75,
-                                borderRadius: "8px",
-                                cursor: "pointer",
-                                "&:hover": { backgroundColor: "fill.faint" },
-                            }}
-                        >
+                <AppButton
+                    size="row"
+                    onClick={() =>
+                        onAll(visible.map((entry) => entry.id))
+                    }
+                    disabled={visible.length == 0 || allVisibleSelected}
+                    label={t("aw_export_select_all")}
+                />
+                <AppButton
+                    size="row"
+                    onClick={onNone}
+                    disabled={noneSelected}
+                    label={t("aw_export_select_none")}
+                />
+                <Typography
+                    sx={{
+                        ml: "auto",
+                        fontSize: 12,
+                        fontWeight: 700,
+                        color: noneSelected ? "text.faint" : "text.muted",
+                        fontVariantNumeric: "tabular-nums",
+                    }}
+                >
+                    {t("aw_export_selected_count", { count: selected.size })}
+                </Typography>
+            </Stack>
+            {visible.length == 0 ? (
+                <Typography
+                    sx={{
+                        py: 1.5,
+                        fontSize: 12,
+                        fontWeight: 500,
+                        color: "text.faint",
+                    }}
+                >
+                    {t("aw_export_entries_no_match")}
+                </Typography>
+            ) : (
+                <Box
+                    component="ul"
+                    sx={{
+                        listStyle: "none",
+                        m: 0,
+                        p: 0,
+                        maxHeight,
+                        overflowY: "auto",
+                        border: "1px solid",
+                        borderColor: "stroke.faint",
+                        borderRadius: "10px",
+                    }}
+                >
+                    {visible.map((entry, index) => {
+                        const checked = selected.has(entry.id);
+                        return (
                             <Box
-                                component="input"
-                                type="checkbox"
-                                checked={selected.has(entry.id)}
-                                onChange={() => onToggle(entry.id)}
-                                aria-label={`${entry.issuer} ${entry.account}`}
-                                sx={{ m: 0, mt: "2px", flexShrink: 0 }}
-                            />
-                            <Stack sx={{ minWidth: 0, gap: 0.25 }}>
-                                <Typography
-                                    noWrap
-                                    sx={{ fontSize: 13, fontWeight: 600 }}
-                                >
-                                    {entry.issuer || "—"}
-                                    {entry.account ? ` · ${entry.account}` : ""}
-                                </Typography>
-                                <Stack
-                                    direction="row"
+                                component="li"
+                                key={entry.id}
+                                sx={{ borderTop: index ? "1px solid" : "none", borderColor: "stroke.faint" }}
+                            >
+                                <Box
+                                    component="label"
                                     sx={{
-                                        gap: 0.5,
+                                        position: "relative",
+                                        display: "flex",
                                         alignItems: "center",
-                                        flexWrap: "wrap",
+                                        gap: 1.25,
+                                        height: entryRowHeight,
+                                        px: 1.25,
+                                        cursor: "pointer",
+                                        "&:hover": { backgroundColor: "fill.faint" },
                                     }}
                                 >
-                                    <Typography
-                                        component="span"
+                                    <Box
+                                        component="input"
+                                        type="checkbox"
+                                        checked={checked}
+                                        onChange={() => onToggle(entry.id)}
+                                        aria-label={`${entry.issuer} ${entry.account}`}
+                                        sx={visuallyHidden}
+                                    />
+                                    <DataSourceIcon
+                                        source={entry.sourceKind}
+                                        size="inline"
+                                    />
+                                    <Stack sx={{ flex: 1, minWidth: 0, gap: "1px" }}>
+                                        <Typography
+                                            noWrap
+                                            sx={{
+                                                fontSize: 13,
+                                                fontWeight: 650,
+                                                lineHeight: "18px",
+                                            }}
+                                        >
+                                            {entry.issuer || "—"}
+                                            {entry.account ? ` · ${entry.account}` : ""}
+                                        </Typography>
+                                        <Typography
+                                            noWrap
+                                            sx={{
+                                                fontSize: 11.5,
+                                                fontWeight: 500,
+                                                lineHeight: "16px",
+                                                color: "text.muted",
+                                            }}
+                                        >
+                                            {entry.sourceLabel}
+                                            {entry.trashed
+                                                ? ` · ${t("aw_export_entry_trashed")}`
+                                                : ""}
+                                            {entry.notSynced
+                                                ? ` · ${t("aw_export_entry_not_synced")}`
+                                                : ""}
+                                        </Typography>
+                                    </Stack>
+                                    <Box
+                                        aria-hidden
                                         sx={{
-                                            fontSize: 11,
-                                            color: "text.faint",
+                                            display: "flex",
+                                            flexShrink: 0,
+                                            color: checked
+                                                ? "accent.main"
+                                                : "text.faint",
                                         }}
                                     >
-                                        {entry.sourceLabel} ·{" "}
-                                        {entry.type.toUpperCase()}
-                                    </Typography>
-                                    {entry.trashed && (
-                                        <Box
-                                            component="span"
-                                            sx={plaintextTagSx}
-                                        >
-                                            {t("aw_export_entry_trashed")}
-                                        </Box>
-                                    )}
-                                    {entry.notSynced && (
-                                        <Box component="span" sx={tagSx}>
-                                            {t("aw_export_entry_not_synced")}
-                                        </Box>
-                                    )}
-                                </Stack>
-                            </Stack>
-                        </Box>
-                    </Box>
-                ))}
-            </Box>
-            {hidden > 0 && (
-                <Typography sx={{ fontSize: 11.5, color: "text.faint" }}>
-                    {t("aw_export_entries_more", { count: hidden })}
-                </Typography>
+                                        <HugeiconsIcon
+                                            icon={checked ? CheckmarkCircle02Icon : CircleIcon}
+                                            size={18}
+                                            strokeWidth={1.9}
+                                        />
+                                    </Box>
+                                </Box>
+                            </Box>
+                        );
+                    })}
+                </Box>
             )}
         </Stack>
     );
@@ -831,6 +944,18 @@ const fieldSx = {
         fontSize: 11.5,
         fontWeight: 500,
         lineHeight: "16px",
+    },
+};
+
+/** The entry list's search box: one row tall, no label of its own. */
+const searchFieldSx = {
+    "& .MuiOutlinedInput-root": {
+        minHeight: 38,
+        fontSize: 12.5,
+        backgroundColor: "fill.faint",
+        "& fieldset": { borderColor: "transparent" },
+        "&:hover fieldset": { borderColor: "stroke.faint" },
+        "&.Mui-focused fieldset": { borderColor: "accent.main" },
     },
 };
 
