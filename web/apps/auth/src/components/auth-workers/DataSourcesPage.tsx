@@ -428,6 +428,7 @@ const EnteRow: React.FC<EnteRowProps> = ({
                         label={t("aw_vault_unbind")}
                         size="row"
                         tone="danger"
+                        sx={{ borderColor: "critical.main" }}
                         busy={busy}
                         onClick={() => void unbind()}
                     />
