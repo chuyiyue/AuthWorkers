@@ -167,6 +167,7 @@ const DataSourcesPage: React.FC = () => {
                             markSrc={sourceIconSrc(icons.kv)}
                         />
                     }
+                    endAfterActions
                     end={
                         <Chip
                             tone={chipTone(vaultSummary.state)}
@@ -401,6 +402,7 @@ const EnteRow: React.FC<EnteRowProps> = ({
             title={name}
             description={sub}
             leading={<DataSourceIcon source="ente" markSrc={markSrc} />}
+            endAfterActions
             end={
                 <Chip
                     tone={chipTone(summary.state)}

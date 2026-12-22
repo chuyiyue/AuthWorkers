@@ -417,6 +417,7 @@ interface ListRowProps extends React.PropsWithChildren {
      * phone it wraps under the title instead of squeezing it.
      */
     end?: React.ReactNode;
+    endAfterActions?: boolean;
     /** A control line, full width under the text. */
     actions?: React.ReactNode;
     /** The whole row navigates: drawn as a button with a chevron. */
@@ -475,6 +476,7 @@ export const ListRow: React.FC<ListRowProps> = ({
     description,
     leading,
     end,
+    endAfterActions,
     actions,
     onClick,
     href,
@@ -524,6 +526,7 @@ export const ListRow: React.FC<ListRowProps> = ({
             {end && (
                 <Box
                     sx={{
+                        order: { sm: endAfterActions ? 1 : 0 },
                         flexShrink: 0,
                         display: "flex",
                         alignItems: "center",
