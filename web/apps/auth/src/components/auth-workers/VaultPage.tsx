@@ -5,10 +5,6 @@ import {
 } from "@/services/auth-workers/vault/otpauth";
 import type { VaultEntry } from "@/services/auth-workers/vault/types";
 import {
-    defaultCardLayout,
-    type CardLayout,
-} from "@/services/auth-workers/vault/ui-settings";
-import {
     advanceHotpCounter,
     deleteVaultEntry,
     ensureVaultReady,
@@ -20,6 +16,10 @@ import {
     type VaultEntryInput,
     type VaultStatus,
 } from "@/services/auth-workers/vault/ui-session";
+import {
+    defaultCardLayout,
+    type CardLayout,
+} from "@/services/auth-workers/vault/ui-settings";
 import {
     addEntry,
     confirmEnteTargetChange,
@@ -47,10 +47,6 @@ import { t } from "i18next";
 import { useRouter } from "next/router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { TagChip } from "./DataSourceIdentity";
-import { groupEntriesForDisplay } from "./entry-grouping";
-import { IssuerIcon } from "./IssuerIcon";
-import { sourceIconSrc } from "./source-icons";
-import { SourceFilter } from "./SourceFilter";
 import {
     codeLayouts,
     fontSize,
@@ -58,6 +54,10 @@ import {
     surfaceDark,
     surfaceLight,
 } from "./design";
+import { groupEntriesForDisplay } from "./entry-grouping";
+import { IssuerIcon } from "./IssuerIcon";
+import { sourceIconSrc } from "./source-icons";
+import { SourceFilter } from "./SourceFilter";
 import {
     AppButton,
     Card,
@@ -411,20 +411,10 @@ const VaultPage: React.FC = () => {
               ? undefined
               : t("aw_vault_codes_tab");
 
-    // How wide the page may be. Only the code list spreads: the trash, the
-    // form, the empty state, the loading and failed screens are a column of
-    // text and keep the shared 760 px, so a layout switch cannot leave a wide
-    // header over a narrow body.
-    const listShowing =
-        view == "list" &&
-        form.mode == "closed" &&
-        section == "codes" &&
-        !loadError &&
-        entries.length > 0 &&
-        visible.length > 0;
-    const pageWidth = listShowing
-        ? codeLayouts[cardLayout].pageWidth
-        : pageMaxWidth;
+    const pageWidth =
+        section === "codes" && form.mode === "closed"
+            ? codeLayouts[cardLayout].pageWidth
+            : pageMaxWidth;
 
     const addAction = (
         <AppButton
@@ -543,10 +533,7 @@ const VaultPage: React.FC = () => {
                                     xs: "1fr",
                                     sm: codeLayouts[cardLayout].columns,
                                 },
-                                gap: {
-                                    xs: 1,
-                                    sm: codeLayouts[cardLayout].gap,
-                                },
+                                gap: { xs: 1, sm: codeLayouts[cardLayout].gap },
                             }}
                         >
                             {visible.map((group) => (

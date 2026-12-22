@@ -185,7 +185,7 @@ const DataSourcesPage: React.FC = () => {
                             />
                         ) : undefined
                     }
-                    last={!ready}
+                    last={enteProviders.length === 0}
                 >
                     {editingVault && ready && (
                         <DataSourceEdit
@@ -207,7 +207,7 @@ const DataSourcesPage: React.FC = () => {
                         />
                     )}
                 </ListRow>
-                {enteProviders.map((provider) => (
+                {enteProviders.map((provider, index) => (
                     <EnteRow
                         key={provider.id}
                         id={provider.id}
@@ -224,22 +224,22 @@ const DataSourcesPage: React.FC = () => {
                         iconId={icons[provider.id]}
                         mode={sourceModeOf(provider)}
                         lastSyncedAt={provider.lastSyncedAt}
-                        last={!ready}
+                        last={index === enteProviders.length - 1}
                         onChange={refresh}
                         onNotice={setNotice}
                     />
                 ))}
-                {ready && (
-                    <Stack direction="row" sx={{ px: 1.5, py: 1.25 }}>
-                        <AppButton
-                            size="row"
-                            label={t("aw_datasource_add_title")}
-                            startIcon={Add01Icon}
-                            onClick={() => void router.push("/login-ente")}
-                        />
-                    </Stack>
-                )}
             </Card>
+            {ready && (
+                <Stack direction="row">
+                    <AppButton
+                        size="row"
+                        label={t("aw_datasource_add_title")}
+                        startIcon={Add01Icon}
+                        onClick={() => void router.push("/login-ente")}
+                    />
+                </Stack>
+            )}
 
             {phase === "recovery" || (phase === "ready" && !unlocked) ? (
                 <VaultRecoveryCard onRetry={refresh} />

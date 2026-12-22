@@ -28,7 +28,11 @@ const SettingsPage: React.FC = () => {
                         last={index === settingsDestinations.length - 1}
                         leading={<RowIcon icon={destination.icon} />}
                         title={t(destination.labelKey)}
-                        onClick={() => void router.push(destination.href)}
+                        onClick={() =>
+                            void router.push(
+                                `${destination.href}${destination.href.includes("?") ? "&" : "?"}from=settings`,
+                            )
+                        }
                     />
                 ))}
             </Card>

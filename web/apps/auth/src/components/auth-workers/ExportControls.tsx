@@ -18,8 +18,6 @@ import {
 import { t } from "i18next";
 import React, { useMemo, useState } from "react";
 import { islandControlDark, islandControlLight } from "../AuthLayout";
-import type { ExportFormatID, FormatOption } from "./export-formats";
-import { formatLabelKey } from "./export-formats";
 import {
     minBackupPasswordLength,
     passwordScore,
@@ -148,62 +146,6 @@ export const ActionButton: React.FC<ActionButtonProps> = ({
 );
 
 // ---------------------------------------------------------------- format
-
-interface FormatRadioGroupProps {
-    options: readonly FormatOption[];
-    value: ExportFormatID;
-    onChange: (id: ExportFormatID) => void;
-    /** Localized reason for a format whose capability flag is off. */
-    gatedReason: (option: FormatOption) => string | undefined;
-}
-
-/**
- * Format picker. A disabled option stays visible with the reason attached
- * under it: the Ente official export exists, is planned, and is waiting for
- * verification, which is information worth more than an absent row. `fieldset`
- * and native radios keep it one tab stop per option and announced as a group.
- *
- * The group is named by `aria-label` rather than a `<legend>`: a legend is laid
- * out inside the fieldset's grid area, so hiding one still left a 390px-wide box
- * that widened the page on a phone.
- */
-export const FormatRadioGroup: React.FC<FormatRadioGroupProps> = ({
-    options,
-    value,
-    onChange,
-    gatedReason,
-}) => (
-    <Box
-        component="fieldset"
-        aria-label={t("aw_export_format_title")}
-        sx={{ m: 0, p: 0, border: 0, minWidth: 0, display: "grid", gap: 0.75 }}
-    >
-        {options.map((option) => {
-            const reason = gatedReason(option);
-            const checked = option.id == value;
-            return (
-                <FormatRow
-                    key={option.id}
-                    name="export-format"
-                    value={option.id}
-                    checked={checked}
-                    disabled={!!reason}
-                    disabledReason={reason}
-                    onSelect={() => onChange(option.id)}
-                    label={t(formatLabelKey(option.id))}
-                    tag={
-                        option.experimental
-                            ? t("aw_export_format_experimental")
-                            : option.plaintext
-                              ? t("aw_export_format_plaintext_tag")
-                              : t("aw_export_format_encrypted_tag")
-                    }
-                    plaintext={option.plaintext}
-                />
-            );
-        })}
-    </Box>
-);
 
 interface FormatRowProps {
     name: string;

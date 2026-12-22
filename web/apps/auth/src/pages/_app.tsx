@@ -2,14 +2,14 @@ import { authPageConfig } from "@/auth-page-config";
 import { appBrandName } from "@/components/auth-workers/brand";
 import { authWorkersResources } from "@/i18n";
 import {
-    initializeExtensionStorage,
-    isExtensionLogoutPending,
-} from "@/services/extension";
-import {
     getUiSettings,
     refreshUiSettings,
     saveUiSettings,
 } from "@/services/auth-workers/vault/ui-session";
+import {
+    initializeExtensionStorage,
+    isExtensionLogoutPending,
+} from "@/services/extension";
 import { authLogout } from "@/services/logout";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/outfit";
@@ -32,9 +32,9 @@ import {
 } from "ente-base/components/utils/hooks-app";
 import { authTheme } from "ente-base/components/utils/theme";
 import { BaseContext, deriveBaseContext } from "ente-base/context";
+import { getLocaleInUse, setLocaleStore } from "ente-base/i18n";
 import log from "ente-base/log";
 import { logStartupBanner } from "ente-base/log-web";
-import { getLocaleInUse, setLocaleStore } from "ente-base/i18n";
 import i18n, { t } from "i18next";
 import type { AppProps } from "next/app";
 import Head from "next/head";
@@ -46,25 +46,30 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
  * and writes it through here: the vault decrypts its settings on unlock, and a
  * change is saved to the account, not to this browser.
  */
-setLocaleStore({
-    read: () => getUiSettings().locale,
-    write: () => undefined,
-});
+setLocaleStore({ read: () => getUiSettings().locale, write: () => undefined });
 
-const enteAccountRoutes = new Set([
-    "/change-password",
-    "/credentials",
-    "/generate",
-    "/login-ente",
-    "/passkeys/finish",
-    "/passkeys/recover",
-    "/recover",
-    "/signup",
-    "/two-factor/recover",
-    "/two-factor/setup",
-    "/two-factor/verify",
-    "/verify",
-]);
+const enteAccountTitles: Record<string, string> = {
+    "/change-password": "change_password",
+    "/credentials": "enter_password",
+    "/generate": "set_password",
+    "/login-ente": "aw_login_title",
+    "/passkeys/finish": "aw_ente_passkey_handoff_title",
+    "/passkeys/recover": "aw_ente_passkey_option_recover_title",
+    "/recover": "recover_account",
+    "/signup": "sign_up",
+    "/two-factor/recover": "aw_ente_passkey_option_recover_title",
+    "/two-factor/setup": "two_factor_authentication",
+    "/two-factor/verify": "two_factor_authentication",
+    "/verify": "verification_code",
+};
+
+const pageTitles: Record<string, string> = {
+    ...enteAccountTitles,
+    "/data-sources": "aw_datasource_title",
+    "/export": "aw_export_title",
+    "/logout": "logout",
+    "/settings": "settings",
+};
 
 const App: React.FC<AppProps> = ({ Component, pageProps }) => {
     useSetupLogs();
@@ -192,8 +197,8 @@ const App: React.FC<AppProps> = ({ Component, pageProps }) => {
             .catch(handleExtensionError);
     }, [handleExtensionError]);
 
-    const isEnteAccountPage = enteAccountRoutes.has(pathname);
-    const title = ready ? t("aw_title") : appBrandName;
+    const isEnteAccountPage = Object.hasOwn(enteAccountTitles, pathname);
+    const title = ready ? t(pageTitles[pathname] ?? "aw_title") : "";
 
     return (
         <ThemeProvider theme={authTheme}>
@@ -202,9 +207,7 @@ const App: React.FC<AppProps> = ({ Component, pageProps }) => {
                 favicon={
                     isEnteAccountPage ? "/images/ente-favicon.png" : undefined
                 }
-                description={
-                    ready ? t("aw_app_description") : appBrandName
-                }
+                description={ready ? t("aw_app_description") : appBrandName}
             />
             <Head>
                 {!isEnteAccountPage && (

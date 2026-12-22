@@ -2,7 +2,13 @@
 import { exportZhTW } from "@/components/auth-workers/export-strings";
 import { vaultZhTW } from "./vault";
 export const zhTW = {
-    aw_title: "onme",
+    aw_copy_current: "複製目前驗證碼",
+    aw_copy_next: "複製下一個驗證碼",
+    aw_copied_current: "已複製目前驗證碼",
+    aw_copied_next: "已複製下一個驗證碼",
+    aw_export_advanced: "進階選項",
+    aw_title: "驗證碼",
+
     // 導覽與首次引導
     aw_app_description: "自架驗證碼與資料來源管理",
     aw_username: "使用者名稱",

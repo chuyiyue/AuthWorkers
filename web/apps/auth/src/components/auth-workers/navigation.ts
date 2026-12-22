@@ -32,7 +32,6 @@ export const settingsDestinations: readonly Destination[] = [
 const backTargets: Record<AppRoute, AppRoute | undefined> = {
     // Home has nowhere above it; the app bar shows the brand instead.
     "/vault": undefined,
-    // Every other screen is one level under home now that the hub is gone.
     "/data-sources": "/vault",
     "/export": "/vault",
     "/settings": "/vault",
