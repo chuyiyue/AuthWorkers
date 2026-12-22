@@ -7,7 +7,6 @@ import {
     FileBracesIcon,
     InformationCircleIcon,
     Link01Icon,
-    Search01Icon,
     SquareLock02Icon,
     TextIcon,
     Tick02Icon,
@@ -33,7 +32,7 @@ import {
     passwordScore,
     strengthLabels,
 } from "./password-strength";
-import { AppButton, DisabledNote, ListIcon } from "./ui";
+import { AppButton, DisabledNote, ListIcon, SearchField } from "./ui";
 
 /**
  * The pieces the export, backup and restore panels share.
@@ -708,38 +707,10 @@ export const EntrySelectionList: React.FC<EntrySelectionListProps> = ({
 
     return (
         <Stack sx={{ gap: 1 }}>
-            <TextField
+            <SearchField
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={setQuery}
                 placeholder={t("aw_export_entries_search")}
-                size="small"
-                fullWidth
-                slotProps={{
-                    htmlInput: {
-                        "aria-label": t("aw_export_entries_search"),
-                        autoComplete: "off",
-                        spellCheck: false,
-                    },
-                    input: {
-                        startAdornment: (
-                            <Box
-                                aria-hidden
-                                sx={{
-                                    display: "flex",
-                                    mr: 0.75,
-                                    color: "text.faint",
-                                }}
-                            >
-                                <HugeiconsIcon
-                                    icon={Search01Icon}
-                                    size={15}
-                                    strokeWidth={1.9}
-                                />
-                            </Box>
-                        ),
-                    },
-                }}
-                sx={searchFieldSx}
             />
             <Stack
                 direction="row"
@@ -928,18 +899,6 @@ const fieldSx = {
         typography: "mini",
         fontWeight: 500,
         lineHeight: "16px",
-    },
-};
-
-/** The entry list's search box: one row tall, no label of its own. */
-const searchFieldSx = {
-    "& .MuiOutlinedInput-root": {
-        minHeight: 38,
-        typography: "mini",
-        backgroundColor: "fill.faint",
-        "& fieldset": { borderColor: "transparent" },
-        "&:hover fieldset": { borderColor: "stroke.faint" },
-        "&.Mui-focused fieldset": { borderColor: "accent.main" },
     },
 };
 

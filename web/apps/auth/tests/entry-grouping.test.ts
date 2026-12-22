@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import {
     displayIdentity,
     groupEntriesForDisplay,
+    showsSourceMarks,
 } from "../src/components/auth-workers/entry-grouping";
 import type { VaultEntry } from "../src/services/auth-workers/vault/types";
 
@@ -100,4 +101,26 @@ test("the card key is stable whichever copy arrives first", () => {
     ]);
     expect(forward[0]!.key).toBe("a");
     expect(reverse[0]!.key).toBe("a");
+});
+
+test("only a conflict card draws source marks", () => {
+    // A plain card: one source, one stored row. Nothing to tell apart, so the
+    // mark is not drawn and the title row keeps its room.
+    const plain = groupEntriesForDisplay([entry({ id: "a" })])[0]!;
+    expect(showsSourceMarks(plain.sourceIds, plain.entries.length)).toBe(false);
+
+    // Two sources holding the same code: the marks are what distinguishes the
+    // merged card, so they stay.
+    const merged = groupEntriesForDisplay([
+        entry({ id: "a", sourceId: "kv" }),
+        entry({ id: "b", sourceId: "ente-1", origin: "ente" }),
+    ])[0]!;
+    expect(showsSourceMarks(merged.sourceIds, merged.entries.length)).toBe(
+        true,
+    );
+
+    // Rows merged out of one source still name it, since the duplicates cannot
+    // be told apart by their source alone.
+    expect(showsSourceMarks(["kv"], 2)).toBe(true);
+    expect(showsSourceMarks(undefined, 0)).toBe(false);
 });

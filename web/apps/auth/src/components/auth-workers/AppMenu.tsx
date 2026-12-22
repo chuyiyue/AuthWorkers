@@ -12,6 +12,7 @@ import React, { useState } from "react";
 import {
     accountMenuItemSx,
     accountMenuPaperSx,
+    controlIconSize,
     toolbarButtonSx,
 } from "../auth-layout-styles";
 
@@ -40,13 +41,14 @@ export const AppMenu: React.FC<AppMenuProps> = ({
                 aria-label={t("aw_more_menu")}
                 aria-haspopup="menu"
                 aria-expanded={!!anchorEl}
+                title={t("aw_more_menu")}
                 onClick={(event) => setAnchorEl(event.currentTarget)}
                 sx={toolbarButtonSx}
             >
                 <HugeiconsIcon
                     icon={MoreVerticalIcon}
-                    size={18}
-                    strokeWidth={2.2}
+                    size={controlIconSize}
+                    strokeWidth={2}
                 />
             </FocusVisibleButton>
             <Menu

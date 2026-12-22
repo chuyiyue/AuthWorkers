@@ -1,0 +1,950 @@
+[
+  {
+    "name": "mcp-1280-light",
+    "width": 1280,
+    "scheme": "light",
+    "route": "mcp-settings-demo",
+    "data": {
+      "groups": [
+        {
+          "height": 40,
+          "width": 162,
+          "radius": "12px",
+          "background": "rgba(0, 0, 0, 0.05)",
+          "segments": [
+            {
+              "text": "关闭",
+              "height": 32,
+              "radius": "8px",
+              "background": "rgba(0, 0, 0, 0)"
+            },
+            {
+              "text": "全部",
+              "height": 32,
+              "radius": "8px",
+              "background": "rgba(0, 0, 0, 0)"
+            },
+            {
+              "text": "按标签",
+              "height": 32,
+              "radius": "8px",
+              "background": "rgb(255, 255, 255)"
+            }
+          ]
+        },
+        {
+          "height": 40,
+          "width": 162,
+          "radius": "12px",
+          "background": "rgba(0, 0, 0, 0.05)",
+          "segments": [
+            {
+              "text": "关闭",
+              "height": 32,
+              "radius": "8px",
+              "background": "rgb(255, 255, 255)"
+            },
+            {
+              "text": "全部",
+              "height": 32,
+              "radius": "8px",
+              "background": "rgba(0, 0, 0, 0)"
+            },
+            {
+              "text": "按标签",
+              "height": 32,
+              "radius": "8px",
+              "background": "rgba(0, 0, 0, 0)"
+            }
+          ]
+        },
+        {
+          "height": 40,
+          "width": 162,
+          "radius": "12px",
+          "background": "rgba(0, 0, 0, 0.05)",
+          "segments": [
+            {
+              "text": "关闭",
+              "height": 32,
+              "radius": "8px",
+              "background": "rgb(255, 255, 255)"
+            },
+            {
+              "text": "全部",
+              "height": 32,
+              "radius": "8px",
+              "background": "rgba(0, 0, 0, 0)"
+            },
+            {
+              "text": "按标签",
+              "height": 32,
+              "radius": "8px",
+              "background": "rgba(0, 0, 0, 0)"
+            }
+          ]
+        }
+      ],
+      "pills": [
+        {
+          "text": "games",
+          "height": 32,
+          "radius": "999px"
+        },
+        {
+          "text": "money",
+          "height": 32,
+          "radius": "999px"
+        },
+        {
+          "text": "shared",
+          "height": 32,
+          "radius": "999px"
+        },
+        {
+          "text": "work",
+          "height": 32,
+          "radius": "999px"
+        }
+      ]
+    },
+    "overflow": {
+      "scrollWidth": 1280,
+      "clientWidth": 1280
+    },
+    "errors": []
+  },
+  {
+    "name": "export-1280-light",
+    "width": 1280,
+    "scheme": "light",
+    "route": "export-demo",
+    "data": {
+      "placeholder": "Search codes",
+      "height": 40,
+      "radius": "12px",
+      "background": "rgb(255, 255, 255)",
+      "borderColor": "rgba(0, 0, 0, 0)",
+      "clipped": false
+    },
+    "overflow": {
+      "scrollWidth": 1280,
+      "clientWidth": 1280
+    },
+    "errors": []
+  },
+  {
+    "name": "ente-binding-1280-light",
+    "width": 1280,
+    "scheme": "light",
+    "route": "login-ente-demo",
+    "data": {
+      "text": "Back",
+      "height": 40,
+      "width": 84,
+      "radius": "12px",
+      "background": "rgb(245, 245, 245)",
+      "colour": "rgb(0, 0, 0)"
+    },
+    "overflow": {
+      "scrollWidth": 1280,
+      "clientWidth": 1280
+    },
+    "errors": []
+  },
+  {
+    "name": "vault-1280-light",
+    "width": 1280,
+    "scheme": "light",
+    "route": "vault-demo",
+    "data": {
+      "search": {
+        "height": 40,
+        "width": 900,
+        "centerY": 92,
+        "radius": "12px",
+        "background": "rgb(255, 255, 255)",
+        "borderColor": "rgba(0, 0, 0, 0)",
+        "text": ""
+      },
+      "source": {
+        "height": 40,
+        "width": 80,
+        "centerY": 92,
+        "radius": "12px",
+        "background": "rgb(255, 255, 255)",
+        "borderColor": "rgba(0, 0, 0, 0)",
+        "text": "全部"
+      },
+      "segmented": {
+        "height": 40,
+        "width": 76,
+        "centerY": 92,
+        "radius": "12px",
+        "background": "rgba(0, 0, 0, 0.04)",
+        "borderColor": "rgb(0, 0, 0)",
+        "text": ""
+      },
+      "sameSurface": true,
+      "sourceClipped": false
+    },
+    "overflow": {
+      "scrollWidth": 1280,
+      "clientWidth": 1280
+    },
+    "errors": []
+  },
+  {
+    "name": "vault-source-menu-1280-light",
+    "width": 1280,
+    "scheme": "light",
+    "route": "vault-demo",
+    "data": {
+      "search": {
+        "height": 40,
+        "width": 900,
+        "centerY": 92,
+        "radius": "12px",
+        "background": "rgb(255, 255, 255)",
+        "borderColor": "rgba(0, 0, 0, 0)",
+        "text": ""
+      },
+      "source": {
+        "height": 40,
+        "width": 80,
+        "centerY": 92,
+        "radius": "12px",
+        "background": "rgb(255, 255, 255)",
+        "borderColor": "rgba(0, 0, 0, 0)",
+        "text": "全部"
+      },
+      "segmented": {
+        "height": 40,
+        "width": 76,
+        "centerY": 92,
+        "radius": "12px",
+        "background": "rgba(0, 0, 0, 0.04)",
+        "borderColor": "rgb(0, 0, 0)",
+        "text": ""
+      },
+      "sameSurface": true,
+      "sourceClipped": false
+    },
+    "overflow": {
+      "scrollWidth": 1280,
+      "clientWidth": 1280
+    },
+    "errors": []
+  },
+  {
+    "name": "mcp-1280-dark",
+    "width": 1280,
+    "scheme": "dark",
+    "route": "mcp-settings-demo",
+    "data": {
+      "groups": [
+        {
+          "height": 40,
+          "width": 162,
+          "radius": "12px",
+          "background": "rgba(255, 255, 255, 0.07)",
+          "segments": [
+            {
+              "text": "关闭",
+              "height": 32,
+              "radius": "8px",
+              "background": "rgba(0, 0, 0, 0)"
+            },
+            {
+              "text": "全部",
+              "height": 32,
+              "radius": "8px",
+              "background": "rgba(0, 0, 0, 0)"
+            },
+            {
+              "text": "按标签",
+              "height": 32,
+              "radius": "8px",
+              "background": "rgb(43, 43, 43)"
+            }
+          ]
+        },
+        {
+          "height": 40,
+          "width": 162,
+          "radius": "12px",
+          "background": "rgba(255, 255, 255, 0.07)",
+          "segments": [
+            {
+              "text": "关闭",
+              "height": 32,
+              "radius": "8px",
+              "background": "rgb(43, 43, 43)"
+            },
+            {
+              "text": "全部",
+              "height": 32,
+              "radius": "8px",
+              "background": "rgba(0, 0, 0, 0)"
+            },
+            {
+              "text": "按标签",
+              "height": 32,
+              "radius": "8px",
+              "background": "rgba(0, 0, 0, 0)"
+            }
+          ]
+        },
+        {
+          "height": 40,
+          "width": 162,
+          "radius": "12px",
+          "background": "rgba(255, 255, 255, 0.07)",
+          "segments": [
+            {
+              "text": "关闭",
+              "height": 32,
+              "radius": "8px",
+              "background": "rgb(43, 43, 43)"
+            },
+            {
+              "text": "全部",
+              "height": 32,
+              "radius": "8px",
+              "background": "rgba(0, 0, 0, 0)"
+            },
+            {
+              "text": "按标签",
+              "height": 32,
+              "radius": "8px",
+              "background": "rgba(0, 0, 0, 0)"
+            }
+          ]
+        }
+      ],
+      "pills": [
+        {
+          "text": "games",
+          "height": 32,
+          "radius": "999px"
+        },
+        {
+          "text": "money",
+          "height": 32,
+          "radius": "999px"
+        },
+        {
+          "text": "shared",
+          "height": 32,
+          "radius": "999px"
+        },
+        {
+          "text": "work",
+          "height": 32,
+          "radius": "999px"
+        }
+      ]
+    },
+    "overflow": {
+      "scrollWidth": 1280,
+      "clientWidth": 1280
+    },
+    "errors": []
+  },
+  {
+    "name": "export-1280-dark",
+    "width": 1280,
+    "scheme": "dark",
+    "route": "export-demo",
+    "data": {
+      "placeholder": "Search codes",
+      "height": 40,
+      "radius": "12px",
+      "background": "rgb(33, 33, 33)",
+      "borderColor": "rgba(0, 0, 0, 0)",
+      "clipped": false
+    },
+    "overflow": {
+      "scrollWidth": 1280,
+      "clientWidth": 1280
+    },
+    "errors": []
+  },
+  {
+    "name": "ente-binding-1280-dark",
+    "width": 1280,
+    "scheme": "dark",
+    "route": "login-ente-demo",
+    "data": {
+      "text": "Back",
+      "height": 40,
+      "width": 84,
+      "radius": "12px",
+      "background": "rgb(43, 43, 43)",
+      "colour": "rgb(255, 255, 255)"
+    },
+    "overflow": {
+      "scrollWidth": 1280,
+      "clientWidth": 1280
+    },
+    "errors": []
+  },
+  {
+    "name": "vault-1280-dark",
+    "width": 1280,
+    "scheme": "dark",
+    "route": "vault-demo",
+    "data": {
+      "search": {
+        "height": 40,
+        "width": 900,
+        "centerY": 92,
+        "radius": "12px",
+        "background": "rgb(33, 33, 33)",
+        "borderColor": "rgba(0, 0, 0, 0)",
+        "text": ""
+      },
+      "source": {
+        "height": 40,
+        "width": 80,
+        "centerY": 92,
+        "radius": "12px",
+        "background": "rgb(33, 33, 33)",
+        "borderColor": "rgba(0, 0, 0, 0)",
+        "text": "全部"
+      },
+      "segmented": {
+        "height": 40,
+        "width": 76,
+        "centerY": 92,
+        "radius": "12px",
+        "background": "rgba(255, 255, 255, 0.12)",
+        "borderColor": "rgb(255, 255, 255)",
+        "text": ""
+      },
+      "sameSurface": true,
+      "sourceClipped": false
+    },
+    "overflow": {
+      "scrollWidth": 1280,
+      "clientWidth": 1280
+    },
+    "errors": []
+  },
+  {
+    "name": "vault-source-menu-1280-dark",
+    "width": 1280,
+    "scheme": "dark",
+    "route": "vault-demo",
+    "data": {
+      "search": {
+        "height": 40,
+        "width": 900,
+        "centerY": 92,
+        "radius": "12px",
+        "background": "rgb(33, 33, 33)",
+        "borderColor": "rgba(0, 0, 0, 0)",
+        "text": ""
+      },
+      "source": {
+        "height": 40,
+        "width": 80,
+        "centerY": 92,
+        "radius": "12px",
+        "background": "rgb(33, 33, 33)",
+        "borderColor": "rgba(0, 0, 0, 0)",
+        "text": "全部"
+      },
+      "segmented": {
+        "height": 40,
+        "width": 76,
+        "centerY": 92,
+        "radius": "12px",
+        "background": "rgba(255, 255, 255, 0.12)",
+        "borderColor": "rgb(255, 255, 255)",
+        "text": ""
+      },
+      "sameSurface": true,
+      "sourceClipped": false
+    },
+    "overflow": {
+      "scrollWidth": 1280,
+      "clientWidth": 1280
+    },
+    "errors": []
+  },
+  {
+    "name": "mcp-390-light",
+    "width": 390,
+    "scheme": "light",
+    "route": "mcp-settings-demo",
+    "data": {
+      "groups": [
+        {
+          "height": 40,
+          "width": 302,
+          "radius": "12px",
+          "background": "rgba(0, 0, 0, 0.05)",
+          "segments": [
+            {
+              "text": "关闭",
+              "height": 32,
+              "radius": "8px",
+              "background": "rgba(0, 0, 0, 0)"
+            },
+            {
+              "text": "全部",
+              "height": 32,
+              "radius": "8px",
+              "background": "rgba(0, 0, 0, 0)"
+            },
+            {
+              "text": "按标签",
+              "height": 32,
+              "radius": "8px",
+              "background": "rgb(255, 255, 255)"
+            }
+          ]
+        },
+        {
+          "height": 40,
+          "width": 302,
+          "radius": "12px",
+          "background": "rgba(0, 0, 0, 0.05)",
+          "segments": [
+            {
+              "text": "关闭",
+              "height": 32,
+              "radius": "8px",
+              "background": "rgb(255, 255, 255)"
+            },
+            {
+              "text": "全部",
+              "height": 32,
+              "radius": "8px",
+              "background": "rgba(0, 0, 0, 0)"
+            },
+            {
+              "text": "按标签",
+              "height": 32,
+              "radius": "8px",
+              "background": "rgba(0, 0, 0, 0)"
+            }
+          ]
+        },
+        {
+          "height": 40,
+          "width": 302,
+          "radius": "12px",
+          "background": "rgba(0, 0, 0, 0.05)",
+          "segments": [
+            {
+              "text": "关闭",
+              "height": 32,
+              "radius": "8px",
+              "background": "rgb(255, 255, 255)"
+            },
+            {
+              "text": "全部",
+              "height": 32,
+              "radius": "8px",
+              "background": "rgba(0, 0, 0, 0)"
+            },
+            {
+              "text": "按标签",
+              "height": 32,
+              "radius": "8px",
+              "background": "rgba(0, 0, 0, 0)"
+            }
+          ]
+        }
+      ],
+      "pills": [
+        {
+          "text": "games",
+          "height": 32,
+          "radius": "999px"
+        },
+        {
+          "text": "money",
+          "height": 32,
+          "radius": "999px"
+        },
+        {
+          "text": "shared",
+          "height": 32,
+          "radius": "999px"
+        },
+        {
+          "text": "work",
+          "height": 32,
+          "radius": "999px"
+        }
+      ]
+    },
+    "overflow": {
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    "errors": []
+  },
+  {
+    "name": "export-390-light",
+    "width": 390,
+    "scheme": "light",
+    "route": "export-demo",
+    "data": {
+      "placeholder": "Search codes",
+      "height": 40,
+      "radius": "12px",
+      "background": "rgb(255, 255, 255)",
+      "borderColor": "rgba(0, 0, 0, 0)",
+      "clipped": false
+    },
+    "overflow": {
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    "errors": []
+  },
+  {
+    "name": "ente-binding-390-light",
+    "width": 390,
+    "scheme": "light",
+    "route": "login-ente-demo",
+    "data": {
+      "text": "Back",
+      "height": 40,
+      "width": 84,
+      "radius": "12px",
+      "background": "rgb(245, 245, 245)",
+      "colour": "rgb(0, 0, 0)"
+    },
+    "overflow": {
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    "errors": []
+  },
+  {
+    "name": "vault-390-light",
+    "width": 390,
+    "scheme": "light",
+    "route": "vault-demo",
+    "data": {
+      "search": {
+        "height": 40,
+        "width": 186,
+        "centerY": 84,
+        "radius": "12px",
+        "background": "rgb(255, 255, 255)",
+        "borderColor": "rgba(0, 0, 0, 0)",
+        "text": ""
+      },
+      "source": {
+        "height": 40,
+        "width": 80,
+        "centerY": 84,
+        "radius": "12px",
+        "background": "rgb(255, 255, 255)",
+        "borderColor": "rgba(0, 0, 0, 0)",
+        "text": "全部"
+      },
+      "segmented": {
+        "height": 40,
+        "width": 76,
+        "centerY": 84,
+        "radius": "12px",
+        "background": "rgba(0, 0, 0, 0.04)",
+        "borderColor": "rgb(0, 0, 0)",
+        "text": ""
+      },
+      "sameSurface": true,
+      "sourceClipped": false
+    },
+    "overflow": {
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    "errors": []
+  },
+  {
+    "name": "vault-source-menu-390-light",
+    "width": 390,
+    "scheme": "light",
+    "route": "vault-demo",
+    "data": {
+      "search": {
+        "height": 40,
+        "width": 186,
+        "centerY": 84,
+        "radius": "12px",
+        "background": "rgb(255, 255, 255)",
+        "borderColor": "rgba(0, 0, 0, 0)",
+        "text": ""
+      },
+      "source": {
+        "height": 40,
+        "width": 80,
+        "centerY": 84,
+        "radius": "12px",
+        "background": "rgb(255, 255, 255)",
+        "borderColor": "rgba(0, 0, 0, 0)",
+        "text": "全部"
+      },
+      "segmented": {
+        "height": 40,
+        "width": 76,
+        "centerY": 84,
+        "radius": "12px",
+        "background": "rgba(0, 0, 0, 0.04)",
+        "borderColor": "rgb(0, 0, 0)",
+        "text": ""
+      },
+      "sameSurface": true,
+      "sourceClipped": false
+    },
+    "overflow": {
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    "errors": []
+  },
+  {
+    "name": "mcp-390-dark",
+    "width": 390,
+    "scheme": "dark",
+    "route": "mcp-settings-demo",
+    "data": {
+      "groups": [
+        {
+          "height": 40,
+          "width": 302,
+          "radius": "12px",
+          "background": "rgba(255, 255, 255, 0.07)",
+          "segments": [
+            {
+              "text": "关闭",
+              "height": 32,
+              "radius": "8px",
+              "background": "rgba(0, 0, 0, 0)"
+            },
+            {
+              "text": "全部",
+              "height": 32,
+              "radius": "8px",
+              "background": "rgba(0, 0, 0, 0)"
+            },
+            {
+              "text": "按标签",
+              "height": 32,
+              "radius": "8px",
+              "background": "rgb(43, 43, 43)"
+            }
+          ]
+        },
+        {
+          "height": 40,
+          "width": 302,
+          "radius": "12px",
+          "background": "rgba(255, 255, 255, 0.07)",
+          "segments": [
+            {
+              "text": "关闭",
+              "height": 32,
+              "radius": "8px",
+              "background": "rgb(43, 43, 43)"
+            },
+            {
+              "text": "全部",
+              "height": 32,
+              "radius": "8px",
+              "background": "rgba(0, 0, 0, 0)"
+            },
+            {
+              "text": "按标签",
+              "height": 32,
+              "radius": "8px",
+              "background": "rgba(0, 0, 0, 0)"
+            }
+          ]
+        },
+        {
+          "height": 40,
+          "width": 302,
+          "radius": "12px",
+          "background": "rgba(255, 255, 255, 0.07)",
+          "segments": [
+            {
+              "text": "关闭",
+              "height": 32,
+              "radius": "8px",
+              "background": "rgb(43, 43, 43)"
+            },
+            {
+              "text": "全部",
+              "height": 32,
+              "radius": "8px",
+              "background": "rgba(0, 0, 0, 0)"
+            },
+            {
+              "text": "按标签",
+              "height": 32,
+              "radius": "8px",
+              "background": "rgba(0, 0, 0, 0)"
+            }
+          ]
+        }
+      ],
+      "pills": [
+        {
+          "text": "games",
+          "height": 32,
+          "radius": "999px"
+        },
+        {
+          "text": "money",
+          "height": 32,
+          "radius": "999px"
+        },
+        {
+          "text": "shared",
+          "height": 32,
+          "radius": "999px"
+        },
+        {
+          "text": "work",
+          "height": 32,
+          "radius": "999px"
+        }
+      ]
+    },
+    "overflow": {
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    "errors": []
+  },
+  {
+    "name": "export-390-dark",
+    "width": 390,
+    "scheme": "dark",
+    "route": "export-demo",
+    "data": {
+      "placeholder": "Search codes",
+      "height": 40,
+      "radius": "12px",
+      "background": "rgb(33, 33, 33)",
+      "borderColor": "rgba(0, 0, 0, 0)",
+      "clipped": false
+    },
+    "overflow": {
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    "errors": []
+  },
+  {
+    "name": "ente-binding-390-dark",
+    "width": 390,
+    "scheme": "dark",
+    "route": "login-ente-demo",
+    "data": {
+      "text": "Back",
+      "height": 40,
+      "width": 84,
+      "radius": "12px",
+      "background": "rgb(43, 43, 43)",
+      "colour": "rgb(255, 255, 255)"
+    },
+    "overflow": {
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    "errors": []
+  },
+  {
+    "name": "vault-390-dark",
+    "width": 390,
+    "scheme": "dark",
+    "route": "vault-demo",
+    "data": {
+      "search": {
+        "height": 40,
+        "width": 186,
+        "centerY": 84,
+        "radius": "12px",
+        "background": "rgb(33, 33, 33)",
+        "borderColor": "rgba(0, 0, 0, 0)",
+        "text": ""
+      },
+      "source": {
+        "height": 40,
+        "width": 80,
+        "centerY": 84,
+        "radius": "12px",
+        "background": "rgb(33, 33, 33)",
+        "borderColor": "rgba(0, 0, 0, 0)",
+        "text": "全部"
+      },
+      "segmented": {
+        "height": 40,
+        "width": 76,
+        "centerY": 84,
+        "radius": "12px",
+        "background": "rgba(255, 255, 255, 0.12)",
+        "borderColor": "rgb(255, 255, 255)",
+        "text": ""
+      },
+      "sameSurface": true,
+      "sourceClipped": false
+    },
+    "overflow": {
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    "errors": []
+  },
+  {
+    "name": "vault-source-menu-390-dark",
+    "width": 390,
+    "scheme": "dark",
+    "route": "vault-demo",
+    "data": {
+      "search": {
+        "height": 40,
+        "width": 186,
+        "centerY": 84,
+        "radius": "12px",
+        "background": "rgb(33, 33, 33)",
+        "borderColor": "rgba(0, 0, 0, 0)",
+        "text": ""
+      },
+      "source": {
+        "height": 40,
+        "width": 80,
+        "centerY": 84,
+        "radius": "12px",
+        "background": "rgb(33, 33, 33)",
+        "borderColor": "rgba(0, 0, 0, 0)",
+        "text": "全部"
+      },
+      "segmented": {
+        "height": 40,
+        "width": 76,
+        "centerY": 84,
+        "radius": "12px",
+        "background": "rgba(255, 255, 255, 0.12)",
+        "borderColor": "rgb(255, 255, 255)",
+        "text": ""
+      },
+      "sameSurface": true,
+      "sourceClipped": false
+    },
+    "overflow": {
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    "errors": []
+  }
+]

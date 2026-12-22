@@ -1,10 +1,27 @@
 import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
-import { Box, Menu, MenuItem, Stack } from "@mui/material";
-import { AppButton } from "./ui";
+import {
+    Box,
+    Menu,
+    MenuItem,
+    Stack,
+    useMediaQuery,
+    useTheme,
+} from "@mui/material";
 import { t } from "i18next";
 import React, { useState } from "react";
-import { islandSurfaceLight } from "../AuthLayout";
+import { controlDark, islandSurfaceLight } from "../auth-layout-styles";
 import { DataSourceIcon } from "./DataSourceIdentity";
+import { AppButton } from "./ui";
+
+/**
+ * A bound source's own name, cut to fit a phone's toolbar.
+ *
+ * The names come from the user ("Ente Auth", "Bitwarden"), so the short form
+ * is the first word rather than a translation: it stays recognisable, and the
+ * menu it opens still lists the full name.
+ */
+const shortSourceLabel = (label: string) =>
+    label.trim().split(/\s+/)[0] ?? label;
 
 export interface SourceFilterOption {
     /** `all` is the aggregate; the rest are real sources. */
@@ -33,10 +50,36 @@ interface SourceFilterProps {
 }
 
 /**
+ * The dropdown's own surface, taken from the search field beside it.
+ *
+ * The search field is a raised box with a hairline that only shows on
+ * hover/focus, and the layout switch is a recessed group. The dropdown used to
+ * sit on `secondary.main`, which reads as a fill in dark and as nothing at all
+ * on a light ground, so the row had three levels where it should have two. It
+ * takes the field's surface and hairline instead, which leaves the row with
+ * exactly two layers: raised (field, dropdown) and recessed (switch).
+ */
+const sourceFilterSx = {
+    maxWidth: { xs: 112, sm: 220 },
+    backgroundColor: islandSurfaceLight,
+    border: "1px solid",
+    borderColor: "transparent",
+    "&:hover": { backgroundColor: "#ececec" },
+    "&:focus-visible": { borderColor: "stroke.muted" },
+};
+
+/**
  * Source filter. The selected source's mark and name are in the button, and
  * every option carries its own mark, so the two sources are told apart by shape
  * before the label is read. A long explanation lives in the button's tooltip
  * only: repeating it under the control was the duplication Roye flagged.
+ *
+ * The button is a toolbar control (`size="bar"`), so it shares the search
+ * field's and the layout switch's height and corner. The aggregate reads
+ * `aw_source_all_short` at every width: `全部数据源` did not fit the button at
+ * 390 px and was being cut to `全部…`, and the menu it opens already repeats
+ * the full name of every choice. A single bound source still shows its own
+ * name, shortened the same way when the row is narrow.
  */
 export const SourceFilter: React.FC<SourceFilterProps> = ({
     value,
@@ -46,8 +89,15 @@ export const SourceFilter: React.FC<SourceFilterProps> = ({
 }) => {
     const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
     const disabled = !!disabledReason;
+    const narrow = useMediaQuery(useTheme().breakpoints.down("sm"));
 
     const selected = sources.find((s) => s.id == value) ?? sources[0];
+    const isAll = !selected || selected.id == "all";
+    const label = isAll
+        ? t("aw_source_all_short")
+        : narrow
+          ? shortSourceLabel(selected.label)
+          : selected.label;
 
     return (
         <Stack sx={{ gap: 0.5 }}>
@@ -60,9 +110,19 @@ export const SourceFilter: React.FC<SourceFilterProps> = ({
                     aria-label={t("aw_source_filter_label")}
                     title={disabledReason ?? selected?.label}
                     onClick={(event) => setAnchorEl(event.currentTarget)}
-                    label={selected?.label ?? t("aw_source_all")}
+                    label={label}
+                    size="bar"
                     endIcon={ArrowDown01Icon}
-                    sx={{ maxWidth: { xs: 112, sm: 220 } }}
+                    // A function, not a style object: `buttonSx` takes the
+                    // callback form when the override needs the colour scheme.
+                    sx={(theme) => ({
+                        ...sourceFilterSx,
+                        ...theme.applyStyles("dark", {
+                            backgroundColor: controlDark,
+                            "&:hover": { backgroundColor: "#2b2b2b" },
+                            "&:focus-visible": { borderColor: "stroke.muted" },
+                        }),
+                    })}
                 />
             </Stack>
             <Menu

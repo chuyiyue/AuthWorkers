@@ -13,6 +13,11 @@ import { useRouter } from "next/router";
 import React, { useEffect, useRef } from "react";
 import {
     controlDark,
+    controlGap,
+    controlHeight,
+    controlIconSize,
+    controlPaddingX,
+    controlRadius,
     groundDark,
     groundLight,
     islandControlDark,
@@ -108,12 +113,13 @@ const SearchField: React.FC<SearchFieldProps> = ({ value, onChange }) => {
             direction="row"
             sx={(theme) => ({
                 width: { xs: "100%", sm: 488 },
-                height: 40,
-                pl: 1.5,
+                height: controlHeight,
+                boxSizing: "border-box",
+                pl: controlPaddingX,
                 pr: 0.5,
-                gap: 1,
+                gap: controlGap,
                 alignItems: "center",
-                borderRadius: "12px",
+                borderRadius: controlRadius,
                 border: "1px solid transparent",
                 transition: "border-color 150ms ease-in-out",
                 backgroundColor: islandSurfaceLight,
@@ -209,7 +215,7 @@ const ExtensionLock = () => {
         >
             <HugeiconsIcon
                 icon={SquareLock01Icon}
-                size={18}
+                size={controlIconSize}
                 strokeWidth={1.8}
             />
         </FocusVisibleButton>

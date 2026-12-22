@@ -14,7 +14,7 @@ import { t } from "i18next";
 import { useRouter } from "next/router";
 import React, { useState } from "react";
 import { enteFlowBackTarget } from "./navigation";
-import { InfoHint } from "./ui";
+import { AppButton, InfoHint } from "./ui";
 
 /**
  * The line above an Ente form that says what the binding is for: an optional
@@ -44,29 +44,23 @@ export const EnteBindingNotice: React.FC = () => (
     </Stack>
 );
 
+/**
+ * The flow's way out. It sits on the notice line, which is this screen's
+ * toolbar row, so it is a bar-sized `AppButton`: 40 px tall on the shared
+ * `controlRadius`. A 40 px target is also the smallest comfortable press on a
+ * phone, and as a `bar` button the icon and label take the toolbar's 18/12 px
+ * step instead of a 14/12 px pair of their own.
+ */
 const BackToAdmin: React.FC = () => {
     const router = useRouter();
     return (
-        <FocusVisibleButton
-            color="secondary"
+        <AppButton
+            startIcon={ArrowLeft01Icon}
+            label={t("aw_ente_back")}
+            size="bar"
             onClick={() => void router.push(enteFlowBackTarget)}
-            sx={{
-                ml: "auto",
-                minWidth: 0,
-                height: 32,
-                px: 1,
-                gap: 0.5,
-                borderRadius: "10px",
-                fontSize: 12,
-                fontWeight: 600,
-                color: "text.muted",
-                backgroundColor: "transparent",
-                "&:hover": { backgroundColor: "fill.faint" },
-            }}
-        >
-            <HugeiconsIcon icon={ArrowLeft01Icon} size={14} strokeWidth={2} />
-            {t("aw_ente_back")}
-        </FocusVisibleButton>
+            sx={{ ml: "auto", minWidth: 0 }}
+        />
     );
 };
 

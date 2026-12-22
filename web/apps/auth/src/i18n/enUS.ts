@@ -98,6 +98,7 @@ export const enUS = {
         "No codes yet, bind an Ente data source to load them",
     aw_source_filter_label: "Filter by source",
     aw_source_all: "All sources",
+    aw_source_all_short: "All",
     aw_source_ente: "Ente Auth",
     aw_state_ready: "Ready",
     aw_state_syncing: "Syncing",
