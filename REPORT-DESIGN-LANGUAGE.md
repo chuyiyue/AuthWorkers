@@ -40,3 +40,17 @@ Chromium 以 390×844 和 1280×900 视口检查六页、两主题，共 24 组�
 - 部署提交 `4600feb2ac`。集成支构建与标签部署均成功。[集成构建](https://github.com/chuyiyue/AuthWorkers/actions/runs/51117546174) · [标签部署](https://github.com/chuyiyue/AuthWorkers/actions/runs/51117555686)
 - 部署后匿名请求 `/`、`/api/v1/health`、`/settings`、`/data-sources`、`/export`、`/cloud-sync`、`/vault?panel=trash`、`/mcp-settings` 全部返回 HTTP 200。健康检查返回 `ok`，版本为 `0.1.0`。
 - 已校验 26 个 PNG 文件的像素宽度。重拍时隐藏了浏览器滚动条。截图及部署结果的补充提交只更新报告和 PNG。
+
+## 云同步追加
+
+- WebDAV 地址、用户名、密码及最近一次上传和取回的时间与结果都走保险库 UiSettings。客户端以保险库主密钥加密后写入 KV，另一台设备解锁后读取同一份配置。设置写入沿用版本检查与重试，目标变更后不会沿用上一目标的操作结果。
+- 云同步页显示配置状态、HTTPS 来源域名及上传和取回结果。WebDAV 配置、上传备份密码、取回文件名及解密密码分别收进 Ente 主题对话框。密码默认遮挡，关闭弹窗后恢复遮挡。备份解密密码与上传备份密码只在相应操作中使用。
+- 复用 MUI 的 Dialog、Chip、Divider 和现有 Auth 按钮、密码强度与确认组件。来源诊断图标为 20 px，顶栏工具按钮为 36×36 px。简体、繁体和英文文案均已补齐。
+- 两包 TypeScript 检查和生产构建通过。Worker Vitest 114 项通过。Auth Vitest 206 项通过，唯一失败为已知的 `extension-cache.test.ts` 时序断言。新增设置测试覆盖写入只含密文、解锁后回读、版本冲突重试及无变更写入跳过。
+- Chromium 用合成账号和拦截的 WebDAV 端点实际执行配置保存、密码切换、加密上传及取回预览。重新打开配置弹窗时定位到已保存的地址，密码保持遮挡。状态页与编辑弹窗在 1280×900、390×844 和两种主题下均无横向溢出。云同步顶栏桌面 68 px、手机 60 px；截图为 `design-language-shots/cloud-sync-*.png`，其中 `cloud-sync-edit-*.png` 为编辑弹窗。
+- 再跑六页 × 两个宽度 × 两个主题，共 24 组，全部无横向溢出。设置五行均为 48 px，左右图标均为 20×20 px。校验全部 30 张 PNG 的像素宽度。
+
+### 追加部署
+
+- 最终标签 `deploy-20261223-7`，部署提交 `695d087a39`。`deploy-20261223-6` 验证通过后，`-7` 部署了移入上传弹窗的原有备份密码校验和状态页的视觉细节。[最终集成构建](https://github.com/chuyiyue/AuthWorkers/actions/runs/51119909108) · [最终标签部署](https://github.com/chuyiyue/AuthWorkers/actions/runs/51119937180)
+- 部署后匿名请求 `/`、`/api/v1/health`、`/settings`、`/data-sources`、`/export`、`/cloud-sync`、`/vault?panel=trash`、`/mcp-settings` 均返回 HTTP 200。健康检查返回 `ok`，版本为 `0.1.0`。已认证的配置、上传与取回使用本地合成数据验证。
