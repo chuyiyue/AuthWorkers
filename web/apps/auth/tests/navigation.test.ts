@@ -23,6 +23,9 @@ test("settings is the one list of destinations, and each function appears once",
         "/export",
         "/cloud-sync",
         "/vault?panel=trash",
+        // MCP is the other way this account's codes leave the browser; it sits
+        // in the same flat list as the rest, one level under settings.
+        "/mcp",
     ]);
 });
 
@@ -34,6 +37,7 @@ test("every back control goes one level up, and that level is home", () => {
     expect(backTargetFor("/export")).toBe("/vault");
     // Cloud sync is one level down from settings, not from home.
     expect(backTargetFor("/cloud-sync")).toBe("/settings");
+    expect(backTargetFor("/mcp")).toBe("/settings");
     expect(backTargetFor("/about")).toBeUndefined();
     // The old settings URL is not a level of its own any more.
     expect(backTargetFor("/welcome")).toBeUndefined();

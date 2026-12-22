@@ -1,5 +1,6 @@
 /** `zh-CN` strings added by this project. @see ./index.ts */
 import { exportZhCN } from "@/components/auth-workers/export-strings";
+import { mcpZhCN } from "./mcp";
 import { vaultZhCN } from "./vault";
 export const zhCN = {
     aw_copy_current: "复制当前验证码",
@@ -139,4 +140,5 @@ export const zhCN = {
     aw_health_one: "一一对应 {{count}}",
     aw_health_unreadable: "无法读取 {{count}}",
     aw_health_groups: "重复清单",
+    ...mcpZhCN,
 };

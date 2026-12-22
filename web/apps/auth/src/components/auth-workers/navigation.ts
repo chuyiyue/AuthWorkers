@@ -3,6 +3,7 @@ import {
     DatabaseSyncIcon,
     Delete02Icon,
     Download04Icon,
+    PlugIcon,
     ShieldKeyIcon,
 } from "@hugeicons/core-free-icons";
 
@@ -11,6 +12,7 @@ export type AppRoute =
     | "/data-sources"
     | "/export"
     | "/cloud-sync"
+    | "/mcp"
     | "/settings";
 
 export const homeRoute: AppRoute = "/vault";
@@ -38,6 +40,9 @@ export const settingsDestinations: readonly Destination[] = [
         labelKey: "aw_vault_trash",
         icon: Delete02Icon,
     },
+    // MCP sits beside data sources: it is the other way this account's codes
+    // leave the browser, and it is governed by its own credentials.
+    { href: "/mcp", labelKey: "aw_mcp_title", icon: PlugIcon },
 ];
 
 const backTargets: Record<AppRoute, AppRoute | undefined> = {
@@ -47,6 +52,7 @@ const backTargets: Record<AppRoute, AppRoute | undefined> = {
     "/export": "/vault",
     // Cloud sync is one level down from settings, beside export and backup.
     "/cloud-sync": "/settings",
+    "/mcp": "/settings",
     "/settings": "/vault",
 };
 

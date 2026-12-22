@@ -1,5 +1,6 @@
 /** `zh-TW` strings added by this project. @see ./index.ts */
 import { exportZhTW } from "@/components/auth-workers/export-strings";
+import { mcpZhTW } from "./mcp";
 import { vaultZhTW } from "./vault";
 export const zhTW = {
     aw_copy_current: "複製目前驗證碼",
@@ -140,4 +141,5 @@ export const zhTW = {
     aw_health_one: "一對一 {{count}}",
     aw_health_unreadable: "無法讀取 {{count}}",
     aw_health_groups: "重複清單",
+    ...mcpZhTW,
 };

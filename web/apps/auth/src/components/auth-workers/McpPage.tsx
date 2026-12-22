@@ -1,0 +1,981 @@
+import {
+    createMCPCredential,
+    deleteMCPCredential,
+    getMCP,
+    mcpEndpoint,
+    setMCPEnabled,
+    updateMCPCredential,
+    type MCPAdminData,
+    type MCPAuditEvent,
+    type MCPCredential,
+    type MCPCredentialInput,
+    type MCPGrant,
+    type MCPSource,
+} from "./api";
+import { backTargetFor } from "./navigation";
+import { useAdminSession } from "./session";
+import {
+    Checkbox,
+    CircularProgress,
+    Stack,
+    Switch,
+    TextField,
+    Typography,
+} from "@mui/material";
+import {
+    Add01Icon,
+    ArrowDown01Icon,
+    CheckmarkCircle02Icon,
+    Copy01Icon,
+    Delete02Icon,
+    Key01Icon,
+    PencilEdit02Icon,
+    PlugIcon,
+} from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
+import log from "ente-base/log";
+import { t } from "i18next";
+import React, { useCallback, useEffect, useState } from "react";
+import { fontSize } from "./design";
+import {
+    AppButton,
+    Card,
+    Chip,
+    ChoiceMenu,
+    EmptyState,
+    InfoHint,
+    ListRow,
+    MotionKeyframes,
+    Notice,
+    PageShell,
+    SectionHeader,
+} from "./ui";
+
+/**
+ * MCP in settings: the switch, the credentials, their grants and the log.
+ *
+ * The page states the one thing a user has to understand before turning this on:
+ * a credential lets a program read verification codes, it never lets it read a
+ * secret, and it only reaches the data sources (or the tags) it is granted. The
+ * same wording is in the hint beside the section titles, because a long
+ * explanation belongs behind the ⓘ and not in the middle of the screen.
+ *
+ * The token is the one value here that is shown exactly once: it is drawn in
+ * the panel that appears after a create, and dropping the panel drops it. The
+ * Worker keeps only its hash, so there is nothing to re-read even for an
+ * administrator.
+ */
+const McpPage: React.FC = () => {
+    const { state } = useAdminSession();
+    const [data, setData] = useState<MCPAdminData | undefined>();
+    const [loading, setLoading] = useState(true);
+    const [failure, setFailure] = useState<string | undefined>();
+    const [busy, setBusy] = useState<string | undefined>();
+    /** The credential being created or edited, if the form is open. */
+    const [form, setForm] = useState<
+        { mode: "create" } | { mode: "edit"; credential: MCPCredential } | undefined
+    >();
+    /** The one-time token, with the credential it belongs to. */
+    const [token, setToken] = useState<{ value: string; credential: MCPCredential } | undefined>();
+    const [confirmingDelete, setConfirmingDelete] = useState<string | undefined>();
+
+    const refresh = useCallback(async () => {
+        try {
+            setData(await getMCP());
+            setFailure(undefined);
+        } catch (e) {
+            log.error("Could not read the MCP settings", e);
+            setFailure(t("aw_mcp_failed"));
+        } finally {
+            setLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        if (state.status !== "signed-in") return;
+        void refresh();
+    }, [state.status, refresh]);
+
+    if (state.status !== "signed-in") return null;
+
+    const save = async (action: string, run: () => Promise<void>) => {
+        setBusy(action);
+        try {
+            await run();
+        } catch (e) {
+            log.error("MCP action failed", e);
+            setFailure(t("aw_mcp_failed"));
+        } finally {
+            setBusy(undefined);
+        }
+    };
+
+    const toggle = (enabled: boolean) =>
+        save("toggle", async () => {
+            await setMCPEnabled(enabled);
+            await refresh();
+        });
+
+    const submitForm = (input: MCPCredentialInput) =>
+        save("form", async () => {
+            if (form?.mode === "edit") {
+                await updateMCPCredential(form.credential.id, input);
+                setForm(undefined);
+            } else {
+                const created = await createMCPCredential(input);
+                setForm(undefined);
+                setToken({ value: created.token, credential: created.credential });
+            }
+            await refresh();
+        });
+
+    const remove = (credential: MCPCredential) =>
+        save(`delete:${credential.id}`, async () => {
+            await deleteMCPCredential(credential.id);
+            setConfirmingDelete(undefined);
+            // The one-time token panel belongs to a credential that may no
+            // longer exist.
+            if (token?.credential.id === credential.id) setToken(undefined);
+            await refresh();
+        });
+
+    return (
+        <PageShell
+            title={t("aw_mcp_title")}
+            subtitle={t("aw_mcp_subtitle")}
+            backTo={backTargetFor("/mcp")}
+        >
+            <MotionKeyframes />
+            {failure && <Notice>{failure}</Notice>}
+
+            <Card variant="plain">
+                <ListRow
+                    leading={<LeadIcon icon={PlugIcon} />}
+                    title={t("aw_mcp_enabled")}
+                    description={
+                        data?.enabled
+                            ? t("aw_mcp_credentials_count", {
+                                  count: data.credentials.length,
+                              })
+                            : t("aw_mcp_off_note")
+                    }
+                    end={
+                        <Switch
+                            checked={data?.enabled ?? false}
+                            disabled={!data || busy === "toggle"}
+                            onChange={(event) => void toggle(event.target.checked)}
+                            slotProps={{
+                                input: { "aria-label": t("aw_mcp_enabled") },
+                            }}
+                        />
+                    }
+                    detail={<HintLine text={t("aw_mcp_enabled_hint")} />}
+                    last
+                />
+            </Card>
+
+            {token && (
+                <TokenPanel
+                    token={token.value}
+                    credential={token.credential}
+                    onDone={() => setToken(undefined)}
+                />
+            )}
+
+            <SectionHeader
+                title={t("aw_mcp_credentials_title")}
+                hint={t("aw_mcp_credentials_hint")}
+                end={
+                    !form && (
+                        <AppButton
+                            size="row"
+                            tone="primary"
+                            label={t("aw_mcp_new")}
+                            startIcon={Add01Icon}
+                            disabled={!data}
+                            onClick={() => {
+                                setToken(undefined);
+                                setForm({ mode: "create" });
+                            }}
+                        />
+                    )
+                }
+            />
+
+            {form && (
+                <CredentialForm
+                    key={form.mode === "edit" ? form.credential.id : "create"}
+                    sources={data?.sources ?? []}
+                    maxNameLength={data?.limits.maxNameLength ?? 80}
+                    maxExpiryDays={data?.limits.maxExpiryDays ?? 3650}
+                    credential={form.mode === "edit" ? form.credential : undefined}
+                    busy={busy === "form"}
+                    onCancel={() => setForm(undefined)}
+                    onSubmit={submitForm}
+                />
+            )}
+
+            {loading && !data ? (
+                <Card>
+                    <Stack sx={{ alignItems: "center", py: 3 }}>
+                        <CircularProgress size={20} />
+                    </Stack>
+                </Card>
+            ) : data && !data.credentials.length ? (
+                <Card>
+                    <EmptyState
+                        icon={Key01Icon}
+                        title={t("aw_mcp_credentials_empty")}
+                        body={t("aw_mcp_credentials_empty_body")}
+                        compact
+                    />
+                </Card>
+            ) : (
+                <Card variant="plain">
+                    {data?.credentials.map((credential, index) => (
+                        <CredentialRow
+                            key={credential.id}
+                            credential={credential}
+                            sources={data.sources}
+                            last={index === data.credentials.length - 1}
+                            busy={busy === `delete:${credential.id}`}
+                            confirming={confirmingDelete === credential.id}
+                            editing={form?.mode === "edit" && form.credential.id === credential.id}
+                            onEdit={() => {
+                                setToken(undefined);
+                                setForm({ mode: "edit", credential });
+                            }}
+                            onAskDelete={() => setConfirmingDelete(credential.id)}
+                            onCancelDelete={() => setConfirmingDelete(undefined)}
+                            onDelete={() => void remove(credential)}
+                        />
+                    ))}
+                </Card>
+            )}
+
+            <SectionHeader
+                title={t("aw_mcp_audit_title")}
+                hint={t("aw_mcp_audit_hint", {
+                    days: data?.limits.auditRetentionDays ?? 90,
+                })}
+            />
+            <Card variant="plain">
+                {data?.audit.length ? (
+                    data.audit.map((event, index) => (
+                        <AuditRow
+                            key={`${event.at}:${index}`}
+                            event={event}
+                            sourceName={sourceName(data.sources, event.sourceId)}
+                            last={index === data.audit.length - 1}
+                        />
+                    ))
+                ) : (
+                    <EmptyState
+                        icon={CheckmarkCircle02Icon}
+                        title={t("aw_mcp_audit_empty")}
+                        compact
+                    />
+                )}
+            </Card>
+        </PageShell>
+    );
+};
+
+/** The square mark a settings row leads with, the same as the settings card. */
+const LeadIcon: React.FC<{ icon: typeof Key01Icon }> = ({ icon }) => (
+    <Stack
+        aria-hidden
+        sx={(theme) => ({
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            width: 30,
+            height: 30,
+            flexShrink: 0,
+            borderRadius: "9px",
+            color: "text.muted",
+            backgroundColor: "rgba(0, 0, 0, 0.04)",
+            ...theme.applyStyles("dark", {
+                backgroundColor: "rgba(255, 255, 255, 0.06)",
+            }),
+        })}
+    >
+        <HugeiconsIcon icon={icon} size={16} strokeWidth={1.8} />
+    </Stack>
+);
+
+/** A hint line that is always visible, for a row whose choice needs saying. */
+const HintLine: React.FC<{ text: string }> = ({ text }) => (
+    <Stack direction="row" sx={{ gap: 0.5, alignItems: "center", mt: 0.25 }}>
+        <InfoHint text={text} />
+        <Typography
+            sx={{
+                fontSize: fontSize.micro,
+                fontWeight: 500,
+                lineHeight: "16px",
+                color: "text.faint",
+            }}
+        >
+            {text}
+        </Typography>
+    </Stack>
+);
+
+/** Where the credential's token goes: shown once, with the endpoint beside it. */
+const TokenPanel: React.FC<{
+    token: string;
+    credential: MCPCredential;
+    onDone: () => void;
+}> = ({ token, credential, onDone }) => {
+    const endpoint = mcpEndpoint();
+    const [copied, setCopied] = useState<"token" | "endpoint" | undefined>();
+
+    const copy = async (value: string, which: "token" | "endpoint") => {
+        try {
+            await navigator.clipboard.writeText(value);
+            setCopied(which);
+        } catch {
+            setCopied(undefined);
+        }
+    };
+
+    return (
+        <Card sx={{ borderColor: "accent.main" }}>
+            <Stack sx={{ gap: 1.25 }}>
+                <SectionHeader
+                    title={t("aw_mcp_token_title")}
+                    description={t("aw_mcp_token_body")}
+                    end={
+                        <AppButton size="row" label={t("aw_mcp_done")} onClick={onDone} />
+                    }
+                />
+                <Stack direction={{ xs: "column", sm: "row" }} sx={{ gap: 1 }}>
+                    <ReadOnlyValue value={token} label={credential.name} />
+                    <AppButton
+                        size="row"
+                        label={
+                            copied === "token"
+                                ? t("aw_mcp_token_copied")
+                                : t("aw_mcp_token_copy")
+                        }
+                        startIcon={Copy01Icon}
+                        onClick={() => void copy(token, "token")}
+                    />
+                </Stack>
+                <SectionHeader
+                    title={t("aw_mcp_endpoint_title")}
+                    hint={t("aw_mcp_endpoint_hint")}
+                />
+                <Stack direction={{ xs: "column", sm: "row" }} sx={{ gap: 1 }}>
+                    <ReadOnlyValue value={endpoint} />
+                    <AppButton
+                        size="row"
+                        label={t("aw_mcp_endpoint_copy")}
+                        startIcon={Copy01Icon}
+                        onClick={() => void copy(endpoint, "endpoint")}
+                    />
+                </Stack>
+            </Stack>
+        </Card>
+    );
+};
+
+/** A value the user is meant to copy: selectable, monospaced, never truncated. */
+const ReadOnlyValue: React.FC<{ value: string; label?: string }> = ({ value, label }) => (
+    <Stack
+        component="output"
+        sx={(theme) => ({
+            flex: 1,
+            minWidth: 0,
+            px: 1.25,
+            py: 0.75,
+            borderRadius: "9px",
+            border: "1px solid",
+            borderColor: "stroke.faint",
+            backgroundColor: "rgba(0, 0, 0, 0.03)",
+            fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+            fontSize: 12,
+            lineHeight: "18px",
+            wordBreak: "break-all",
+            userSelect: "all",
+            ...theme.applyStyles("dark", {
+                backgroundColor: "rgba(255, 255, 255, 0.05)",
+            }),
+        })}
+    >
+        {value}
+        {label && (
+            <Typography
+                component="span"
+                sx={{ display: "block", fontSize: fontSize.micro, color: "text.faint" }}
+            >
+                {label}
+            </Typography>
+        )}
+    </Stack>
+);
+
+/** One stored credential: name, what it may read, and what has happened to it. */
+const CredentialRow: React.FC<{
+    credential: MCPCredential;
+    sources: MCPSource[];
+    last: boolean;
+    busy: boolean;
+    confirming: boolean;
+    editing: boolean;
+    onEdit: () => void;
+    onAskDelete: () => void;
+    onCancelDelete: () => void;
+    onDelete: () => void;
+}> = ({
+    credential,
+    sources,
+    last,
+    busy,
+    confirming,
+    editing,
+    onEdit,
+    onAskDelete,
+    onCancelDelete,
+    onDelete,
+}) => {
+    const expired = credential.expiresAt !== undefined && credential.expiresAt <= Date.now();
+    return (
+        <ListRow
+            last={last}
+            leading={<LeadIcon icon={Key01Icon} />}
+            title={credential.name}
+            description={grantSummary(credential.grants, sources)}
+            end={
+                expired ? (
+                    <Chip tone="critical" label={t("aw_mcp_expired")} />
+                ) : credential.lastUsedAt ? (
+                    <Chip
+                        tone="neutral"
+                        label={t("aw_mcp_last_used", {
+                            time: shortTime(credential.lastUsedAt),
+                        })}
+                    />
+                ) : (
+                    <Chip tone="neutral" label={t("aw_mcp_never_used")} />
+                )
+            }
+            actions={
+                confirming ? (
+                    <>
+                        <Typography
+                            sx={{ fontSize: fontSize.caption, color: "critical.main", mr: 1 }}
+                        >
+                            {t("aw_mcp_delete_confirm", { name: credential.name })}
+                        </Typography>
+                        <AppButton
+                            size="row"
+                            tone="danger"
+                            label={t("aw_mcp_delete")}
+                            busy={busy}
+                            onClick={onDelete}
+                        />
+                        <AppButton size="row" label={t("aw_mcp_cancel")} onClick={onCancelDelete} />
+                    </>
+                ) : (
+                    <>
+                        <AppButton
+                            size="row"
+                            label={t("aw_mcp_edit")}
+                            startIcon={PencilEdit02Icon}
+                            disabled={editing}
+                            onClick={onEdit}
+                        />
+                        <AppButton
+                            size="row"
+                            tone="danger"
+                            iconOnly
+                            label={t("aw_mcp_delete")}
+                            startIcon={Delete02Icon}
+                            onClick={onAskDelete}
+                        />
+                    </>
+                )
+            }
+            detail={
+                <Typography
+                    sx={{
+                        fontSize: fontSize.micro,
+                        fontWeight: 500,
+                        lineHeight: "16px",
+                        color: "text.faint",
+                    }}
+                >
+                    {t("aw_mcp_created", { time: shortTime(credential.createdAt) })}
+                    {credential.expiresAt !== undefined &&
+                        ` · ${t("aw_mcp_expires", { time: shortTime(credential.expiresAt) })}`}
+                </Typography>
+            }
+        />
+    );
+};
+
+/**
+ * The create/edit form: a name, an expiry and one row per data source.
+ *
+ * Each source is one of three states — off, all, by tag — and "by tag" opens
+ * the source's tags as checkboxes plus the include-untagged switch. The state is
+ * a segmented control because the choice is exclusive and has to be visible at a
+ * glance, which a dropdown hides.
+ */
+const CredentialForm: React.FC<{
+    sources: MCPSource[];
+    credential?: MCPCredential;
+    maxNameLength: number;
+    maxExpiryDays: number;
+    busy: boolean;
+    onCancel: () => void;
+    onSubmit: (input: MCPCredentialInput) => void;
+}> = ({ sources, credential, maxNameLength, maxExpiryDays, busy, onCancel, onSubmit }) => {
+    const [name, setName] = useState(credential?.name ?? "");
+    const [expiryDays, setExpiryDays] = useState<number | undefined>(
+        credential?.expiresAt
+            ? Math.max(
+                  1,
+                  Math.ceil((credential.expiresAt - Date.now()) / 86_400_000),
+              )
+            : undefined,
+    );
+    const [grants, setGrants] = useState<MCPGrant[]>(credential?.grants ?? []);
+    const [touched, setTouched] = useState(false);
+
+    const grantOf = (sourceId: string) => grants.find((grant) => grant.sourceId === sourceId);
+    const setSource = (source: MCPSource, next: MCPGrant | undefined) =>
+        setGrants((current) => [
+            ...current.filter((grant) => grant.sourceId !== source.sourceId),
+            ...(next ? [next] : []),
+        ]);
+
+    const nameError = !name.trim() ? t("aw_mcp_name_required") : undefined;
+    const grantError = !grants.length ? t("aw_mcp_grants_required") : undefined;
+    const canSubmit = !nameError && !grantError && !busy;
+
+    return (
+        <Card>
+            <Stack sx={{ gap: 1.75 }}>
+                <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
+                    <Typography sx={{ flex: 1, fontSize: 15, fontWeight: 700 }}>
+                        {credential ? t("aw_mcp_form_edit_title") : t("aw_mcp_form_create_title")}
+                    </Typography>
+                </Stack>
+
+                <Stack direction={{ xs: "column", sm: "row" }} sx={{ gap: 1.5 }}>
+                    <TextField
+                        value={name}
+                        onChange={(event) => setName(event.target.value)}
+                        onBlur={() => setTouched(true)}
+                        id="mcp-name"
+                        label={t("aw_mcp_name")}
+                        placeholder={t("aw_mcp_name_placeholder")}
+                        size="small"
+                        fullWidth
+                        required
+                        error={touched && !!nameError}
+                        helperText={touched ? nameError : undefined}
+                        slotProps={{
+                            inputLabel: { shrink: true },
+                            htmlInput: { maxLength: maxNameLength, spellCheck: false },
+                        }}
+                        sx={fieldSx}
+                    />
+                    <ExpiryChoice
+                        value={expiryDays}
+                        max={maxExpiryDays}
+                        onChange={setExpiryDays}
+                    />
+                </Stack>
+
+                <SectionHeader title={t("aw_mcp_grants_title")} />
+                {!sources.length ? (
+                    <Typography sx={{ fontSize: fontSize.body, color: "text.muted" }}>
+                        {t("aw_mcp_grants_empty")}
+                    </Typography>
+                ) : (
+                    <Stack sx={{ gap: 1 }}>
+                        {sources.map((source) => (
+                            <SourceGrant
+                                key={source.sourceId}
+                                source={source}
+                                grant={grantOf(source.sourceId)}
+                                onChange={(next) => setSource(source, next)}
+                            />
+                        ))}
+                    </Stack>
+                )}
+
+                {touched && grantError && (
+                    <Typography sx={{ fontSize: fontSize.caption, color: "critical.main" }}>
+                        {grantError}
+                    </Typography>
+                )}
+
+                <Stack direction="row" sx={{ gap: 1, justifyContent: "flex-end" }}>
+                    <AppButton label={t("aw_mcp_cancel")} onClick={onCancel} disabled={busy} />
+                    <AppButton
+                        tone="primary"
+                        label={credential ? t("aw_mcp_save") : t("aw_mcp_create")}
+                        busy={busy}
+                        disabled={!canSubmit}
+                        onClick={() => {
+                            setTouched(true);
+                            if (!canSubmit) return;
+                            onSubmit({
+                                name: name.trim(),
+                                grants,
+                                ...(expiryDays !== undefined && { expiresInDays: expiryDays }),
+                            });
+                        }}
+                    />
+                </Stack>
+            </Stack>
+        </Card>
+    );
+};
+
+/** `Never`, or one of a few fixed lifetimes — a dropdown, not a free number. */
+const EXPIRY_CHOICES = [7, 30, 90, 365] as const;
+
+const ExpiryChoice: React.FC<{
+    value: number | undefined;
+    max: number;
+    onChange: (value: number | undefined) => void;
+}> = ({ value, max, onChange }) => {
+    const label = (days: number | undefined) =>
+        days === undefined
+            ? t("aw_mcp_expiry_never")
+            : t("aw_mcp_expiry_days", { count: days });
+    return (
+        <Stack sx={{ minWidth: 168 }}>
+            <Typography
+                component="label"
+                sx={{ fontSize: fontSize.micro, fontWeight: 650, color: "text.muted", mb: 0.5 }}
+            >
+                {t("aw_mcp_expiry")}
+            </Typography>
+            <ChoiceMenu
+                label={label(value)}
+                items={[
+                    { label: label(undefined), selected: value === undefined, onSelect: () => onChange(undefined) },
+                    ...EXPIRY_CHOICES.filter((days) => days <= max).map((days) => ({
+                        label: label(days),
+                        selected: value === days,
+                        onSelect: () => onChange(days),
+                    })),
+                ]}
+            >
+                {({ open }) => (
+                    <AppButton
+                        label={label(value)}
+                        endIcon={ArrowDown01Icon}
+                        onClick={(event) => open(event.currentTarget)}
+                    />
+                )}
+            </ChoiceMenu>
+        </Stack>
+    );
+};
+
+/** One data source in the grant editor: off, all, or a chosen set of tags. */
+const SourceGrant: React.FC<{
+    source: MCPSource;
+    grant: MCPGrant | undefined;
+    onChange: (grant: MCPGrant | undefined) => void;
+}> = ({ source, grant, onChange }) => {
+    const mode = grant?.mode ?? "off";
+    return (
+        <Stack
+            sx={(theme) => ({
+                gap: 1,
+                p: 1.25,
+                borderRadius: "10px",
+                border: "1px solid",
+                borderColor: "stroke.faint",
+                ...theme.applyStyles("dark", { backgroundColor: "rgba(255,255,255,0.02)" }),
+            })}
+        >
+            <Stack
+                direction={{ xs: "column", sm: "row" }}
+                sx={{ gap: 1, alignItems: { sm: "center" } }}
+            >
+                <Stack sx={{ flex: 1, minWidth: 0 }}>
+                    <Typography noWrap sx={{ fontSize: fontSize.rowTitle, fontWeight: 650 }}>
+                        {source.name}
+                    </Typography>
+                    <Typography noWrap sx={{ fontSize: fontSize.caption, color: "text.muted" }}>
+                        {source.readable
+                            ? t("aw_mcp_source_count", { count: source.entryCount })
+                            : t("aw_mcp_source_unreadable")}
+                    </Typography>
+                </Stack>
+                <SourceModeChoice
+                    value={mode}
+                    disabled={!source.readable}
+                    onChange={(next) => {
+                        if (next === "off") return onChange(undefined);
+                        if (next === "all")
+                            return onChange({ sourceId: source.sourceId, mode: "all" });
+                        onChange({
+                            sourceId: source.sourceId,
+                            mode: "tags",
+                            tags: grant?.tags?.length ? grant.tags : source.tags.slice(0, 1),
+                            includeUntagged: grant?.includeUntagged ?? false,
+                        });
+                    }}
+                />
+            </Stack>
+            {mode === "tags" && grant?.mode === "tags" && (
+                <Stack sx={{ gap: 0.75 }}>
+                    {!source.tags.length ? (
+                        <Typography sx={{ fontSize: fontSize.caption, color: "text.muted" }}>
+                            {t("aw_mcp_no_tags")}
+                        </Typography>
+                    ) : (
+                        <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.75 }}>
+                            {source.tags.map((tag) => {
+                                const selected = grant.tags?.includes(tag) ?? false;
+                                return (
+                                    <TagToggle
+                                        key={tag}
+                                        tag={tag}
+                                        selected={selected}
+                                        onChange={(next) =>
+                                            onChange({
+                                                ...grant,
+                                                tags: next
+                                                    ? [...(grant.tags ?? []), tag]
+                                                    : (grant.tags ?? []).filter((value) => value !== tag),
+                                            })
+                                        }
+                                    />
+                                );
+                            })}
+                        </Stack>
+                    )}
+                    <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
+                        <Checkbox
+                            size="small"
+                            checked={grant.includeUntagged === true}
+                            onChange={(_, next) =>
+                                onChange({ ...grant, includeUntagged: next })
+                            }
+                            slotProps={{ input: { "aria-label": t("aw_mcp_untagged") } }}
+                        />
+                        <Typography sx={{ fontSize: fontSize.caption }}>
+                            {t("aw_mcp_untagged")}
+                        </Typography>
+                    </Stack>
+                </Stack>
+            )}
+        </Stack>
+    );
+};
+
+/** A tag as a real checkbox: pressed means the tag is inside the grant. */
+const TagToggle: React.FC<{
+    tag: string;
+    selected: boolean;
+    onChange: (selected: boolean) => void;
+}> = ({ tag, selected, onChange }) => (
+    <Stack
+        component="label"
+        direction="row"
+        sx={(theme) => ({
+            alignItems: "center",
+            gap: 0.5,
+            pl: 0.5,
+            pr: 1,
+            height: 30,
+            borderRadius: "999px",
+            cursor: "pointer",
+            border: "1px solid",
+            borderColor: selected ? "accent.main" : "stroke.faint",
+            backgroundColor: selected ? "rgba(150, 16, 214, 0.08)" : "transparent",
+            "&:focus-within": { outline: "2px solid", outlineColor: "accent.main" },
+            ...theme.applyStyles("dark", {
+                backgroundColor: selected ? "rgba(199, 108, 255, 0.16)" : "transparent",
+            }),
+        })}
+    >
+        <Checkbox
+            size="small"
+            checked={selected}
+            onChange={(_, next) => onChange(next)}
+            slotProps={{ input: { "aria-label": tag } }}
+            sx={{ p: 0.25 }}
+        />
+        <Typography sx={{ fontSize: fontSize.caption, fontWeight: 600 }}>{tag}</Typography>
+    </Stack>
+);
+
+/**
+ * Off / all / by tag. A segmented control of our own rather than the shared one,
+ * because "off" is not a value of the grant but the absence of it, and the three
+ * labels have to stay readable on a phone.
+ */
+const SourceModeChoice: React.FC<{
+    value: "off" | "all" | "tags";
+    disabled: boolean;
+    onChange: (value: "off" | "all" | "tags") => void;
+}> = ({ value, disabled, onChange }) => {
+    const options = [
+        { value: "off" as const, label: t("aw_mcp_source_off") },
+        { value: "all" as const, label: t("aw_mcp_source_all") },
+        { value: "tags" as const, label: t("aw_mcp_source_tags") },
+    ];
+    return (
+        <Stack
+            direction="row"
+            role="radiogroup"
+            aria-label={t("aw_mcp_grants_title")}
+            sx={(theme) => ({
+                flexShrink: 0,
+                gap: 0.5,
+                p: 0.5,
+                borderRadius: "9px",
+                backgroundColor: "rgba(0, 0, 0, 0.05)",
+                ...theme.applyStyles("dark", { backgroundColor: "rgba(255, 255, 255, 0.07)" }),
+            })}
+        >
+            {options.map((option) => {
+                const selected = option.value === value;
+                return (
+                    <Stack
+                        component="button"
+                        type="button"
+                        key={option.value}
+                        role="radio"
+                        aria-checked={selected}
+                        disabled={disabled}
+                        onClick={() => onChange(option.value)}
+                        sx={(theme) => ({
+                            border: 0,
+                            borderRadius: "6px",
+                            height: 26,
+                            px: 1,
+                            font: "inherit",
+                            fontSize: fontSize.caption,
+                            fontWeight: 700,
+                            whiteSpace: "nowrap",
+                            cursor: disabled ? "not-allowed" : "pointer",
+                            color: selected ? "text.base" : "text.muted",
+                            backgroundColor: selected ? "background.default" : "transparent",
+                            "&:focus-visible": { outline: "2px solid", outlineColor: "accent.main" },
+                            ...theme.applyStyles("dark", {
+                                backgroundColor: selected ? "#2b2b2b" : "transparent",
+                            }),
+                        })}
+                    >
+                        {option.label}
+                    </Stack>
+                );
+            })}
+        </Stack>
+    );
+};
+
+/** One line of the access log: when, which credential, what, and the result. */
+const AuditRow: React.FC<{
+    event: MCPAuditEvent;
+    sourceName?: string;
+    last: boolean;
+}> = ({ event, sourceName, last }) => (
+    <ListRow
+        last={last}
+        title={t(toolLabel(event.tool))}
+        description={[event.credentialName || t("aw_mcp_admin"), event.issuer, sourceName]
+            .filter(Boolean)
+            .join(" · ")}
+        end={
+            <Chip
+                tone={
+                    event.result === "ok"
+                        ? "success"
+                        : event.result === "denied"
+                          ? "warning"
+                          : "critical"
+                }
+                label={t(`aw_mcp_audit_${event.result}`)}
+            />
+        }
+        detail={
+            <Typography
+                sx={{
+                    fontSize: fontSize.micro,
+                    fontWeight: 500,
+                    lineHeight: "16px",
+                    color: "text.faint",
+                }}
+            >
+                {shortTime(event.at)}
+                {event.account && ` · ${event.account}`}
+                {event.reason && !event.entryId && !event.reason.startsWith("entries:") && ` · ${event.reason}`}
+            </Typography>
+        }
+    />
+);
+
+const AUDIT_TOOLS = new Set([
+    "list_sources",
+    "list_tags",
+    "list_entries",
+    "get_code",
+    "initialize",
+    "tools/list",
+    "ping",
+    "request",
+    "mcp.enable",
+    "mcp.disable",
+    "mcp.credential.create",
+    "mcp.credential.update",
+    "mcp.credential.delete",
+]);
+
+/** The i18n key of a tool's name; a tool this build does not know reads "Other". */
+const toolLabel = (tool: string) =>
+    AUDIT_TOOLS.has(tool)
+        ? `aw_mcp_tool_${tool.replace(/[./]/g, "_")}`
+        : "aw_mcp_audit_unknown_tool";
+
+/** What a credential may read, in one line: the summary under its name. */
+const grantSummary = (grants: MCPGrant[], sources: MCPSource[]) => {
+    if (!grants.length) return t("aw_mcp_grant_none");
+    return grants
+        .map((grant) => {
+            const name = sourceName(sources, grant.sourceId) ?? grant.sourceId;
+            return grant.mode === "all"
+                ? `${name} · ${t("aw_mcp_grant_all")}`
+                : `${name} · ${t("aw_mcp_grant_tags", {
+                      tags: (grant.tags ?? []).join(", "),
+                  })}`;
+        })
+        .join("   ");
+};
+
+const sourceName = (sources: MCPSource[], sourceId?: string) =>
+    sourceId ? sources.find((source) => source.sourceId === sourceId)?.name : undefined;
+
+/** A short, locale-aware stamp: the settings screen shows minutes, not ISO. */
+const shortTime = (at: number) =>
+    new Date(at).toLocaleString(undefined, {
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+    });
+
+const fieldSx = {
+    "& .MuiFormHelperText-root": {
+        mx: 0,
+        mt: 0.5,
+        fontSize: 11.5,
+        fontWeight: 500,
+        lineHeight: "16px",
+    },
+};
+
+export default McpPage;

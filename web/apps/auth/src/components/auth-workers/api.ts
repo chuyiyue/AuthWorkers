@@ -154,3 +154,124 @@ export const logoutAdmin = async (): Promise<void> => {
         endSession();
     }
 };
+
+/* -------------------------------------------------------------------------- */
+/* MCP                                                                        */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * A grant, as the settings screen edits it and the Worker stores it.
+ *
+ * `all` reads every entry of the source; `tags` reads only entries whose tags
+ * intersect `tags`, plus untagged entries when `includeUntagged` is set. There
+ * is no third mode and no way to read a source without one of these.
+ */
+export interface MCPGrant {
+    sourceId: string;
+    mode: "all" | "tags";
+    tags?: string[];
+    includeUntagged?: boolean;
+}
+
+export interface MCPCredential {
+    id: string;
+    name: string;
+    createdAt: number;
+    lastUsedAt?: number;
+    expiresAt?: number;
+    revokedAt?: number;
+    grants: MCPGrant[];
+}
+
+export interface MCPSource {
+    sourceId: string;
+    name: string;
+    type: "kv" | "ente";
+    mode: "display" | "mirror";
+    entryCount: number;
+    /** False for a `display` source: its entries are not in this vault. */
+    readable: boolean;
+    tags: string[];
+}
+
+export interface MCPAuditEvent {
+    at: number;
+    credentialId: string;
+    credentialName: string;
+    tool: string;
+    result: "ok" | "denied" | "error";
+    reason?: string;
+    entryId?: string;
+    issuer?: string;
+    account?: string;
+    sourceId?: string;
+}
+
+export interface MCPAdminData {
+    enabled: boolean;
+    credentials: MCPCredential[];
+    sources: MCPSource[];
+    audit: MCPAuditEvent[];
+    limits: {
+        maxNameLength: number;
+        maxExpiryDays: number;
+        auditRetentionDays: number;
+    };
+}
+
+export interface MCPCredentialInput {
+    name: string;
+    grants: MCPGrant[];
+    expiresInDays?: number;
+}
+
+/** Everything the settings screen needs, in one round trip. */
+export const getMCP = async (): Promise<MCPAdminData> =>
+    (await request("/mcp")) as MCPAdminData;
+
+export const setMCPEnabled = async (enabled: boolean): Promise<boolean> => {
+    const data = (await request("/mcp", {
+        method: "PUT",
+        body: JSON.stringify({ enabled }),
+    })) as { enabled: boolean };
+    return data.enabled;
+};
+
+/**
+ * Creates a credential. The answer's `token` is the only time this deployment
+ * will ever show it: it is not stored on the client beyond the call that copies
+ * it, and the Worker keeps only its hash.
+ */
+export const createMCPCredential = async (
+    input: MCPCredentialInput,
+): Promise<{ credential: MCPCredential; token: string }> =>
+    (await request("/mcp/credentials", {
+        method: "POST",
+        body: JSON.stringify(input),
+    })) as { credential: MCPCredential; token: string };
+
+/** Changes the grants or the name; the token stays the same. */
+export const updateMCPCredential = async (
+    id: string,
+    input: Partial<MCPCredentialInput>,
+): Promise<MCPCredential> => {
+    const data = (await request(`/mcp/credentials/${encodeURIComponent(id)}`, {
+        method: "PUT",
+        body: JSON.stringify(input),
+    })) as { credential: MCPCredential };
+    return data.credential;
+};
+
+/**
+ * Deletes a credential. The record goes; the audit log keeps its own copy of
+ * the name, so the history of what it read is still there afterwards.
+ */
+export const deleteMCPCredential = async (id: string): Promise<void> => {
+    await request(`/mcp/credentials/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+    });
+};
+
+/** The MCP endpoint this deployment serves, for the settings screen to show. */
+export const mcpEndpoint = (): string =>
+    `${window.location.origin}/mcp`;

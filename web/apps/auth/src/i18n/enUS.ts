@@ -1,5 +1,6 @@
 /** `en-US` strings added by this project. @see ./index.ts */
 import { exportEnUS } from "@/components/auth-workers/export-strings";
+import { mcpEnUS } from "./mcp";
 import { vaultEnUS } from "./vault";
 export const enUS = {
     aw_copy_current: "Copy current code",
@@ -148,4 +149,5 @@ export const enUS = {
     aw_health_one: "One to one {{count}}",
     aw_health_unreadable: "Unreadable {{count}}",
     aw_health_groups: "Duplicates",
+    ...mcpEnUS,
 };
