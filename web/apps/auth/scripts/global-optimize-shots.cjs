@@ -87,6 +87,11 @@ async function main() {
                         ? page.locator(ready)
                         : page.getByText(ready);
                 await marker.first().waitFor({ timeout: 30000 });
+                if (name === "export") {
+                    await page
+                        .locator("#webdav-url")
+                        .fill("https://backup.example/dav");
+                }
                 await page.evaluate(() => document.fonts.ready);
                 const scrollWidth = await page.evaluate(
                     () => document.documentElement.scrollWidth,
@@ -113,7 +118,7 @@ async function main() {
                 json: { data: { username: "demo" } },
             }),
         );
-        for (const legacy of ["/welcome?guide=1", "/about"]) {
+        for (const legacy of ["/welcome", "/welcome?guide=1", "/about"]) {
             await page.goto(base + legacy);
             await page.waitForURL(`${base}/vault`);
             console.log(`${legacy} → /vault`);
