@@ -366,6 +366,59 @@ const handleMcpEndpoint = async (
 };
 
 /**
+ * True when the request is a browser asking for a page rather than a program
+ * speaking the protocol: a GET that lists `text/html` first in `Accept`.
+ *
+ * `Accept` order is the discriminator on purpose. MCP clients send
+ * `application/json` (or `application/json, text/event-stream`); a browser
+ * navigating to `/mcp` sends
+ * `text/html,application/xhtml+xml,application/xml;q=0.9,*\/*;q=0.8`. A bare `*`
+ * and an explicit `text/html;q=0` must not count, or a JSON client sending a
+ * wildcard would be handed a page.
+ */
+const wantsHtmlPage = (request: Request): boolean => {
+    if (request.method !== "GET") return false;
+    const accept = request.headers.get("Accept");
+    if (!accept) return false;
+    const [first] = accept.split(",");
+    const [type, ...params] = (first ?? "").split(";");
+    if (type?.trim().toLowerCase() !== "text/html") return false;
+    const quality = params
+        .map((param) => param.trim().toLowerCase())
+        .find((param) => param.startsWith("q="));
+    return !quality || (quality !== "q=0" && quality !== "q=0.0");
+};
+
+/**
+ * `/mcp` is the one path served both as a protocol endpoint and as a page, which
+ * is why this dispatch exists: `wrangler.jsonc` lists `/mcp` in
+ * `run_worker_first` so an asset cannot swallow the endpoint, and the Worker
+ * then has to send a browser to the static settings screen itself. A program
+ * gets the MCP surface; a `GET` that surface would only answer with `405` gets
+ * the page instead.
+ *
+ * POST is always the protocol: it is the only method MCP accepts, and no page
+ * is ever reached by it.
+ */
+const handleMcpPath = async (
+    assets: AssetsBinding | undefined,
+    mcp: ReturnType<typeof createMcpHandler>,
+    request: Request,
+    env: WorkerEnv,
+): Promise<Response> => {
+    if (assets && wantsHtmlPage(request)) {
+        // The binding has no file named `/mcp`; `mcp.html` is what the export
+        // writes for that route, so the request is pointed at it rather than
+        // relying on the binding's own html fallback.
+        const page = new URL(request.url);
+        page.pathname = `${MCP_PATH}.html`;
+        return withAssetHeaders(await assets.fetch(new Request(page, request)));
+    }
+
+    return handleMcpEndpoint(mcp, request, env);
+};
+
+/**
  * Builds the full request handler. `/api/*` never reaches the asset binding;
  * everything else is delegated to it so the static frontend can be served from
  * the same origin.
@@ -399,11 +452,11 @@ export const createWorker = () => {
 
             // MCP lives at the top level, not under `/api`: it is a protocol
             // endpoint for other programs, not part of this app's API. It is
-            // intercepted before the asset binding, so no build artifact can
-            // ever answer it.
+            // listed in `run_worker_first` so this branch is reached at all —
+            // the export's `mcp.html` would otherwise answer `POST /mcp`.
             if (new URL(request.url).pathname === MCP_PATH) {
                 return withSecurityHeaders(
-                    await handleMcpEndpoint(mcp, request, env),
+                    await handleMcpPath(env?.ASSETS, mcp, request, env),
                 );
             }
 

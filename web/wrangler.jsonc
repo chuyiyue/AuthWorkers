@@ -15,7 +15,11 @@
     "assets": {
         "directory": "./apps/auth/out",
         "binding": "ASSETS",
-        "run_worker_first": ["/api/*"],
+        // `/mcp` is listed as well as `/api/*`: the static export also contains a
+        // `mcp.html` (the MCP settings screen, generated from `pages/mcp.tsx`),
+        // and an asset wins over the Worker whenever the Worker is not asked
+        // first. Without this entry `POST /mcp` is answered by the asset binding.
+        "run_worker_first": ["/api/*", "/mcp"],
     },
     "kv_namespaces": [
         { "binding": "AUTH_KV", "id": "1420cc6568d64b9a8ca71d9adfc96922" },
