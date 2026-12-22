@@ -641,6 +641,13 @@ export const VaultEntryForm: React.FC<VaultEntryFormProps> = ({
  * The control is a multi-select list rather than a dropdown because the point is
  * that several sources can be ticked, and a select with checkboxes hides the
  * current answer behind a click.
+ *
+ * Each target row keeps its 40 px / 10 px: it is a row inside the code form,
+ * not a toolbar control. The row only exists while a second Ente source is
+ * bound, and it sits beside the form's own 4 px action buttons, so the toolbar's
+ * 12 px corner would put the form's densest control one step rounder than the
+ * buttons under it. The height already equals the toolbar's, so the two scales
+ * differ only in the corner.
  */
 const SyncTargetsField: React.FC<{
     entry?: VaultEntry;

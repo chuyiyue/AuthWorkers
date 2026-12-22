@@ -170,15 +170,17 @@ export const EntePasskeyHandoff: React.FC<
 
                 <Stack direction="row" sx={{ gap: "16px" }}>
                     <AppButton
+                        size="bar"
                         onClick={onChangeEmail}
                         disabled={isChecking}
-                        sx={{ minWidth: 0, height: 32, px: 1 }}
+                        sx={{ minWidth: 0, px: 1 }}
                         label={t("aw_ente_passkey_change_email")}
                     />
                     <AppButton
+                        size="bar"
                         onClick={onPasskeySessionExpired}
                         disabled={isChecking}
-                        sx={{ ml: "auto", minWidth: 0, height: 32, px: 1 }}
+                        sx={{ ml: "auto", minWidth: 0, px: 1 }}
                         label={t("aw_ente_passkey_expired")}
                     />
                 </Stack>

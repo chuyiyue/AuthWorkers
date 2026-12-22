@@ -9,7 +9,7 @@ import {
 } from "@mui/material";
 import { t } from "i18next";
 import React, { useState } from "react";
-import { islandSurfaceLight } from "../AuthLayout";
+import { controlDark, islandSurfaceLight } from "../auth-layout-styles";
 import { DataSourceIcon } from "./DataSourceIdentity";
 import { AppButton } from "./ui";
 
@@ -48,6 +48,25 @@ interface SourceFilterProps {
     /** Which edge the selected mark sits on. */
     align?: "start" | "end";
 }
+
+/**
+ * The dropdown's own surface, taken from the search field beside it.
+ *
+ * The search field is a raised box with a hairline that only shows on
+ * hover/focus, and the layout switch is a recessed group. The dropdown used to
+ * sit on `secondary.main`, which reads as a fill in dark and as nothing at all
+ * on a light ground, so the row had three levels where it should have two. It
+ * takes the field's surface and hairline instead, which leaves the row with
+ * exactly two layers: raised (field, dropdown) and recessed (switch).
+ */
+const sourceFilterSx = {
+    maxWidth: { xs: 112, sm: 220 },
+    backgroundColor: islandSurfaceLight,
+    border: "1px solid",
+    borderColor: "transparent",
+    "&:hover": { backgroundColor: "#ececec" },
+    "&:focus-visible": { borderColor: "stroke.muted" },
+};
 
 /**
  * Source filter. The selected source's mark and name are in the button, and
@@ -94,7 +113,16 @@ export const SourceFilter: React.FC<SourceFilterProps> = ({
                     label={label}
                     size="bar"
                     endIcon={ArrowDown01Icon}
-                    sx={{ maxWidth: { xs: 112, sm: 220 } }}
+                    // A function, not a style object: `buttonSx` takes the
+                    // callback form when the override needs the colour scheme.
+                    sx={(theme) => ({
+                        ...sourceFilterSx,
+                        ...theme.applyStyles("dark", {
+                            backgroundColor: controlDark,
+                            "&:hover": { backgroundColor: "#2b2b2b" },
+                            "&:focus-visible": { borderColor: "stroke.muted" },
+                        }),
+                    })}
                 />
             </Stack>
             <Menu

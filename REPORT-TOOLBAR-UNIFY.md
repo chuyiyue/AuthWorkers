@@ -2,6 +2,8 @@
 
 顶栏与工具栏控件收敛到一组令牌：一档高度、一档圆角、一档间距。添加按钮、菜单按钮、搜索框、来源下拉、布局切换现在同高同圆角，基线一致；窄屏不再截断搜索占位与来源标签。功能逻辑、同步/MCP/WebDAV、数据层均未改动。
 
+补扫轮（本文件下半「补扫轮」一节）把上一轮列为「未做」的同类控件也收口：MCP 凭据表单的模式分段与标签胶囊、导出条目搜索框、数据源绑定页返回按钮、主页来源下拉的底色层次。`VaultEntryForm` 同步目标行经复核不是顶栏/工具栏控件，保留原尺寸并写明理由。
+
 ## 盘点清单
 
 改动前顶栏/工具栏控件存在三套互不相干的高度与圆角：
@@ -17,7 +19,7 @@
 | 来源下拉「全部数据源」 | 44 px 高 / 4 px 圆角 | `SourceFilter.tsx`，`AppButton` 默认 `size="page"` |
 | 布局切换分段控件 | 外框 36 px（28+2×4）/ 8 px，内钮 28 px / 6 px | `ui.tsx` `SegmentedControl` |
 
-另外扫到的同类不一致（本次未改，见「未做/风险」）：`McpPage.tsx` 自带一份分段控件（内钮 26 px、字面量底色），`ExportControls.tsx` 第三个搜索框（38 px），`EntePasskeyHandoff.tsx` 两个按钮内联覆盖成 32 px，`VaultEntryForm.tsx` 同步目标行 40 px / 10 px。
+另外扫到的同类不一致（第一轮未改，本轮已收口，见「补扫轮」）：`McpPage.tsx` 自带一份分段控件（内钮 26 px、字面量底色）与 30 px 标签胶囊、`ExportControls.tsx` 第三个搜索框（38 px）、`EntePasskeyHandoff.tsx` 两个按钮内联覆盖成 32 px、`EnteBindingParts.tsx` 返回按钮（32 px / 10 px）。`VaultEntryForm.tsx` 同步目标行（40 px / 10 px）复核后判定为表单内密集行，保留。
 
 同一行三个控件原本是 40 / 44 / 36 三种高度、12 / 4 / 8 三种圆角，这是 Roye 截图里最刺眼的一处。
 
@@ -88,7 +90,7 @@ Chromium 实测（16 组屏幕/主题组合结果一致）：
 - **同排中心线**：工具行四个控件 `centerY` 完全相等（1280 为 92，390 为 84）；顶栏添加与菜单 `centerY` 相等（1280 为 36，390 为 32）。
 - **零横向溢出**：16 组 `documentElement.scrollWidth - clientWidth` 全部为 `0`。
 - **文字不截断**：390 宽度下搜索占位实测为「搜索」、来源实测为「全部」，`scrollWidth == clientWidth`，`clipped: false`；1280 下占位为全文案「搜索发行方、账号或标签」，同样未截断。
-- **深浅色一致**：控件底色层次同档（浅色搜索框 `#fff`、下拉 `#f5f5f5`、分段外框 `rgba(0,0,0,0.04)`；深色对应 `#212121`、`#2b2b2b`、`rgba(255,255,255,0.12)`），添加按钮保留主色 `rgb(150,16,214)`，仅高度圆角与同排一致。
+- **深浅色一致**：控件底色层次同档（浅色搜索框 `#fff`、下拉 `#f5f5f5`、分段外框 `rgba(0,0,0,0.04)`；深色对应 `#212121`、`#2b2b2b`、`rgba(255,255,255,0.12)`），添加按钮保留主色 `rgb(150,16,214)`，仅高度圆角与同排一致。补扫轮把下拉改成与搜索框同一块底色后，这一行只剩「抬起的搜索框+下拉」与「凹下的分段」两层，见下节实测。
 - **console**：16 组均无页面错误。
 
 ## 硬约束核对
@@ -101,8 +103,71 @@ Chromium 实测（16 组屏幕/主题组合结果一致）：
 
 ## 未做 / 风险
 
-- **未改的子页控件**：`McpPage.tsx` 自带的分段控件（内钮 26 px）与标签胶囊（30 px）、`ExportControls.tsx` 第三个搜索框（38 px）、`EntePasskeyHandoff.tsx` 两处内联 32 px 按钮、`VaultEntryForm.tsx` 同步目标行（40 px / 10 px）、`SourceIconPicker` 图块（66 px / 10 px）、`EnteBindingParts` 返回按钮（32 px / 10 px）。这些不在顶栏/工具栏同一行，改动会牵到表单与卡片内部节奏，按「只统一顶栏与工具栏」的范围留待后续；若要彻底收口，建议下一轮把 `McpPage` 的分段控件替换为共用 `SegmentedControl`。
+- **保留的控件（复核后判定不是顶栏/工具栏）**：`VaultEntryForm.tsx` 同步目标行（40 px / 10 px，仅当绑定了第二个 Ente 源才出现，属于验证码表单内的密集行，旁边是表单自己的 4 px 按钮）、`SourceIconPicker` 图块（66 px / 10 px，是图标选择器不是顶栏控件）。两者都在源码注释里写明了理由。
+- **`McpPage` 的分段控件仍是本页自带实现**，不是转调共用 `SegmentedControl`：共用版用主题键 `fill.faint` 画空段、`background.paper` 画选中段，而这里要的是在本页来源卡片的底色上呈现，并带 `disabled` 态。补扫轮只把几何（外框 40/12、内钮 32/8、`controlInset` 内边距）对齐到同一组令牌，没有迁移组件。要彻底合并，需要先给共用版加一个「空段/选中段底色可覆盖」的入口。
 - **`AuthLayout` 仍是第二套外壳**（扩展与 `/auth`），搜索框保留了自己的 Cmd/Ctrl-K 快捷键与清除按钮实现，只对齐了令牌；未合并成同一个组件以免动到快捷键行为。
 - **短标签取舍**：汇总项一律显示「全部」而不是仅在窄屏缩短，因为 390 下按钮仅有 78 px，任何全名都会截断。菜单内仍是全名，`aria-label` 与 `title` 也仍是全文案，读屏不受影响。
 - 生产构建所需的 wasm 与 `apps/worker` 依赖已在本地构建/安装，`rust/target` 与 Playwright 自下载浏览器均未保留（磁盘仅余约 0.8 GB），复验时需重建。
 - 未合并集成支、未打 deploy 标签、未部署，按简报交由协调员独立复验。
+
+## 补扫轮
+
+上一轮「未做」里的同类控件本轮收口。原则不变：只改视觉几何与底色层次，功能逻辑、授权、同步/MCP/WebDAV 逻辑零改动。
+
+### 改动文件（补扫轮）
+
+- `web/apps/auth/src/components/auth-workers/EnteBindingParts.tsx`：`EnteBindingNotice` 行上的返回按钮由手写 `FocusVisibleButton`（32 px / 10 px、14 px 图标、字面量透明底色）改为 `AppButton size="bar"`（40 px / 12 px、18 px 图标、40 px 最小点击区）。
+- `web/apps/auth/src/components/auth-workers/McpPage.tsx`：`SourceModeChoice` 分段控件外框改 `controlInset` 内边距 + `controlRadius`（12 px），内钮改 `controlHeight - controlInset*2`（32 px）+ `controlInnerRadius`（8 px）；`TagToggle` 标签胶囊高度由 30 px 改为与内钮同为 32 px（形状仍是胶囊 999 px，与分段同排时上下边对齐）。
+- `web/apps/auth/src/components/auth-workers/ExportControls.tsx`：`EntrySelectionList` 的搜索框由自带 `TextField`（`minHeight: 38`、`fill.faint` 底色、字号 `mini`）改为共用 `SearchField`（40 px / 12 px、同档底色与图标尺寸）；删掉随之无用的 `searchFieldSx` 与 `Search01Icon` 引用。
+- `web/apps/auth/src/components/auth-workers/SourceFilter.tsx`：触发按钮补上与搜索框同一档的底色与 1 px 边框（`islandSurfaceLight` / `controlDark`）。改动前它坐在 `AppButton` 的 `secondary.main` 上：深色是一块浅灰填充，浅色下底色比页面还浅，屏幕上就只剩文字，所以 `vault-1280-light` 里「全部」下拉看着像没有底色。现在搜索框与下拉是同一层「抬起」表面，分段控件是唯一「凹下」的一层。
+- `web/apps/auth/src/components/auth-workers/EntePasskeyHandoff.tsx`：底部两个内联覆盖成 `height: 32` 的按钮改 `size="bar"`（40 px / 12 px），`px: 1` 的紧致横向内边距保留（390 下要放下两个按钮）。
+- `web/apps/auth/src/components/auth-workers/VaultEntryForm.tsx`：不动尺寸，只在 `SyncTargetsField` 注释里写明为什么保留 40/10。
+- `web/apps/auth/src/components/auth-workers/ui.tsx`：两处共用层的修正，见下。
+
+### 补扫轮发现的两个共用层缺陷
+
+1. **`AppButton` 不认主题回调形式的 `sx`。** 它把调用方的 `sx` 直接展开进自己的样式对象，传函数时被序列化成空，于是下拉的底色/边框整段丢失（实测仍是 `secondary.main` 的 `rgb(245,245,245)`、边框 0 px）。改成先判类型再套用，这也让 `Style` 类型可以接受 `(theme) => …`。
+2. **`SearchField` 用固定 `height` 在非行内上下文会被压扁。** 导出页单独放一个搜索框时实测只有 31.125 px（`flex: 1` 在块级父容器里不成立，盒子退化成输入框的行高）。改为 `minHeight: controlHeight`，主页工具行里因为父容器是行向 flex，实测仍是 40 px。
+
+### 补扫轮验证
+
+- **两包 tsc**：`npx tsc --noEmit -p apps/auth/tsconfig.json` 零错误；`apps/worker` `npx tsc --noEmit` 零错误。
+- **Auth Vitest**：`28` 个文件、`206` 项，`205` 通过，`1` 失败——同一项 `tests/extension-cache.test.ts:135`。本轮单跑该文件仍是 `1 failed | 8 passed`，断言与上一轮记录的基线完全一致（`issuer` 期望 `updated` 实际 `saved`），复现方式同上节，与本次改动无关。
+- **Worker Vitest**：`7` 个文件、`114` 项全部通过。
+- **生产构建**：不带 demo 标志跑 `npm run build:auth`，`✓ Compiled successfully`，37 个静态页面导出完成。截图用的那份以 `NEXT_PUBLIC_VAULT_DEMO=1` 另建并另起本地静态服务，未连任何真实账号，导出的 `out/` 已删。
+- **prettier**：本轮改动的 7 个文件里，`ui.tsx`、`SourceFilter.tsx`、`EnteBindingParts.tsx`、`VaultEntryForm.tsx` 格式通过；`McpPage.tsx`、`ExportControls.tsx`、`EntePasskeyHandoff.tsx` 在改动前就不通过（先把它们 stash 回 HEAD 单跑 `prettier --check` 复现过），属既有状态，未整文件重排以免把无关行卷进 diff。
+
+### 补扫轮截图与实测
+
+新增 20 张 PNG（1280×900 与 390×844 × 深浅色 × 5 个场景），原始数据 `toolbar-shots/measure-round2.json`，脚本 `toolbar-shots/measure-round2.cjs`。
+
+- `toolbar-shots/mcp-{1280,390}-{light,dark}.png`：MCP 凭据新建表单（三段模式 + 标签胶囊）
+- `toolbar-shots/export-{1280,390}-{light,dark}.png`：「选择验证码」范围下的条目搜索框
+- `toolbar-shots/ente-binding-{1280,390}-{light,dark}.png`：数据源绑定页返回按钮
+- `toolbar-shots/vault-{1280,390}-{light,dark}.png`：主页工具行（已按新底色重截，覆盖上一轮同名文件）
+- `toolbar-shots/vault-source-menu-{1280,390}-{light,dark}.png`：主页来源下拉展开
+
+Chromium 实测（每组屏幕/主题结果一致）：
+
+| 控件 | 高 | 圆角 | 宽度 | 备注 |
+| --- | --- | --- | --- | --- |
+| MCP 模式分段外框 | 40 px | 12 px | 162 px | 每页 3 组，数值相同 |
+| MCP 模式分段内钮 | 32 px | 8 px | 44 / 58 px | 内外圆角同心 |
+| MCP 标签胶囊 | 32 px | 999 px（胶囊） | 随标签 | 与内钮同高 |
+| 导出条目搜索框 | 40 px | 12 px | 满宽 | 占位「Search codes」未截断 |
+| 绑定页返回按钮 | 40 px | 12 px | 84 px | 图标与文案都在 40 px 内 |
+| 主页搜索框 | 40 px | 12 px | 902 / 188 px | 与上一轮一致 |
+| 主页来源下拉 | 40 px | 12 px | 78 px | 底色改为与搜索框同档 |
+
+- **底色层次**：浅色搜索框与下拉同为 `rgb(255,255,255)`，深色同为 `rgb(33,33,33)`，`sameSurface` 在 8 组里全部为 `true`；分段外框仍是 `rgba(0,0,0,0.04)` / `rgba(255,255,255,0.12)`。下拉的 1 px 边框在高亮/聚焦时才上色，静止时与搜索框一致。
+- **同排中心线**：主页工具行三个控件 `centerY` 仍完全相等（1280 为 92，390 为 84）。
+- **零横向溢出**：20 组 `documentElement.scrollWidth - clientWidth` 全部为 `0`。
+- **文字不截断**：来源下拉 390 下仍是「全部」，`scrollWidth == clientWidth`；导出搜索占位 `clipped: false`。
+- **console**：20 组均无页面错误。
+
+### 硬约束核对（补扫轮）
+
+- 功能逻辑零改动：MCP 的授权开关、grant 结构、`disabled` 判定、导出选择集合、passkey 轮询与反馈都只跟着样式走，没有改一行逻辑与文案。
+- 设置页图标、右上三项菜单、标签 20 px 均未触碰。
+- 未登录真实账号，全部为合成 demo 数据；MCP 与导出页面用的是仓库自带的 `mcp-settings-demo` / `export-demo` 夹具。
+- 未合并、未打标签、未部署。

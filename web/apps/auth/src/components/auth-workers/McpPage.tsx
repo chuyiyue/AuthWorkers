@@ -35,6 +35,12 @@ import {
 import log from "ente-base/log";
 import { t } from "i18next";
 import React, { useCallback, useEffect, useState } from "react";
+import {
+    controlHeight,
+    controlInnerRadius,
+    controlInset,
+    controlRadius,
+} from "../auth-layout-styles";
 import { fontSize } from "./design";
 import {
     AppButton,
@@ -765,7 +771,9 @@ const TagToggle: React.FC<{
             gap: 0.5,
             pl: 0.5,
             pr: 1,
-            height: 30,
+            // The same height as the mode segment beside it: a tag pill and a
+            // segment are both toolbar controls, so they cannot be 30 and 26.
+            height: controlHeight - controlInset * 2,
             borderRadius: "999px",
             cursor: "pointer",
             border: "1px solid",
@@ -792,6 +800,13 @@ const TagToggle: React.FC<{
  * Off / all / by tag. A segmented control of our own rather than the shared one,
  * because "off" is not a value of the grant but the absence of it, and the three
  * labels have to stay readable on a phone.
+ *
+ * It is drawn at the toolbar scale: the same `controlInset` padding, the same
+ * `controlRadius`/`controlInnerRadius` pair and the same 32 px segment as the
+ * shared `SegmentedControl`, so a row of these reads as the same control. Only
+ * the fill differs — the shared one paints an empty segment with a theme key,
+ * and this one needs a light/dark pair that keeps the selected segment on the
+ * source card's own surface.
  */
 const SourceModeChoice: React.FC<{
     value: "off" | "all" | "tags";
@@ -811,8 +826,8 @@ const SourceModeChoice: React.FC<{
             sx={(theme) => ({
                 flexShrink: 0,
                 gap: 0.5,
-                p: 0.5,
-                borderRadius: 1,
+                p: `${controlInset}px`,
+                borderRadius: controlRadius,
                 backgroundColor: "rgba(0, 0, 0, 0.05)",
                 ...theme.applyStyles("dark", { backgroundColor: "rgba(255, 255, 255, 0.07)" }),
             })}
@@ -830,8 +845,8 @@ const SourceModeChoice: React.FC<{
                         onClick={() => onChange(option.value)}
                         sx={(theme) => ({
                             border: 0,
-                            borderRadius: "6px",
-                            height: 26,
+                            borderRadius: controlInnerRadius,
+                            height: controlHeight - controlInset * 2,
                             px: 1,
                             font: "inherit",
                             fontSize: fontSize.caption,

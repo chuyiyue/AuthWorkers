@@ -77,9 +77,11 @@ type IconType = typeof ArrowLeft01Icon;
 /**
  * What a component here accepts as extra style. The components take their base
  * style from `design.ts` and merge the caller's object on top, so a screen can
- * nudge spacing without carrying a whole style of its own.
+ * nudge spacing without carrying a whole style of its own. A theme callback is
+ * allowed as well, for a caller whose override depends on the colour scheme.
  */
-type Style = Record<string, unknown>;
+type Style =
+    Record<string, unknown> | ((theme: Theme) => Record<string, unknown>);
 
 // ---------------------------------------------------------------- page frame
 
@@ -323,7 +325,11 @@ export const SearchField: React.FC<SearchFieldProps> = ({
             sx={(theme) => ({
                 ...(grow ? { flex: 1 } : { width: { xs: "100%", sm: 488 } }),
                 minWidth: 0,
-                height: controlHeight,
+                // `minHeight`, not `height`: the input is not a flex item that
+                // can be measured ahead of layout, so a fixed height let it
+                // collapse the box to its own line box wherever a caller drew
+                // the field outside its usual row.
+                minHeight: controlHeight,
                 boxSizing: "border-box",
                 pl: controlPaddingX,
                 pr: 0.5,
@@ -1015,6 +1021,10 @@ export const AppButton: React.FC<AppButtonProps> = ({
 }) => {
     const style = buttonSx(tone, size);
     const iconSize = buttonSizeSx[size].iconSize;
+    // The override is merged here rather than spread into the style object:
+    // spreading a theme callback would serialise the function itself, so a
+    // caller that needs the colour scheme would silently lose every property.
+    const override = typeof sx == "function" ? sx : () => sx;
     return (
         <FocusVisibleButton
             {...props}
@@ -1027,7 +1037,7 @@ export const AppButton: React.FC<AppButtonProps> = ({
                 ...style(theme),
                 position: "relative",
                 ...(iconOnly && { width: buttonSizeSx[size].minHeight, px: 0 }),
-                ...sx,
+                ...override(theme),
             })}
         >
             <Box
