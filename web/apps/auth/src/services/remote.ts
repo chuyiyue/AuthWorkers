@@ -124,6 +124,7 @@ const RemoteAuthenticatorEntityChange = z.object({
     encryptedData: z.string().nullable(),
     header: z.string().nullable(),
     isDeleted: z.boolean(),
+    createdAt: z.number().nullable().optional(),
     updatedAt: z.number(),
 });
 

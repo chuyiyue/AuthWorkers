@@ -14,7 +14,7 @@ export interface SyncRow {
 
 /** Ente diff updatedAt in epoch microseconds, used as an opaque version. */
 export type EnteRecord = { id: string; version: number } & (
-    { uri: string; deleted?: false } | { deleted: true }
+    { uri: string; deleted?: false; createdAt?: number } | { deleted: true }
 );
 
 export type EnteMutation =

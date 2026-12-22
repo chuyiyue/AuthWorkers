@@ -1,5 +1,6 @@
 import { isHTTP401Error } from "ente-base/http";
 import { createVaultEnteSync } from "../sync/ente";
+import { readEnteAccount } from "../sync/ente-read";
 import {
     syncHistoryFromRestoration,
     type SyncHistoryRecordInput,
@@ -162,6 +163,24 @@ export function createEnteSessionStore(
                 recordRestoreFailure(id, trigger, result);
                 return result;
             }),
+        readHealth: async (id: string) => {
+            const verify = () => {
+                signal.throwIfAborted();
+                check(id);
+            };
+            verify();
+            const { box, enabled } = await vaultApi.getEnteSession(id);
+            verify();
+            if (!enabled || !box) return "unbound" as const;
+            const binding = await decryptEnteBinding(box, vaultId, id, key);
+            verify();
+            if (
+                binding.expiresAt !== undefined &&
+                binding.expiresAt <= Date.now()
+            )
+                return "expired" as const;
+            return readEnteAccount(binding, signal, verify);
+        },
         state: (id: string) => states.get(id),
         engine: (id: string) => engines.get(id)?.engine,
         save: (id: string, binding: EnteBinding) =>
