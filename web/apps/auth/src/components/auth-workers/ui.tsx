@@ -751,7 +751,7 @@ export const Chip: React.FC<{
  *
  * The row shares its width with the issuer name, the source marks and the two
  * icon buttons, so the tags may not take a line of their own and may not push
- * anything off the card: it draws `visibleTagLabels` and counts the rest. The
+ * anything off the card: it draws `shownTags` and counts the rest. The
  * full list stays in the row's own description, and in the editor, which is
  * where tags are actually changed.
  */
@@ -765,7 +765,7 @@ export const Tags: React.FC<{ tags: string[]; max?: number }> = ({
         <Stack
             component="span"
             direction="row"
-            title={tags.map((tag) => `#${tag}`).join(" ")}
+            title={tags.join(" ")}
             sx={{
                 gap: 0.5,
                 alignItems: "center",
@@ -774,7 +774,7 @@ export const Tags: React.FC<{ tags: string[]; max?: number }> = ({
             }}
         >
             {shown.map((tag) => (
-                <Chip key={tag} tone="neutral" label={`#${tag}`} />
+                <Chip key={tag} tone="neutral" label={tag} />
             ))}
             {hidden > 0 && (
                 <Typography
