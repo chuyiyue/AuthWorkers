@@ -35,15 +35,24 @@ export const enteAuthLogoSrc = "/images/app-icons/ente-auth-default.png";
 /**
  * Source mark at list size. KV uses the app's own glyph, Ente uses its launcher
  * icon; `markSrc` replaces either with a chosen project logo.
+ *
+ * The mark is always drawn in the source's own colours. `active` used to mean
+ * the opposite of what every caller meant by it: `true` — the default, passed by
+ * every list, filter and form — painted the mark at 45% opacity under
+ * `grayscale(1)`, which is why the Ente purple `e` and the onme `O` came out
+ * grey on the cards, the data-source page and the filter. Nothing greys a mark
+ * any more: a source that is not available says so in words beside the row
+ * (`SourceFilter` passes `disabledReason`), which reads where a greyed tile did
+ * not. The flag stays for callers and no longer changes the colour.
  */
 export const DataSourceIcon: React.FC<{
     source: DataSourceID;
-    /** Marks a source whose data is present, dimming one that is not bound. */
+    /** Whether the source is available; no longer changes the mark's colour. */
     active?: boolean;
     size?: "list" | "inline";
     /** Chosen logo for this source; drawn as a plain tile, background included. */
     markSrc?: string;
-}> = ({ source, active = true, size = "list", markSrc }) => {
+}> = ({ source, size = "list", markSrc }) => {
     const dimension = size == "list" ? 36 : 20;
     const [failed, setFailed] = useState(false);
 
@@ -68,8 +77,6 @@ export const DataSourceIcon: React.FC<{
                     height: dimension,
                     flexShrink: 0,
                     borderRadius: `${radius}px`,
-                    opacity: active ? 1 : 0.45,
-                    filter: active ? "none" : "grayscale(1)",
                 }}
             />
         );
@@ -93,8 +100,6 @@ export const DataSourceIcon: React.FC<{
                     // The file is a full-bleed square logo; the corner radius is
                     // the only thing this app adds, so it stays crisp at 40 or 20.
                     borderRadius: `${radius}px`,
-                    opacity: active ? 1 : 0.45,
-                    filter: active ? "none" : "grayscale(1)",
                 }}
             />
         );
@@ -114,7 +119,7 @@ export const DataSourceIcon: React.FC<{
                 // Same rule as the issuer tiles: a mark always sits on its own
                 // backing, never on whatever surface it happens to be drawn on,
                 // so a glyph-only source does not read as an empty box.
-                color: active ? "accent.main" : "text.faint",
+                color: "accent.main",
                 backgroundColor: tileBacking,
                 boxShadow: tileRing,
                 ...theme.applyStyles("dark", {

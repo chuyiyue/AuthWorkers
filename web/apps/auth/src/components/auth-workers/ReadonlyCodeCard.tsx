@@ -22,6 +22,7 @@ import {
 import type { ReadonlyEntryView } from "./contract";
 import { ReadonlyBadge } from "./DataSourcePieces";
 import { IssuerIcon } from "./IssuerIcon";
+import { Tags } from "./ui";
 
 /**
  * Read-only counterpart of upstream's `CodeCard`. It keeps the card surface,
@@ -150,17 +151,31 @@ export const ReadonlyCodeCard: React.FC<ReadonlyCodeCardProps> = ({
             <Stack sx={{ width: "100%", pt: 2.25, pb: 2.25, px: 2.5 }}>
                 <Stack direction="row" sx={{ gap: 1.5, alignItems: "center" }}>
                     <Stack sx={{ flex: 1, minWidth: 0 }}>
-                        <Typography
-                            noWrap
+                        <Stack
+                            direction="row"
                             sx={{
-                                fontSize: 16,
-                                fontWeight: 600,
-                                lineHeight: "22px",
-                                letterSpacing: "-0.011em",
+                                gap: 0.75,
+                                alignItems: "center",
+                                minWidth: 0,
                             }}
                         >
-                            {code.issuer.trim()}
-                        </Typography>
+                            <Typography
+                                noWrap
+                                sx={{
+                                    fontSize: 16,
+                                    fontWeight: 600,
+                                    lineHeight: "22px",
+                                    letterSpacing: "-0.011em",
+                                    minWidth: 0,
+                                    flexShrink: 1,
+                                }}
+                            >
+                                {code.issuer.trim()}
+                            </Typography>
+                            {!!tags.length && (
+                                <Tags tags={tags} />
+                            )}
+                        </Stack>
                         <Typography
                             noWrap
                             sx={{
@@ -265,9 +280,6 @@ export const ReadonlyCodeCard: React.FC<ReadonlyCodeCardProps> = ({
                     }}
                 >
                     <ReadonlyBadge />
-                    {tags.map((tag) => (
-                        <TagChip key={tag} label={tag} />
-                    ))}
                 </Stack>
             </Stack>
             <Snackbar
@@ -278,27 +290,6 @@ export const ReadonlyCodeCard: React.FC<ReadonlyCodeCardProps> = ({
         </ButtonBase>
     );
 };
-
-const TagChip: React.FC<{ label: string }> = ({ label }) => (
-    <Box
-        component="span"
-        sx={(theme) => ({
-            px: 0.75,
-            py: 0.25,
-            borderRadius: "6px",
-            fontSize: 11,
-            fontWeight: 600,
-            lineHeight: "16px",
-            color: "text.muted",
-            backgroundColor: islandControlLight,
-            ...theme.applyStyles("dark", {
-                backgroundColor: islandControlDark,
-            }),
-        })}
-    >
-        {label}
-    </Box>
-);
 
 const cardSurfaceSx =
     (isPinned: boolean, isClickable: boolean): SxProps<Theme> =>

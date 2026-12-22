@@ -171,6 +171,30 @@ export const codeLayouts = {
 /** What one layout calls for. */
 export type CodeLayout = keyof typeof codeLayouts;
 
+/**
+ * How many tags a code card's title row lists before it counts the rest.
+ *
+ * Tags sit on the issuer's line so a card does not grow a chip row of its own.
+ * That line is shared with the name, the source marks and two icon buttons, and
+ * a tag never wraps or pushes the row past the card's edge, so the row shows a
+ * fixed few and says `+n` for the rest. The compact row has half the room and
+ * passes `1`; the read-only card, which has no buttons on the line, uses the
+ * default.
+ */
+export const visibleTagCount = 2;
+
+/** The compact row shares its line with the code and both buttons, so it
+ * lists one tag and counts from there. */
+export const rowVisibleTagCount = 1;
+
+/** The tags a title row actually draws. */
+export const shownTags = (tags: string[], max = visibleTagCount): string[] =>
+    tags.slice(0, max);
+
+/** How many tags the row folded into its `+n` counter. */
+export const hiddenTagCount = (tags: string[], max = visibleTagCount): number =>
+    Math.max(0, tags.length - max);
+
 /** Ground + width for a screen. */
 export const pageGroundSx = (theme: Theme) => ({
     minHeight: "100svh",
