@@ -258,7 +258,9 @@ export function refreshSettings() {
     });
 }
 
-export function saveSettings(patch: Partial<UiSettings>) {
+export function saveSettings(
+    patch: Partial<UiSettings> | ((current: UiSettings) => Partial<UiSettings> | undefined),
+) {
     const vault = active;
     if (!vault) return Promise.reject(new Error("The vault is not open yet"));
     const run = async () => {
@@ -270,9 +272,14 @@ export function saveSettings(patch: Partial<UiSettings>) {
                 vault.key,
             );
             assertActive(vault);
+            const delta = typeof patch === "function" ? patch(settings) : patch;
+            if (!delta) {
+                vault.settings = { revision, value: settings };
+                return { ...settings };
+            }
             const next = normalizeSettings({
                 ...settings,
-                ...patch,
+                ...delta,
                 updatedAt: Date.now(),
             });
             const box = await encryptSettings(next, vault.vaultId, vault.key);

@@ -434,7 +434,7 @@ export const installVaultDemo = async (
         await import("@/services/auth-workers/vault/ui-settings");
     const { encryptSyncHistory } =
         await import("@/services/auth-workers/sync/history");
-    const settingsBox = await encryptSettings(
+    let settingsBox = await encryptSettings(
         { ...demoUiSettings(cardLayout), updatedAt: t0 },
         built.envelope.vaultId,
         masterKey,
@@ -665,9 +665,14 @@ export const installVaultDemo = async (
             return json({ entry: { id: body.id, revision: 1 } });
         }
 
-                if (path.endsWith("/api/v1/vault/settings")) {
+        if (path.endsWith("/api/v1/vault/settings")) {
             if (method !== "PUT")
                 return json({ box: settingsBox, revision: settingsRevision });
+            const { baseRevision, ...box } = JSON.parse(String(init?.body)) as
+                CipherBox & { baseRevision: number };
+            if (baseRevision !== settingsRevision)
+                return json({ code: "SETTINGS_CONFLICT" }, 409);
+            settingsBox = box;
             settingsRevision += 1;
             return json({ revision: settingsRevision });
         }

@@ -1,3 +1,4 @@
+import { webDavCollectionUrl, type WebDavTarget } from "../export/webdav";
 import { openXChaCha, sealXChaCha } from "ente-base/crypto/xchacha";
 import type { CipherBox } from "./types";
 
@@ -14,6 +15,7 @@ import type { CipherBox } from "./types";
  * to store the box and to reject a stale write.
  */
 export interface UiSettings {
+    webDav?: WebDavSettings;
     /** Locale the user picked, e.g. `zh-CN`. Absent means "follow the browser". */
     locale?: string;
     /**
@@ -31,6 +33,63 @@ export interface UiSettings {
     /** When the last settings write happened, for debugging and screenshots. */
     updatedAt?: number;
 }
+
+export interface WebDavResult {
+    at: number;
+    ok: boolean;
+}
+
+export interface WebDavSettings extends WebDavTarget {
+    upload?: WebDavResult;
+    download?: WebDavResult;
+}
+
+const normalizeWebDavResult = (raw: unknown): WebDavResult | undefined => {
+    if (typeof raw !== "object" || raw === null) return;
+    const { at, ok } = raw as Partial<WebDavResult>;
+    if (
+        typeof at === "number" &&
+        Number.isSafeInteger(at) &&
+        at > 0 &&
+        at <= 8.64e15 &&
+        typeof ok === "boolean"
+    ) {
+        return { at, ok };
+    }
+    return undefined;
+};
+
+export const normalizeWebDavSettings = (
+    raw: unknown,
+): WebDavSettings | undefined => {
+    if (typeof raw !== "object" || raw === null) return;
+    const { url, username, password, upload, download } = raw as Record<
+        string,
+        unknown
+    >;
+    const cleanUrl = trimmed(url, 2048);
+    const cleanUsername = trimmed(username, 256);
+    const cleanPassword = trimmed(password, 1024);
+    if (
+        !cleanUrl ||
+        !cleanUsername ||
+        !cleanPassword ||
+        cleanUsername.includes(":")
+    )
+        return;
+    try {
+        webDavCollectionUrl(cleanUrl);
+    } catch {
+        return;
+    }
+    return {
+        url: cleanUrl,
+        username: cleanUsername,
+        password: cleanPassword,
+        upload: normalizeWebDavResult(upload),
+        download: normalizeWebDavResult(download),
+    };
+};
 
 /**
  * The two ways the code list can be drawn: a multi-column grid, and the same
@@ -86,10 +145,13 @@ const trimmed = (value: unknown, max: number): string | undefined =>
  * travel between versions, and an unknown key must not brick the unlock.
  */
 export function normalizeSettings(raw: unknown): UiSettings {
-    if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return {};
-    const { locale, cardLayout, sourceLabels, sourceIcons, updatedAt } =
+    if (typeof raw !== "object" || raw === null || Array.isArray(raw))
+        return {};
+    const { locale, cardLayout, sourceLabels, sourceIcons, updatedAt, webDav } =
         raw as Record<string, unknown>;
     const settings: UiSettings = {};
+    const target = normalizeWebDavSettings(webDav);
+    if (target) settings.webDav = target;
     const picked = trimmed(locale, limits.locale);
     if (picked) settings.locale = picked;
     const layout = normalizeCardLayout(cardLayout);

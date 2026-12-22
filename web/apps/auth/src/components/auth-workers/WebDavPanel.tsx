@@ -1,6 +1,26 @@
-import { Box, Stack, TextField, Typography } from "@mui/material";
+import {
+    Chip,
+    Dialog,
+    DialogActions,
+    DialogContent,
+    DialogTitle,
+    Divider,
+    Stack,
+    TextField,
+    Typography,
+} from "@mui/material";
 import { t } from "i18next";
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
+import { webDavCollectionUrl } from "../../services/auth-workers/export/webdav";
+import {
+    refreshUiSettings,
+    saveUiSettings,
+} from "../../services/auth-workers/vault/ui-session";
+import {
+    normalizeWebDavSettings,
+    type WebDavResult,
+    type WebDavSettings,
+} from "../../services/auth-workers/vault/ui-settings";
 import type {
     ExportEntry,
     ExportFile,
@@ -12,7 +32,6 @@ import {
     localSourceId,
     previewRestore,
     uploadWebDavBackup,
-    type WebDavTarget,
 } from "../../services/auth-workers/export/types";
 import {
     ActionButton,
@@ -28,7 +47,7 @@ import {
     needsPassword,
     scopedFormat,
 } from "./export-formats";
-import { Card, SectionHeader } from "./ui";
+import { AppButton, Card, SectionHeader } from "./ui";
 import type { ExportDraft } from "./useExportAction";
 
 /**
@@ -46,6 +65,7 @@ import type { ExportDraft } from "./useExportAction";
  */
 export const WebDavPanel: React.FC<{
     entries: readonly ExportEntry[];
+    vaultReady: boolean;
     draft: ExportDraft;
     lastFile: ExportFile | undefined;
     /**
@@ -56,20 +76,68 @@ export const WebDavPanel: React.FC<{
     blockedReason?: string;
     /** Runs after a successful upload, so the page can re-read the sources. */
     onUploaded?: () => void;
-}> = ({ entries, draft, lastFile, blockedReason, onUploaded }) => {
-    const [url, setUrl] = useState(folderWebDavUrl);
-    const [username, setUsername] = useState("");
-    const [password, setPassword] = useState("");
-    const [filename, setFilename] = useState(
-        () => `auth-workers-webdav-${backupFilenameSuffix()}.authbackup`,
+}> = ({ entries, draft, lastFile, blockedReason, onUploaded, vaultReady }) => {
+    const [target, setTarget] = useState<WebDavSettings>();
+    const [loadState, setLoadState] = useState<"loading" | "ready" | "failed">(
+        "loading",
     );
+    const [dialog, setDialog] = useState<"edit" | "download" | "upload">();
     const [uploadStatus, setUploadStatus] = useState<ActionStatus>({
         state: "idle",
     });
     const [downloadStatus, setDownloadStatus] = useState<ActionStatus>({
         state: "idle",
     });
-    const [restorePassword, setRestorePassword] = useState("");
+    const [resultSaveFailed, setResultSaveFailed] = useState(false);
+
+    const load = useCallback(async () => {
+        setLoadState("loading");
+        try {
+            setTarget((await refreshUiSettings()).webDav);
+            setLoadState("ready");
+        } catch {
+            setLoadState("failed");
+        }
+    }, []);
+
+    useEffect(() => {
+        if (vaultReady) void load();
+    }, [load, vaultReady]);
+
+    const record = useCallback(
+        async (
+            operation: "upload" | "download",
+            status: Extract<ActionStatus, { state: "success" | "failed" }>,
+        ) => {
+            const setStatus =
+                operation === "upload" ? setUploadStatus : setDownloadStatus;
+            const result = { at: Date.now(), ok: status.state === "success" };
+            setResultSaveFailed(false);
+            try {
+                const saved = await saveUiSettings(({ webDav: current }) => {
+                    if (
+                        !target ||
+                        !current ||
+                        current.url !== target.url ||
+                        current.username !== target.username ||
+                        current.password !== target.password ||
+                        (current[operation]?.at ?? 0) > result.at
+                    )
+                        return;
+                    return { webDav: { ...current, [operation]: result } };
+                });
+                setTarget(saved.webDav);
+            } catch {
+                setResultSaveFailed(true);
+                setTarget(
+                    (current) => current && { ...current, [operation]: result },
+                );
+            } finally {
+                setStatus(status);
+            }
+        },
+        [target],
+    );
 
     /**
      * Why an upload would have to build its own file and cannot: the same
@@ -77,12 +145,6 @@ export const WebDavPanel: React.FC<{
      * itself (it has its own target fields).
      */
     const blockedExportReason = () => {
-        if (needsPassword(draft.format)) {
-            if (!draft.password || draft.password !== draft.repeat)
-                return draft.password
-                    ? t("aw_backup_password_mismatch")
-                    : t("aw_export_password_needed");
-        }
         if (isPlaintextFormat(draft.format) && !draft.acknowledgePlaintext)
             return t("aw_export_confirm_needed");
         if (
@@ -93,16 +155,9 @@ export const WebDavPanel: React.FC<{
         return undefined;
     };
 
-    const target = useMemo<WebDavTarget | undefined>(
-        () =>
-            url.trim() && username && password
-                ? { url: url.trim(), username, password }
-                : undefined,
-        [url, username, password],
-    );
-
-    const upload = useCallback(() => {
+    const upload = (backupPassword: string) => {
         if (!target) return;
+        setDialog(undefined);
         setUploadStatus({ state: "working" });
         void (async () => {
             try {
@@ -116,7 +171,7 @@ export const WebDavPanel: React.FC<{
                     (await createScopedBackup(
                         entries,
                         scopeOf(entries),
-                        scopedFormat(draft.format, draft.password, {
+                        scopedFormat(draft.format, backupPassword, {
                             plaintext: draft.acknowledgePlaintext,
                             partitionLoss:
                                 draft.acknowledgePartitionLoss ||
@@ -124,13 +179,13 @@ export const WebDavPanel: React.FC<{
                         }),
                     ));
                 const name = await uploadWebDavBackup(target, file);
-                setUploadStatus({
+                await record("upload", {
                     state: "success",
                     message: t("aw_webdav_upload_success", { filename: name }),
                 });
                 onUploaded?.();
             } catch (error) {
-                setUploadStatus({
+                await record("upload", {
                     state: "failed",
                     message: `${t("aw_webdav_upload_failed")}: ${failureMessage(
                         error,
@@ -139,10 +194,11 @@ export const WebDavPanel: React.FC<{
                 });
             }
         })();
-    }, [draft, entries, lastFile, onUploaded, target]);
+    };
 
-    const fetchAndPreview = useCallback(() => {
+    const fetchAndPreview = (filename: string, restorePassword: string) => {
         if (!target) return;
+        setDialog(undefined);
         setDownloadStatus({ state: "working" });
         void (async () => {
             try {
@@ -153,7 +209,7 @@ export const WebDavPanel: React.FC<{
                 const plan = await previewRestore(content, entries, {
                     password: restorePassword || undefined,
                 });
-                setDownloadStatus({
+                await record("download", {
                     state: "success",
                     message: `${t("aw_webdav_download_success", {
                         filename: filename.trim(),
@@ -162,7 +218,7 @@ export const WebDavPanel: React.FC<{
                     )} ${plan.plan.conflicts.length}`,
                 });
             } catch (error) {
-                setDownloadStatus({
+                await record("download", {
                     state: "failed",
                     message: `${t("aw_webdav_download_failed")}: ${failureMessage(
                         error,
@@ -171,170 +227,374 @@ export const WebDavPanel: React.FC<{
                 });
             }
         })();
-    }, [entries, filename, restorePassword, target]);
+    };
+
+    const busy =
+        uploadStatus.state === "working" || downloadStatus.state === "working";
+    const ready = vaultReady && loadState === "ready";
+    const targetBlock =
+        ready && target ? undefined : t("aw_webdav_needs_target");
+    const needsUploadPassword = !lastFile && needsPassword(draft.format);
+    const uploadBlock =
+        targetBlock ??
+        (!entries.length
+            ? t("aw_export_selection_empty")
+            : lastFile
+              ? undefined
+              : ((needsUploadPassword ? undefined : blockedReason) ??
+                blockedExportReason()));
 
     return (
         <Card>
             <Stack sx={{ gap: 1.5 }}>
                 <SectionHeader title={t("aw_webdav_title")} />
-                <Stack sx={{ gap: 1 }}>
-                    <TextField
-                        value={url}
-                        onChange={(e) => setUrl(e.target.value)}
-                        id="webdav-url"
-                        label={t("aw_webdav_url_label")}
-                        placeholder={t("aw_webdav_url_placeholder")}
+                <Stack
+                    direction="row"
+                    sx={{ alignItems: "center", gap: 1, flexWrap: "wrap" }}
+                >
+                    <Chip
                         size="small"
-                        fullWidth
-                        slotProps={{
-                            inputLabel: { shrink: true },
-                            htmlInput: {
-                                spellCheck: false,
-                                autoComplete: "off",
-                            },
-                        }}
-                        sx={fieldSx}
+                        label={t(
+                            loadState === "failed"
+                                ? "aw_webdav_settings_unavailable"
+                                : !ready
+                                  ? "aw_export_loading"
+                                  : target
+                                    ? "aw_webdav_configured"
+                                    : "aw_webdav_unconfigured",
+                        )}
+                        color={ready && target ? "success" : "default"}
                     />
-                    <Stack
-                        direction={{ xs: "column", sm: "row" }}
-                        sx={{ gap: 1 }}
-                    >
-                        <TextField
-                            value={username}
-                            onChange={(e) => setUsername(e.target.value)}
-                            id="webdav-username"
-                            label={t("aw_webdav_username_label")}
-                            size="small"
-                            fullWidth
-                            slotProps={{
-                                inputLabel: { shrink: true },
-                                htmlInput: {
-                                    autoComplete: "username",
-                                    spellCheck: false,
-                                },
+                    {ready && target && (
+                        <Typography
+                            sx={{
+                                typography: "small",
+                                overflowWrap: "anywhere",
+                                minWidth: 0,
                             }}
-                            sx={fieldSx}
+                        >
+                            {webDavCollectionUrl(target.url).origin}
+                        </Typography>
+                    )}
+                    {ready && (
+                        <AppButton
+                            size="row"
+                            label={t(
+                                target ? "aw_webdav_edit" : "aw_webdav_configure",
+                            )}
+                            disabled={busy}
+                            onClick={() => setDialog("edit")}
                         />
-                        <PasswordField
-                            id="webdav-password"
-                            value={password}
-                            onChange={setPassword}
-                            label={t("aw_webdav_password_label")}
-                            autoComplete="off"
+                    )}
+                    {vaultReady && loadState === "failed" && (
+                        <AppButton
+                            size="row"
+                            label={t("aw_retry")}
+                            onClick={() => void load()}
                         />
-                    </Stack>
+                    )}
                 </Stack>
-
-                <Stack sx={{ gap: 1 }}>
-                    <Typography sx={{ typography: "small", fontWeight: "medium" }}>
-                        {t("aw_webdav_upload")}
-                    </Typography>
-                    <Typography
-                        sx={{
-                            typography: "mini",
-                            color: "text.muted",
-                            overflowWrap: "anywhere",
+                <Divider />
+                <TransferResult
+                    label={t("aw_webdav_last_upload")}
+                    result={target?.upload}
+                />
+                <ActionStatusLine status={uploadStatus} />
+                <TransferResult
+                    label={t("aw_webdav_last_download")}
+                    result={target?.download}
+                />
+                <ActionStatusLine status={downloadStatus} />
+                {resultSaveFailed && (
+                    <ActionStatusLine
+                        status={{
+                            state: "failed",
+                            message: t("aw_webdav_save_failed"),
                         }}
-                    >
-                        {lastFile ? lastFile.filename : null}
-                    </Typography>
-                    <Stack
-                        direction="row"
-                        sx={{ gap: 1, alignItems: "center", flexWrap: "wrap" }}
-                    >
-                        <ActionButton
-                            label={t("aw_webdav_upload")}
-                            status={uploadStatus}
-                            onClick={upload}
-                            blockedReason={
-                                !target
-                                    ? t("aw_webdav_needs_target")
-                                    : !entries.length
-                                      ? t("aw_export_selection_empty")
-                                      : !lastFile
-                                        ? (blockedReason ??
-                                          blockedExportReason())
-                                        : undefined
-                            }
-                        />
-                    </Stack>
-                    <ActionStatusLine status={uploadStatus} />
-                </Stack>
-
-                <Box sx={{ height: "1px", backgroundColor: "stroke.faint" }} />
-
-                <Stack sx={{ gap: 1 }}>
-                    <Typography sx={{ typography: "small", fontWeight: "medium" }}>
-                        {t("aw_webdav_download")}
-                    </Typography>
-                    <Stack
-                        direction={{ xs: "column", sm: "row" }}
-                        sx={{ gap: 1 }}
-                    >
-                        <TextField
-                            value={filename}
-                            onChange={(e) => setFilename(e.target.value)}
-                            id="webdav-filename"
-                            label={t("aw_webdav_filename_label")}
-                            size="small"
-                            fullWidth
-                            slotProps={{
-                                inputLabel: { shrink: true },
-                                htmlInput: {
-                                    spellCheck: false,
-                                    autoComplete: "off",
-                                },
-                            }}
-                            sx={fieldSx}
-                        />
-                        <PasswordField
-                            id="webdav-restore-password"
-                            value={restorePassword}
-                            onChange={setRestorePassword}
-                            label={t("aw_restore_password_label")}
-                            autoComplete="off"
-                        />
-                    </Stack>
-                    <Stack
-                        direction="row"
-                        sx={{ gap: 1, alignItems: "center", flexWrap: "wrap" }}
-                    >
-                        <ActionButton
-                            label={t("aw_webdav_download")}
-                            status={downloadStatus}
-                            onClick={fetchAndPreview}
-                            blockedReason={
-                                !target
-                                    ? t("aw_webdav_needs_target")
-                                    : !filename.trim()
-                                      ? t("aw_webdav_filename_label")
-                                      : undefined
-                            }
-                        />
-                    </Stack>
-                    <ActionStatusLine status={downloadStatus} />
+                    />
+                )}
+                <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap" }}>
+                    <ActionButton
+                        label={t("aw_webdav_upload")}
+                        status={uploadStatus}
+                        disabled={busy}
+                        blockedReason={uploadBlock}
+                        onClick={() =>
+                            needsUploadPassword
+                                ? setDialog("upload")
+                                : upload(draft.password)
+                        }
+                    />
+                    <ActionButton
+                        label={t("aw_webdav_download")}
+                        status={downloadStatus}
+                        disabled={busy}
+                        blockedReason={targetBlock}
+                        onClick={() => setDialog("download")}
+                    />
                 </Stack>
             </Stack>
+            {dialog === "edit" && (
+                <TargetDialog
+                    target={target}
+                    onClose={() => setDialog(undefined)}
+                    onSave={(saved) => {
+                        setTarget(saved);
+                        setUploadStatus({ state: "idle" });
+                        setDownloadStatus({ state: "idle" });
+                        setResultSaveFailed(false);
+                        setDialog(undefined);
+                    }}
+                />
+            )}
+            {dialog === "upload" && (
+                <UploadDialog
+                    onClose={() => setDialog(undefined)}
+                    onUpload={upload}
+                />
+            )}
+            {dialog === "download" && (
+                <DownloadDialog
+                    onClose={() => setDialog(undefined)}
+                    onDownload={fetchAndPreview}
+                />
+            )}
         </Card>
     );
 };
 
-/**
- * The core's scope for an exact entry set: a source list cannot express "these
- * nine of twelve codes", so the partition is derived from the entries and the
- * entry list is what actually gets backed up.
- */
+const TransferResult: React.FC<{ label: string; result?: WebDavResult }> = ({
+    label,
+    result,
+}) => (
+    <Stack
+        direction="row"
+        sx={{ alignItems: "center", gap: 1, flexWrap: "wrap" }}
+    >
+        <Typography sx={{ typography: "small" }}>{label}</Typography>
+        {result && (
+            <Typography
+                component="time"
+                dateTime={new Date(result.at).toISOString()}
+                sx={{ typography: "mini", color: "text.muted" }}
+            >
+                {new Date(result.at).toLocaleString()}
+            </Typography>
+        )}
+        <Chip
+            size="small"
+            color={result ? (result.ok ? "success" : "error") : "default"}
+            label={t(
+                result
+                    ? result.ok
+                        ? "aw_webdav_result_ok"
+                        : "aw_webdav_result_failed"
+                    : "aw_webdav_no_result",
+            )}
+        />
+    </Stack>
+);
+
+const TargetDialog: React.FC<{
+    target?: WebDavSettings;
+    onClose: () => void;
+    onSave: (target: WebDavSettings | undefined) => void;
+}> = ({ target, onClose, onSave }) => {
+    const [url, setUrl] = useState(target?.url ?? folderWebDavUrl);
+    const [username, setUsername] = useState(target?.username ?? "");
+    const [password, setPassword] = useState(target?.password ?? "");
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState<string>();
+
+    const save = async () => {
+        const next = normalizeWebDavSettings({
+            url: url.trim(),
+            username,
+            password,
+        });
+        if (!next) {
+            setError(t("aw_webdav_invalid_target"));
+            return;
+        }
+        setSaving(true);
+        setError(undefined);
+        try {
+            const saved = await saveUiSettings(({ webDav: current }) =>
+                current?.url === next.url &&
+                current.username === next.username &&
+                current.password === next.password
+                    ? undefined
+                    : { webDav: next },
+            );
+            onSave(saved.webDav);
+        } catch {
+            setError(t("aw_webdav_save_failed"));
+            setSaving(false);
+        }
+    };
+
+    return (
+        <Dialog
+            open
+            fullWidth
+            maxWidth="xs"
+            onClose={saving ? undefined : onClose}
+            aria-labelledby="webdav-edit-title"
+        >
+            <DialogTitle id="webdav-edit-title">
+                {t("aw_webdav_configure")}
+            </DialogTitle>
+            <DialogContent>
+                <Stack sx={{ gap: 1.5 }}>
+                    <TextField
+                        id="webdav-url"
+                        label={t("aw_webdav_url_label")}
+                        value={url}
+                        onChange={(e) => setUrl(e.target.value)}
+                        fullWidth
+                        slotProps={{
+                            htmlInput: { spellCheck: false, maxLength: 2048 },
+                        }}
+                    />
+                    <TextField
+                        id="webdav-username"
+                        label={t("aw_webdav_username_label")}
+                        value={username}
+                        onChange={(e) => setUsername(e.target.value)}
+                        fullWidth
+                        slotProps={{
+                            htmlInput: {
+                                autoComplete: "username",
+                                spellCheck: false,
+                                maxLength: 256,
+                            },
+                        }}
+                    />
+                    <PasswordField
+                        id="webdav-password"
+                        label={t("aw_webdav_password_label")}
+                        value={password}
+                        onChange={setPassword}
+                    />
+                    {error && (
+                        <ActionStatusLine
+                            status={{ state: "failed", message: error }}
+                        />
+                    )}
+                </Stack>
+            </DialogContent>
+            <DialogActions>
+                <AppButton
+                    label={t("aw_mcp_cancel")}
+                    disabled={saving}
+                    onClick={onClose}
+                />
+                <AppButton
+                    label={t("aw_mcp_save")}
+                    busy={saving}
+                    disabled={!url.trim() || !username || !password}
+                    onClick={() => void save()}
+                />
+            </DialogActions>
+        </Dialog>
+    );
+};
+
+const UploadDialog: React.FC<{
+    onClose: () => void;
+    onUpload: (password: string) => void;
+}> = ({ onClose, onUpload }) => {
+    const [password, setPassword] = useState("");
+    const [repeat, setRepeat] = useState("");
+    return (
+        <Dialog
+            open
+            fullWidth
+            maxWidth="xs"
+            onClose={onClose}
+            aria-labelledby="webdav-upload-title"
+        >
+            <DialogTitle id="webdav-upload-title">
+                {t("aw_webdav_upload")}
+            </DialogTitle>
+            <DialogContent>
+                <Stack sx={{ gap: 1.5 }}>
+                    <PasswordField
+                        id="webdav-backup-password"
+                        label={t("aw_backup_password_label")}
+                        value={password}
+                        onChange={setPassword}
+                    />
+                    <PasswordField
+                        id="webdav-backup-repeat"
+                        label={t("aw_backup_password_repeat_label")}
+                        value={repeat}
+                        onChange={setRepeat}
+                    />
+                </Stack>
+            </DialogContent>
+            <DialogActions>
+                <AppButton label={t("aw_mcp_cancel")} onClick={onClose} />
+                <AppButton
+                    label={t("aw_webdav_upload")}
+                    disabled={!password || password !== repeat}
+                    onClick={() => onUpload(password)}
+                />
+            </DialogActions>
+        </Dialog>
+    );
+};
+
+const DownloadDialog: React.FC<{
+    onClose: () => void;
+    onDownload: (filename: string, password: string) => void;
+}> = ({ onClose, onDownload }) => {
+    const [filename, setFilename] = useState(
+        () => `auth-workers-webdav-${backupFilenameSuffix()}.authbackup`,
+    );
+    const [password, setPassword] = useState("");
+    return (
+        <Dialog
+            open
+            fullWidth
+            maxWidth="xs"
+            onClose={onClose}
+            aria-labelledby="webdav-download-title"
+        >
+            <DialogTitle id="webdav-download-title">
+                {t("aw_webdav_download")}
+            </DialogTitle>
+            <DialogContent>
+                <Stack sx={{ gap: 1.5 }}>
+                    <TextField
+                        id="webdav-filename"
+                        label={t("aw_webdav_filename_label")}
+                        value={filename}
+                        onChange={(e) => setFilename(e.target.value)}
+                        fullWidth
+                        slotProps={{ htmlInput: { spellCheck: false } }}
+                    />
+                    <PasswordField
+                        id="webdav-restore-password"
+                        label={t("aw_restore_password_label")}
+                        value={password}
+                        onChange={setPassword}
+                    />
+                </Stack>
+            </DialogContent>
+            <DialogActions>
+                <AppButton label={t("aw_mcp_cancel")} onClick={onClose} />
+                <AppButton
+                    label={t("aw_webdav_download")}
+                    disabled={!filename.trim()}
+                    onClick={() => onDownload(filename, password)}
+                />
+            </DialogActions>
+        </Dialog>
+    );
+};
+
 const scopeOf = (entries: readonly ExportEntry[]) => ({
     kind: "sources" as const,
     sourceIds: [...new Set(entries.map((e) => e.sourceId ?? localSourceId))],
 });
-
-const fieldSx = {
-    "& .MuiFormHelperText-root": {
-        mx: 0,
-        mt: 0.5,
-        typography: "mini",
-        fontWeight: 500,
-        lineHeight: "16px",
-    },
-};

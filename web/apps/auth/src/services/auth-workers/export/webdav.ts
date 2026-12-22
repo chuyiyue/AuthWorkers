@@ -13,16 +13,10 @@ export const folderWebDavUrl = "https://box.oonn.me/dav";
 const retryable = new Set([408, 500, 502, 503, 504]);
 const maxAttempts = 3;
 
-async function transfer<T>(
-    target: WebDavTarget,
-    filename: string,
-    method: "PUT" | "GET",
-    handle: (response: Response) => Promise<T>,
-    file?: ExportFile,
-): Promise<T> {
+export function webDavCollectionUrl(value: string): URL {
     let url: URL;
     try {
-        url = new URL(target.url);
+        url = new URL(value);
     } catch {
         throw new Error("Enter a valid HTTPS WebDAV collection URL");
     }
@@ -37,6 +31,17 @@ async function transfer<T>(
             "Enter an HTTPS WebDAV collection URL with credentials in separate fields",
         );
     }
+    return url;
+}
+
+async function transfer<T>(
+    target: WebDavTarget,
+    filename: string,
+    method: "PUT" | "GET",
+    handle: (response: Response) => Promise<T>,
+    file?: ExportFile,
+): Promise<T> {
+    const url = webDavCollectionUrl(target.url);
     if (
         !/^[\p{L}\p{N}_. -]{1,240}$/u.test(filename) ||
         filename === "." ||
