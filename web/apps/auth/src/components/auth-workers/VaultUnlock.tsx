@@ -10,6 +10,7 @@ import log from "ente-base/log";
 import { t } from "i18next";
 import React, { useCallback, useState } from "react";
 import { InfoHint } from "./primitives";
+import { VaultRebuildActions } from "./VaultRebuild";
 
 /**
  * The states between signing in and the codes.
@@ -121,13 +122,7 @@ export const VaultPrepareFailed: React.FC<{ onRetry: () => void }> = ({
                 </Typography>
             </Stack>
         </Stack>
-        <FocusVisibleButton
-            color="primary"
-            onClick={onRetry}
-            sx={primaryButtonSx}
-        >
-            {t("aw_retry")}
-        </FocusVisibleButton>
+        <VaultRebuildActions onRetry={onRetry} />
     </Stack>
 );
 
@@ -222,9 +217,7 @@ export const VaultMigration: React.FC<{ onMigrated: () => void }> = ({
                 autoComplete="current-password"
                 disabled={busy}
                 error={!!failure}
-                helperText={
-                    failure ? migrationFailureText(failure) : undefined
-                }
+                helperText={failure ? migrationFailureText(failure) : undefined}
                 slotProps={{ inputLabel: { shrink: true } }}
                 sx={{
                     "& .MuiFormHelperText-root": {
@@ -246,6 +239,7 @@ export const VaultMigration: React.FC<{ onMigrated: () => void }> = ({
                     ? t("aw_vault_migrate_submitting")
                     : t("aw_vault_migrate_submit")}
             </FocusVisibleButton>
+            <VaultRebuildActions />
         </Stack>
     );
 };
@@ -292,5 +286,6 @@ export const VaultUnreadable: React.FC = () => (
                 </Typography>
             </Stack>
         </Stack>
+        <VaultRebuildActions />
     </Stack>
 );

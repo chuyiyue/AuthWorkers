@@ -1,4 +1,3 @@
-import { requestEnteBinding } from "@/services/auth-workers/vault/bind-account";
 import type { VaultStatus } from "@/services/auth-workers/vault/types";
 import {
     sourceModeOf,
@@ -39,6 +38,7 @@ import {
     SyncAnimations,
     SyncStatusBubble,
 } from "./SyncStatusBubble";
+import { VaultRecoveryCard } from "./VaultRebuild";
 
 /**
  * The data source list.
@@ -61,8 +61,9 @@ const DataSourcesPage: React.FC = () => {
     const router = useRouter();
     const [revision, setRevision] = useState(0);
     const [editingVault, setEditingVault] = useState(false);
-    const [status, setStatus] = useState<VaultStatus | undefined>(
-        unlockedStatus,
+    const [status, setStatus] = useState<VaultStatus | undefined>();
+    const [phase, setPhase] = useState<"loading" | "ready" | "recovery">(
+        "loading",
     );
     const [notice, setNotice] = useState<
         { tone: "ok" | "error"; text: string } | undefined
@@ -73,8 +74,10 @@ const DataSourcesPage: React.FC = () => {
     useEffect(() => {
         if (state.status !== "signed-in") return;
         let alive = true;
-        void ensureVaultReady()
-            .then(async (prepared) => {
+        void (async () => {
+            try {
+                const prepared = await ensureVaultReady();
+                if (!alive) return;
                 // A vault that predates the change needs its one-time password
                 // prompt, which belongs on the vault screen. Sending the reader
                 // there is the only correct answer here.
@@ -83,18 +86,25 @@ const DataSourcesPage: React.FC = () => {
                     return;
                 }
                 if (prepared.status !== "ok") {
-                    if (alive) setStatus(undefined);
+                    setStatus(undefined);
+                    setPhase("recovery");
                     return;
                 }
                 const next = await getVaultStatus().catch(() => undefined);
-                if (alive)
-                    setStatus(
-                        next?.initialized ? next : unlockedStatus(),
-                    );
-            })
-            .catch(() => {
-                if (alive) setStatus(unlockedStatus());
-            });
+                if (!alive) return;
+                setStatus(
+                    next?.initialized && !next.damaged
+                        ? next
+                        : unlockedStatus(),
+                );
+                setPhase("ready");
+            } catch (e) {
+                log.error("Failed to prepare the vault", e);
+                if (!alive) return;
+                setStatus(undefined);
+                setPhase("recovery");
+            }
+        })();
         return () => {
             alive = false;
         };
@@ -108,13 +118,15 @@ const DataSourcesPage: React.FC = () => {
 
     if (state.status !== "signed-in") return null;
 
-    const unlocked = isUnlocked();
+    const unlocked = phase === "ready" && isUnlocked();
+    const ready = phase === "ready" && unlocked;
     const settings = getUiSettings();
     const icons = settings.sourceIcons ?? {};
-    const enteProviders = unlocked
+    const enteProviders = ready
         ? getProviders().filter((provider) => provider.type === "ente")
         : [];
     const enteLabel = settings.sourceLabels?.ente?.name;
+    const vaultStatus = status ?? (ready ? unlockedStatus() : undefined);
 
     return (
         <SettingsShell
@@ -129,41 +141,53 @@ const DataSourcesPage: React.FC = () => {
             <AuthWorkersCard sx={{ p: 0 }}>
                 <DataSourceRow
                     source="kv"
-                    name={status?.displayName || t("aw_datasource_kv_name")}
+                    name={
+                        vaultStatus?.displayName || t("aw_datasource_kv_name")
+                    }
                     sub={t("aw_datasource_mode_vault_note")}
                     markSrc={sourceIconSrc(icons.kv)}
                     summary={{
-                        state: status === undefined ? "failed" : "synced",
+                        state:
+                            phase === "loading"
+                                ? "syncing"
+                                : ready && vaultStatus
+                                  ? "synced"
+                                  : "failed",
                         count:
-                            status === undefined || !unlocked
-                                ? undefined
-                                : getEntries("kv").length,
+                            ready && vaultStatus
+                                ? getEntries("kv").length
+                                : undefined,
                         at: undefined,
                     }}
                     statusText={
-                        status === undefined || !status.initialized
-                            ? t("aw_datasource_kv_unreachable")
-                            : !unlocked
-                              ? t("aw_datasource_kv_locked")
-                              : undefined
+                        phase === "loading"
+                            ? t("aw_vault_loading")
+                            : !ready
+                              ? t("aw_datasource_kv_unreachable")
+                              : vaultStatus?.initialized
+                                ? undefined
+                                : t("aw_datasource_kv_unreachable")
                     }
                     actions={
-                        <FocusVisibleButton
-                            color="secondary"
-                            aria-label={t("aw_datasource_edit_title")}
-                            onClick={() => setEditingVault((open) => !open)}
-                            sx={actionButtonSx}
-                        >
-                            {t("aw_datasource_edit_title")}
-                        </FocusVisibleButton>
+                        ready ? (
+                            <FocusVisibleButton
+                                color="secondary"
+                                aria-label={t("aw_datasource_edit_title")}
+                                onClick={() => setEditingVault((open) => !open)}
+                                sx={actionButtonSx}
+                            >
+                                {t("aw_datasource_edit_title")}
+                            </FocusVisibleButton>
+                        ) : undefined
                     }
                     editor={
-                        editingVault && (
+                        editingVault &&
+                        ready && (
                             <Box sx={{ pb: 1.25 }}>
                                 <DataSourceEdit
                                     source="kv"
                                     name={
-                                        status?.displayName ||
+                                        vaultStatus?.displayName ||
                                         t("aw_datasource_kv_name")
                                     }
                                     iconId={icons.kv}
@@ -206,7 +230,7 @@ const DataSourcesPage: React.FC = () => {
                         onNotice={setNotice}
                     />
                 ))}
-                {unlocked && !enteProviders.length && (
+                {ready && !enteProviders.length && (
                     <Stack sx={{ px: 2, py: 2 }}>
                         <Typography sx={subLineSx}>
                             {t("aw_datasource_empty")}
@@ -215,31 +239,17 @@ const DataSourcesPage: React.FC = () => {
                 )}
             </AuthWorkersCard>
 
-            {unlocked ? (
+            {ready ? (
                 <FocusVisibleButton
                     color="secondary"
-                    onClick={() => {
-                        requestEnteBinding();
-                        void router.push("/login-ente");
-                    }}
+                    onClick={() => void router.push("/login-ente")}
                     sx={secondaryButtonSx}
                 >
                     {t("aw_datasource_add_title")}
                 </FocusVisibleButton>
-            ) : (
-                <Stack direction="row" sx={{ gap: 1, alignItems: "center" }}>
-                    <FocusVisibleButton
-                        color="primary"
-                        onClick={() => void router.push("/vault")}
-                        sx={primaryButtonSx}
-                    >
-                        {t("aw_vault_unlock_submit")}
-                    </FocusVisibleButton>
-                    <Typography sx={subLineSx}>
-                        {t("aw_datasource_unlock_note")}
-                    </Typography>
-                </Stack>
-            )}
+            ) : phase === "recovery" || (phase === "ready" && !unlocked) ? (
+                <VaultRecoveryCard onRetry={refresh} />
+            ) : null}
             {notice && (
                 <Box
                     role={notice.tone === "error" ? "alert" : "status"}
@@ -557,25 +567,6 @@ function unlockedStatus(): VaultStatus | undefined {
         migrated: true,
     };
 }
-
-const primaryButtonSx = (theme: Theme) => ({
-    minWidth: 0,
-    height: 36,
-    px: 2,
-    alignSelf: "flex-start",
-    borderRadius: "10px",
-    fontSize: 13,
-    fontWeight: 700,
-    textTransform: "none",
-    color: "#fff",
-    backgroundColor: theme.vars.palette.accent.main,
-    "&:hover": { filter: "brightness(1.08)" },
-    "&.Mui-focusVisible": {
-        outline: "2px solid",
-        outlineColor: "accent.main",
-        outlineOffset: 2,
-    },
-});
 
 const secondaryButtonSx = (theme: Theme) => ({
     alignSelf: "flex-start",

@@ -1,8 +1,9 @@
 import { EntePasskeyUnavailable } from "@/components/auth-workers/EnteBindingParts";
 import { EnteBindingShell } from "@/components/auth-workers/EnteBindingShell";
+import { Notice } from "@/components/auth-workers/primitives";
 import {
+    BindingError,
     bindVerifiedEnteAccount,
-    isEnteBindingRequested,
 } from "@/services/auth-workers/vault/bind-account";
 import {
     CredentialsForm,
@@ -33,11 +34,7 @@ import {
     unstashKeyEncryptionKeyFromSession,
     updateSessionFromElectronSafeStorageIfNeeded,
 } from "ente-accounts/services/prelogin-session";
-import {
-    appHomeRoute,
-    stashRedirect,
-    unstashRedirect,
-} from "ente-accounts/services/redirect";
+import { appHomeRoute, stashRedirect } from "ente-accounts/services/redirect";
 import { checkSessionValidity } from "ente-accounts/services/session";
 import type { SRPAttributes } from "ente-accounts/services/srp";
 import {
@@ -79,6 +76,7 @@ const Page: React.FC = () => {
     const { logout, showMiniDialog } = useBaseContext();
 
     const [passkeyRequired, setPasskeyRequired] = useState(false);
+    const [bindingError, setBindingError] = useState<string | undefined>();
     const [userEmail, setUserEmail] = useState<string>("");
     const [keyAttributes, setKeyAttributes] = useState<
         KeyAttributes | undefined
@@ -131,6 +129,25 @@ const Page: React.FC = () => {
         }
     }, [logout, showMiniDialog]);
 
+    const finishBinding = useCallback(
+        async (accountId: number, email: string, masterKey: string) => {
+            setBindingError(undefined);
+            try {
+                await bindVerifiedEnteAccount(
+                    accountId,
+                    email,
+                    await ensureAuthToken(),
+                    masterKey,
+                );
+                await router.replace("/data-sources");
+            } catch (error) {
+                log.error("Failed to bind Ente account", error);
+                setBindingError(bindingErrorMessage(error));
+            }
+        },
+        [router],
+    );
+
     const postVerification = useCallback(
         async (
             userEmail: string,
@@ -156,19 +173,13 @@ const Page: React.FC = () => {
                 log.error("SRP migration failed", e);
             }
             const accountId = savedPartialLocalUser()?.id;
-            if (isEnteBindingRequested() && accountId !== undefined) {
-                await bindVerifiedEnteAccount(
-                    accountId,
-                    userEmail,
-                    await ensureAuthToken(),
-                    masterKey,
-                );
-                await router.replace("/data-sources");
+            if (accountId === undefined) {
+                setBindingError(t("aw_binding_failed"));
                 return;
             }
-            void router.push(unstashRedirect() ?? appHomeRoute);
+            await finishBinding(accountId, userEmail, masterKey);
         },
-        [router],
+        [finishBinding],
     );
 
     useEffect(() => {
@@ -181,7 +192,12 @@ const Page: React.FC = () => {
             }
 
             await updateSessionFromElectronSafeStorageIfNeeded();
-            if ((await masterKeyFromSession()) && (await savedAuthToken())) {
+            const storedMasterKey = await masterKeyFromSession();
+            if (storedMasterKey && (await savedAuthToken())) {
+                if (user.id !== undefined) {
+                    await finishBinding(user.id, userEmail, storedMasterKey);
+                    return;
+                }
                 await router.replace(appHomeRoute);
                 return;
             }
@@ -240,7 +256,7 @@ const Page: React.FC = () => {
 
             void router.replace("/");
         })();
-    }, [router, validateSession, postVerification]);
+    }, [router, validateSession, postVerification, finishBinding]);
 
     const getKeyAttributes: VerifyMasterPasswordFormProps["getKeyAttributes"] =
         useCallback(
@@ -345,6 +361,7 @@ const Page: React.FC = () => {
     return (
         <>
             <EnteBindingShell>
+                {bindingError && <Notice>{bindingError}</Notice>}
                 <CredentialsForm
                     userEmail={userEmail}
                     host={host}
@@ -369,6 +386,16 @@ const Page: React.FC = () => {
             <SecondFactorChoice {...secondFactorChoiceProps} />
         </>
     );
+};
+
+const bindingErrorMessage = (error: unknown) => {
+    if (error instanceof BindingError) {
+        if (error.code === "vault-unavailable")
+            return t("aw_binding_vault_unavailable");
+        if (error.code === "session-disabled")
+            return t("aw_binding_session_disabled");
+    }
+    return t("aw_binding_failed");
 };
 
 export default Page;

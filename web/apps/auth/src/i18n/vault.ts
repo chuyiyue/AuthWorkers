@@ -57,7 +57,6 @@ export const vaultEnUS = {
     aw_datasource_empty: "No Ente source bound yet",
     aw_datasource_session_sync_hint:
         "Keeps this account’s Ente session synced here; the account and its codes stay on Ente",
-    aw_datasource_unlock_note: "Unlock the vault to read your data sources",
     aw_datasource_kv_unreachable: "Couldn’t read the vault status",
     aw_vault_shared_code: "one code in both",
     aw_vault_sources_label: "Shown from {{count}} data sources",
@@ -155,7 +154,7 @@ export const vaultEnUS = {
     aw_vault_duplicate_continue: "Add anyway",
     aw_vault_error_conflict:
         "Someone else changed this entry, reload before saving again",
-    aw_vault_error_locked: "The vault locked, enter your password again",
+    aw_vault_error_locked: "The vault session ended, sign in again",
     aw_vault_error_server: "The server refused the change, try again later",
     aw_vault_error_network: "Couldn’t reach the server",
 
@@ -181,7 +180,7 @@ export const vaultEnUS = {
     // First-run initialization and the one-time migration
     aw_vault_prepare_failed_title: "Couldn’t open the vault",
     aw_vault_prepare_failed_body:
-        "The first visit could not finish initializing this deployment’s vault, try again",
+        "This deployment’s vault could not be opened, try again or rebuild it",
     aw_retry: "Try again",
     aw_vault_migrate_title: "Unlock this vault once",
     aw_vault_migrate_body:
@@ -196,7 +195,7 @@ export const vaultEnUS = {
         "The vault changed elsewhere, reload and try again",
     aw_vault_unreadable_title: "This vault cannot be opened",
     aw_vault_unreadable_body:
-        "The key kept for this vault cannot be read with the server's current secret. Nothing on the page can fix it",
+        "The key kept for this vault cannot be read with the server’s current secret, rebuild the vault to bind again",
     aw_vault_key_unreadable:
         "The vault key cannot be read with the server's current secret",
 
@@ -223,8 +222,6 @@ export const vaultEnUS = {
     aw_datasource_edit_failed: "Couldn’t save, try again",
     aw_datasource_edit_local_only:
         "Ente Auth’s name is saved with your account in the vault, the account itself is untouched",
-    aw_datasource_edit_locked:
-        "Unlock the vault on the vault screen before renaming it",
     // Round four: logos, sync bubbles, shorter labels
     aw_source_icon_default: "Own mark",
     aw_source_icon_onme_default: "onme",
@@ -245,8 +242,21 @@ export const vaultEnUS = {
     aw_sync_count_synced: "{{count}} codes",
     aw_sync_time_synced: "{{time}}",
     aw_sync_time_failed: "{{time}}",
-    aw_datasource_kv_locked: "Locked, unlock on the vault screen",
     aw_datasource_kv_entries: "{{count}} codes",
+    aw_vault_rebuild_title: "Vault recovery",
+    aw_vault_rebuild_body:
+        "Rebuild the vault to bind Ente again; this clears this deployment’s vault data, your Ente cloud data stays intact and can be pulled back after binding again",
+    aw_vault_rebuild_action: "Rebuild vault",
+    aw_vault_rebuild_confirm_title: "Rebuild the vault?",
+    aw_vault_rebuild_confirm_body:
+        "This clears all codes and bindings in this deployment’s vault; your Ente cloud data is untouched and can be pulled back right after rebuilding",
+    aw_vault_rebuild_confirm_action: "Clear and rebuild",
+    aw_vault_rebuild_failed: "Couldn’t rebuild the vault, try again",
+    aw_binding_vault_unavailable:
+        "The vault is not ready, recover it on the data sources page before binding",
+    aw_binding_session_disabled:
+        "Ente session sync is off for this source, turn it on before binding",
+    aw_binding_failed: "Couldn’t save the Ente binding, try again",
     aw_export_subtitle:
         "Exports read the vault and the bound Ente source, and are not available yet",
 };
@@ -293,7 +303,6 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_datasource_empty: "还没有绑定 Ente 数据源",
     aw_datasource_session_sync_hint:
         "让这个账号的 Ente 会话在本部署保持同步；账号与验证码仍留在 Ente",
-    aw_datasource_unlock_note: "解锁保险库后才能读取数据源",
     aw_datasource_kv_unreachable: "无法读取保险库状态",
     aw_vault_shared_code: "两个来源同一码",
     aw_vault_sources_label: "来自 {{count}} 个数据源",
@@ -384,7 +393,7 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_vault_duplicate_cancel: "取消",
     aw_vault_duplicate_continue: "仍然添加",
     aw_vault_error_conflict: "该条目已被其他人改动，请重新载入后再保存",
-    aw_vault_error_locked: "保险库已锁定，请重新输入密码",
+    aw_vault_error_locked: "保险库会话已失效，请重新登录",
     aw_vault_error_server: "服务器拒绝了本次改动，请稍后再试",
     aw_vault_error_network: "无法连接服务器",
 
@@ -404,8 +413,7 @@ export const vaultZhCN: typeof vaultEnUS = {
 
     // First-run initialization and the one-time migration
     aw_vault_prepare_failed_title: "打不开保险库",
-    aw_vault_prepare_failed_body:
-        "首次访问未能完成本部署保险库的初始化，请重试",
+    aw_vault_prepare_failed_body: "无法打开本部署的保险库，请重试或重建保险库",
     aw_retry: "重试",
     aw_vault_migrate_title: "最后解锁一次",
     aw_vault_migrate_body:
@@ -419,10 +427,8 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_vault_migrate_conflict: "保险库已在别处变化，刷新后重试",
     aw_vault_unreadable_title: "这个保险库打不开",
     aw_vault_unreadable_body:
-        "服务端当前密钥读不出这个保险库保存的密钥，页面上没有能修好它的操作",
+        "服务端当前密钥读不出这个保险库保存的密钥，可重建保险库后重新绑定",
     aw_vault_key_unreadable: "服务端当前密钥读不出保险库密钥",
-
-
 
     aw_welcome_title: "设置",
     aw_welcome_vault_title: "保险库",
@@ -444,7 +450,6 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_datasource_edit_failed: "保存失败，请重试",
     aw_datasource_edit_local_only:
         "Ente Auth 的名称随账号保存在保险库，不影响 Ente 账号本身",
-    aw_datasource_edit_locked: "请先在保险库页面解锁，再修改名称",
     aw_source_icon_default: "自有图标",
     aw_source_icon_onme_default: "onme",
     aw_source_icon_onme_dark: "onme 深色",
@@ -464,8 +469,19 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_sync_count_synced: "{{count}} 条",
     aw_sync_time_synced: "{{time}}",
     aw_sync_time_failed: "{{time}}",
-    aw_datasource_kv_locked: "已锁定，请在保险库页面解锁",
     aw_datasource_kv_entries: "{{count}} 条验证码",
+    aw_vault_rebuild_title: "保险库需要恢复",
+    aw_vault_rebuild_body:
+        "可以重建保险库后重新绑定 Ente；重建会清空本部署的保险库数据，Ente 云端数据完好，重新绑定即可拉回",
+    aw_vault_rebuild_action: "重建保险库",
+    aw_vault_rebuild_confirm_title: "确认重建保险库？",
+    aw_vault_rebuild_confirm_body:
+        "将清空本部署保险库中的全部验证码与绑定；Ente 云端数据不受影响，重建后可直接重新绑定拉回",
+    aw_vault_rebuild_confirm_action: "清空并重建",
+    aw_vault_rebuild_failed: "重建保险库失败，请重试",
+    aw_binding_vault_unavailable: "保险库尚未就绪，请先在数据源页恢复后再绑定",
+    aw_binding_session_disabled: "该数据源已关闭 Ente 会话同步，请先开启再绑定",
+    aw_binding_failed: "绑定保存失败，请重试",
     aw_export_subtitle: "导出会读取保险库与已绑定的 Ente 数据源，暂未开放",
 };
 
@@ -511,7 +527,6 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_datasource_empty: "還沒有綁定 Ente 資料來源",
     aw_datasource_session_sync_hint:
         "讓這個帳號的 Ente 工作階段在本部署保持同步；帳號與驗證碼仍留在 Ente",
-    aw_datasource_unlock_note: "解鎖保險庫後才能讀取資料來源",
     aw_datasource_kv_unreachable: "無法讀取保險庫狀態",
     aw_vault_shared_code: "兩個來源同一組碼",
     aw_vault_sources_label: "來自 {{count}} 個資料來源",
@@ -602,7 +617,7 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_vault_duplicate_cancel: "取消",
     aw_vault_duplicate_continue: "仍要新增",
     aw_vault_error_conflict: "此項目已被其他人變更，請重新載入後再儲存",
-    aw_vault_error_locked: "保險庫已鎖定，請重新輸入密碼",
+    aw_vault_error_locked: "保險庫工作階段已失效，請重新登入",
     aw_vault_error_server: "伺服器拒絕了這次變更，請稍後再試",
     aw_vault_error_network: "無法連線伺服器",
 
@@ -621,8 +636,7 @@ export const vaultZhTW: typeof vaultEnUS = {
 
     // First-run initialization and the one-time migration
     aw_vault_prepare_failed_title: "打不開保險庫",
-    aw_vault_prepare_failed_body:
-        "首次造訪未能完成本部署保險庫的初始化，請重試",
+    aw_vault_prepare_failed_body: "無法開啟本部署的保險庫，請重試或重建保險庫",
     aw_retry: "重試",
     aw_vault_migrate_title: "最後解鎖一次",
     aw_vault_migrate_body:
@@ -636,10 +650,8 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_vault_migrate_conflict: "保險庫已在別處變動，重新整理後重試",
     aw_vault_unreadable_title: "這個保險庫打不開",
     aw_vault_unreadable_body:
-        "伺服器目前金鑰讀不出這個保險庫保存的金鑰，頁面上沒有能修好它的操作",
+        "伺服器目前金鑰讀不出這個保險庫保存的金鑰，可重建保險庫後重新連結",
     aw_vault_key_unreadable: "伺服器目前金鑰讀不出保險庫金鑰",
-
-
 
     aw_welcome_title: "設定",
     aw_welcome_vault_title: "保險庫",
@@ -661,7 +673,6 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_datasource_edit_failed: "儲存失敗，請重試",
     aw_datasource_edit_local_only:
         "Ente Auth 的名稱隨帳號保存在保險庫，不影響 Ente 帳號本身",
-    aw_datasource_edit_locked: "請先在保險庫頁面解鎖，再修改名稱",
     aw_source_icon_default: "自有圖示",
     aw_source_icon_onme_default: "onme",
     aw_source_icon_onme_dark: "onme 深色",
@@ -681,7 +692,20 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_sync_count_synced: "{{count}} 組",
     aw_sync_time_synced: "{{time}}",
     aw_sync_time_failed: "{{time}}",
-    aw_datasource_kv_locked: "已鎖定，請在保險庫頁面解鎖",
     aw_datasource_kv_entries: "{{count}} 組驗證碼",
+    aw_vault_rebuild_title: "保險庫需要恢復",
+    aw_vault_rebuild_body:
+        "可重建保險庫後重新連結 Ente；重建會清空本部署的保險庫資料，Ente 雲端資料完好，重新連結即可拉回",
+    aw_vault_rebuild_action: "重建保險庫",
+    aw_vault_rebuild_confirm_title: "確認重建保險庫？",
+    aw_vault_rebuild_confirm_body:
+        "將清空本部署保險庫中的全部驗證碼與連結；Ente 雲端資料不受影響，重建後可直接重新連結拉回",
+    aw_vault_rebuild_confirm_action: "清空並重建",
+    aw_vault_rebuild_failed: "重建保險庫失敗，請重試",
+    aw_binding_vault_unavailable:
+        "保險庫尚未就緒，請先在資料來源頁恢復後再連結",
+    aw_binding_session_disabled:
+        "此資料來源已關閉 Ente 工作階段同步，請先開啟再連結",
+    aw_binding_failed: "連結儲存失敗，請重試",
     aw_export_subtitle: "匯出會讀取保險庫與已綁定的 Ente 資料來源，暫未開放",
 };

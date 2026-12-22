@@ -1,6 +1,8 @@
 import { updateSavedLocalUser } from "ente-accounts/services/accounts-db";
 import { removeAuthToken } from "ente-base/token";
 import type { SourceMode } from "./types";
+import { ensureVaultReady } from "./ui-session";
+import { vaultApi, VaultApiError } from "./vault-api";
 import {
     getProviders,
     isUnlocked,
@@ -9,13 +11,37 @@ import {
     saveEnteSession,
 } from "./vault-session";
 
-let bindingRequested = false;
-let bindingMode: SourceMode = "display";
-export const requestEnteBinding = (mode: SourceMode = "display") => {
-    bindingRequested = true;
-    bindingMode = mode;
+export type BindingFailure =
+    "vault-unavailable" | "session-disabled" | "not-persisted" | "write-failed";
+
+/**
+ * A binding failure the screen has to show instead of swallowing.
+ *
+ * The binding is the one place where the Ente token and the vault record are
+ * written together, so a failure has to be visible and retryable: pretending it
+ * worked leaves the user with codes that vanish on the next load.
+ */
+export class BindingError extends Error {
+    constructor(
+        readonly code: BindingFailure,
+        message: string,
+    ) {
+        super(message);
+        this.name = "BindingError";
+    }
+}
+
+const bindingFailure = (error: unknown, fallback: BindingFailure) => {
+    if (error instanceof BindingError) return error;
+    const code =
+        error instanceof VaultApiError && error.status === 409
+            ? "write-failed"
+            : fallback;
+    return new BindingError(
+        code,
+        error instanceof Error ? error.message : "Ente binding failed",
+    );
 };
-export const isEnteBindingRequested = () => bindingRequested;
 
 /**
  * Link the just-signed-in Ente account to the vault.
@@ -24,15 +50,28 @@ export const isEnteBindingRequested = () => bindingRequested;
  * whether this account's codes are copied into the vault at all. `display`
  * shows them straight from Ente and never writes a KV copy; `mirror` copies
  * them into this account's own KV partition on each sync.
+ *
+ * The vault is prepared here rather than assumed to be open in this tab: a
+ * fresh tab, a refresh in the middle of the Ente sign-in, or a vault that was
+ * just initialized all have no in-memory key even though the KV vault is fine.
+ * After the writes the record is read back so a binding that never reached KV
+ * rejects with a visible error.
  */
 export async function bindVerifiedEnteAccount(
     accountId: number,
     email: string,
     token: string,
     masterKey: string,
+    bindingMode: SourceMode = "display",
 ) {
-    if (!isUnlocked())
-        throw new Error("Unlock the KV vault before linking Ente");
+    const readiness = await ensureVaultReady().catch((error) => {
+        throw bindingFailure(error, "vault-unavailable");
+    });
+    if (readiness.status !== "ok" || !isUnlocked())
+        throw new BindingError(
+            "vault-unavailable",
+            `The vault is not ready (${readiness.status})`,
+        );
     // Ente's account ID is stable when the display name or email changes.
     const hash = new Uint8Array(
         await crypto.subtle.digest(
@@ -51,20 +90,49 @@ export async function bindVerifiedEnteAccount(
     // Always upsert the provider record. The in-memory provider can predate a
     // KV reset, and skipping the write then leaves the binding missing from
     // the Worker even though this tab still shows it.
-    await saveEnteProvider({
-        id,
-        displayName: email,
-        disconnected: false,
-        mode: existing?.mode ?? bindingMode,
-    });
-    await saveEnteSession(id, { token, masterKey });
+    try {
+        await saveEnteProvider({
+            id,
+            displayName: email,
+            disconnected: false,
+            mode: existing?.mode ?? bindingMode,
+        });
+    } catch (error) {
+        throw bindingFailure(error, "write-failed");
+    }
+    let persistedSession: boolean;
+    try {
+        persistedSession = await saveEnteSession(id, { token, masterKey });
+    } catch (error) {
+        throw bindingFailure(error, "write-failed");
+    }
+    if (!persistedSession)
+        throw new BindingError(
+            "session-disabled",
+            "Ente session sync is switched off for this source",
+        );
+    let providerStored = false;
+    let sessionStored = false;
+    try {
+        const snapshot = await vaultApi.get();
+        providerStored =
+            snapshot.providers?.some((provider) => provider.id === id) ?? false;
+        const session = await vaultApi.getEnteSession(id);
+        sessionStored = !session.enabled || session.box !== null;
+    } catch (error) {
+        throw bindingFailure(error, "write-failed");
+    }
+    if (!providerStored || !sessionStored)
+        throw new BindingError(
+            "not-persisted",
+            "The Ente binding was not saved to the vault",
+        );
     await removeAuthToken();
     updateSavedLocalUser({
         token: undefined,
         encryptedToken: undefined,
         pqEncryptedToken: undefined,
     });
-    bindingRequested = false;
     sessionStorage.removeItem("encryptionKey");
     void restoreEnteSession(id).catch(() => undefined);
 }

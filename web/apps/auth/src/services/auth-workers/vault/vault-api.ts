@@ -83,6 +83,9 @@ export const vaultApi = {
     deleteEnteSession: (id: string) =>
         request<object>(sessionPath(id), "DELETE"),
     status: () => request<VaultStatus>("/status"),
+    /** Deletes every vault key after an explicit user confirmation. */
+    reset: () =>
+        request<{ removed: number }>("/reset", "POST", { confirm: true }),
     /**
      * The master key for this signed-in tab.
      *

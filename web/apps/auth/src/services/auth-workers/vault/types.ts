@@ -176,6 +176,12 @@ export interface VaultStatus extends VaultMetadata {
      * arise.
      */
     migrated?: boolean;
+    /**
+     * The vault exists but its index, envelope or key record is missing or does
+     * not match; the screens offer the confirmed rebuild path instead of
+     * treating the vault as merely unreachable.
+     */
+    damaged?: boolean;
 }
 
 /** What `GET /vault/key` answers: the master key for the signed-in tab. */

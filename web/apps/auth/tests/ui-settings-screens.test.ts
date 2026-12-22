@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
-import { vaultEnUS } from "../src/i18n/vault";
+import { vaultEnUS, vaultZhCN, vaultZhTW } from "../src/i18n/vault";
 
 /**
  * The screens after the vault password was removed.
@@ -73,7 +73,10 @@ test("no screen or string offers a vault password, a PIN or a lock again", () =>
         aw_vault_migrate_title: expect.any(String),
         aw_vault_unreadable_title: expect.any(String),
     });
-    const screens = ["components/auth-workers/VaultPage.tsx", "components/auth-workers/VaultUnlock.tsx"];
+    const screens = [
+        "components/auth-workers/VaultPage.tsx",
+        "components/auth-workers/VaultUnlock.tsx",
+    ];
     for (const screen of screens) {
         const source = read(screen);
         for (const call of [
@@ -106,7 +109,7 @@ test("the vault screen has no lock control and asks for nothing on a plain open"
     expect(unlock).not.toContain("createVaultNow");
     expect(unlock).not.toContain("aw_vault_init");
     // The migration is the only password field left, and it says "once".
-    expect(unlock).toContain("type=\"password\"");
+    expect(unlock).toContain('type="password"');
     expect(vaultEnUS.aw_vault_migrate_title).toMatch(/once/i);
 });
 
@@ -124,7 +127,10 @@ test("settings is one flat list, and the menu keeps only settings and sign-out",
     const primitives = read("components/auth-workers/primitives.tsx");
     const menu = primitives.slice(
         primitives.indexOf("export const AppMenu"),
-        primitives.indexOf("export const ", primitives.indexOf("export const AppMenu") + 1),
+        primitives.indexOf(
+            "export const ",
+            primitives.indexOf("export const AppMenu") + 1,
+        ),
     );
     // One destination, one action, and nothing else: every list of screens in
     // the header is what made the menu a second settings page.
@@ -193,4 +199,28 @@ test("the guide has no create-or-open-vault step, and the vault screen initializ
     expect(session).toContain("ensureVaultReady");
     expect(session).toContain("createVault()");
     expect(session).not.toContain("createVaultNow");
+});
+
+test("the data source screen has a confirmed recovery entry instead of the dead unlock button", () => {
+    const page = read("components/auth-workers/DataSourcesPage.tsx");
+    expect(page).not.toContain("aw_vault_unlock_submit");
+    expect(page).not.toContain("aw_datasource_unlock_note");
+    expect(page).toContain("VaultRecoveryCard");
+    const rebuild = read("components/auth-workers/VaultRebuild.tsx");
+    expect(rebuild).not.toContain("window.confirm");
+    expect(rebuild).toContain("rebuildVault");
+    expect(rebuild).toContain('role="dialog"');
+    for (const language of [vaultEnUS, vaultZhCN, vaultZhTW])
+        expect(language).toMatchObject({
+            aw_vault_rebuild_title: expect.any(String),
+            aw_vault_rebuild_body: expect.any(String),
+            aw_vault_rebuild_action: expect.any(String),
+            aw_vault_rebuild_confirm_title: expect.any(String),
+            aw_vault_rebuild_confirm_body: expect.any(String),
+            aw_vault_rebuild_confirm_action: expect.any(String),
+            aw_vault_rebuild_failed: expect.any(String),
+            aw_binding_vault_unavailable: expect.any(String),
+            aw_binding_session_disabled: expect.any(String),
+            aw_binding_failed: expect.any(String),
+        });
 });

@@ -26,10 +26,6 @@
  * and files it under the session — see `migrate`.
  */
 import {
-    forgetDevice,
-    purgeLegacyVaultStorage,
-} from "./device-storage";
-import {
     createVaultEnvelope,
     decryptEntry,
     encryptEntry,
@@ -37,15 +33,16 @@ import {
     sealVaultEnvelope,
     unwrapLegacyEnvelope,
 } from "./crypto";
+import { forgetDevice, purgeLegacyVaultStorage } from "./device-storage";
 import type { EnteBinding } from "./ente-session-storage";
-import type { EnteRestoration, createEnteSessionStore } from "./ente-sessions";
+import type { createEnteSessionStore, EnteRestoration } from "./ente-sessions";
 import { normalizeOtp } from "./otp";
 import {
     LOCAL_SOURCE_ID,
     MAX_BATCH,
+    sourceModeOf,
     type EnteDetachChoice,
     type EnteProvider,
-    sourceModeOf,
     type SourceMode,
     type VaultEntry,
     type VaultOtp,
@@ -196,7 +193,7 @@ export function refreshSettings() {
 
 export function saveSettings(patch: Partial<UiSettings>) {
     const vault = active;
-    if (!vault) return Promise.reject(new Error("Unlock the vault first"));
+    if (!vault) return Promise.reject(new Error("The vault is not open yet"));
     const run = async () => {
         let lastError: unknown;
         for (let attempt = 0; attempt < 2; attempt++) {
@@ -356,9 +353,7 @@ export const mirrorSourceIntoVault = (sourceId: string) =>
         const now = Date.now();
         for (const original of originals) {
             const existing = copies.get(original.id);
-            const content = {
-                ...fingerprintFields(original),
-            };
+            const content = { ...fingerprintFields(original) };
             if (!existing) {
                 const copy: VaultEntry = {
                     ...structuredClone(original),
@@ -642,34 +637,72 @@ async function mount(
     }
 }
 
-const base64 = (bytes: Uint8Array) =>
-    btoa(String.fromCharCode(...bytes));
+const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 
 /** The label the Worker reads the key record by; a name, not a credential. */
-export type VaultOpenFailure = "migration" | "missing" | "unreadable" | "network";
+export type VaultOpenFailure =
+    "migration" | "missing" | "unreadable" | "network" | "damaged";
+
+const damagedVaultCodes = new Set([
+    "VAULT_META_DAMAGED",
+    "VAULT_INDEX_MISSING",
+    "VAULT_SOURCE_DAMAGED",
+    "VAULT_KEY_MISSING",
+    "VAULT_KEY_CONFLICT",
+    "VAULT_UID_MISMATCH",
+]);
+
+const damagedVaultMessages = new Set([
+    "The vault changed while it was opening",
+    "Vault changed while loading. Try again.",
+    "Vault identity changed",
+    "Vault source mismatch",
+    "Duplicate vault entry ID",
+    "Vault entry failed authentication or is damaged",
+]);
+
+const isDamagedVaultError = (error: unknown) =>
+    (error instanceof VaultApiError && damagedVaultCodes.has(error.code)) ||
+    (error instanceof Error && damagedVaultMessages.has(error.message));
 
 /**
  * Opens the vault, or says what the screen has to ask for instead.
  *
- * Four outcomes, and only one of them needs the user:
+ * Five outcomes:
  *
  * - `ok` — the key came back and the entries are loaded;
  * - `migration` — this vault predates the change and still has its key sealed
  *   under the vault password it was created with;
  * - `missing` — there is no vault at all;
  * - `unreadable` — the key record exists but the deployment secret no longer
- *   opens it, which no amount of typing will fix.
+ *   opens it, which no amount of typing will fix;
+ * - `damaged` — the metadata, index or key record is missing or inconsistent,
+ *   so the screens offer the confirmed rebuild path.
  */
 export async function prepareVault(): Promise<
     | { status: "ok"; initialised: true }
     | { status: "migration"; initialised: true }
     | { status: "missing"; initialised: false }
     | { status: "unreadable"; initialised: true }
+    | { status: "damaged"; initialised: true }
 > {
-    const status = await vaultApi.status();
+    let status;
+    try {
+        status = await vaultApi.status();
+    } catch (error) {
+        if (isDamagedVaultError(error)) {
+            close();
+            return { status: "damaged", initialised: true };
+        }
+        throw error;
+    }
     if (!status.initialized) {
         close();
         return { status: "missing", initialised: false };
+    }
+    if (status.damaged) {
+        close();
+        return { status: "damaged", initialised: true };
     }
     if (status.migrated === false) {
         close();
@@ -682,11 +715,36 @@ export async function prepareVault(): Promise<
     } catch (error) {
         close();
         const code = (error as { code?: string } | undefined)?.code;
-        if (code === "VAULT_KEY_MISSING") return { status: "migration", initialised: true };
         if (code === "VAULT_KEY_UNREADABLE")
             return { status: "unreadable", initialised: true };
+        if (isDamagedVaultError(error))
+            return { status: "damaged", initialised: true };
         throw error;
     }
+}
+
+/**
+ * Rebuilds the vault after the user confirmed the destructive action.
+ *
+ * The reset clears every `vault:` key on the Worker and then runs the normal
+ * first-run creation, so the rebuilt vault already opens with the session; the
+ * caller goes straight to the Ente binding flow from there. Nothing is deleted
+ * unless the explicit confirmation has already happened in the UI.
+ */
+export async function rebuildVault(): Promise<
+    { ok: true } | { ok: false; failure: CreateVaultFailure }
+> {
+    close();
+    try {
+        await vaultApi.reset();
+    } catch (error) {
+        const status = (error as { status?: number } | undefined)?.status;
+        return {
+            ok: false,
+            failure: status === 409 || status === 503 ? "conflict" : "network",
+        };
+    }
+    return await createVault();
 }
 
 export type CreateVaultFailure = "conflict" | "network" | "unreadable";
@@ -711,16 +769,17 @@ export async function createVault(): Promise<
                 key: base64(key),
                 vaultId: envelope.vaultId,
                 envelope,
-                wrap: { ciphertext: envelope.ciphertext, nonce: envelope.nonce },
+                wrap: {
+                    ciphertext: envelope.ciphertext,
+                    nonce: envelope.nonce,
+                },
             });
         } catch (error) {
             const status = (error as { status?: number } | undefined)?.status;
             return {
                 ok: false,
                 failure:
-                    status === 409 || status === 503
-                        ? "conflict"
-                        : "network",
+                    status === 409 || status === 503 ? "conflict" : "network",
             };
         }
         if (attempt !== generation) return { ok: false, failure: "network" };
@@ -763,9 +822,10 @@ export async function migrate(
     } catch {
         return { ok: false, failure: "network" };
     }
-    const key = await unwrapLegacyEnvelope(legacyPassword, snapshot.envelope).catch(
-        () => undefined,
-    );
+    const key = await unwrapLegacyEnvelope(
+        legacyPassword,
+        snapshot.envelope,
+    ).catch(() => undefined);
     if (!key) return { ok: false, failure: "invalid" };
     const attempt = ++generation;
     try {
@@ -775,7 +835,10 @@ export async function migrate(
                 key: base64(key),
                 vaultId: snapshot.envelope.vaultId,
                 envelope,
-                wrap: { ciphertext: envelope.ciphertext, nonce: envelope.nonce },
+                wrap: {
+                    ciphertext: envelope.ciphertext,
+                    nonce: envelope.nonce,
+                },
             });
         } catch (error) {
             const status = (error as { status?: number } | undefined)?.status;
@@ -801,7 +864,7 @@ async function change<T>(
     operation: (vault: UnlockedVault) => Promise<T>,
 ): Promise<T> {
     const vault = active;
-    if (!vault) throw new Error("Unlock the vault first");
+    if (!vault) throw new Error("The vault is not open yet");
     if (mutating) throw new Error("A vault operation is already in progress");
     mutating = true;
     try {
@@ -837,10 +900,7 @@ const targetList = (sourceIds: string[] | undefined) => [
     ...new Set((sourceIds ?? []).filter(Boolean)),
 ];
 
-export const addEntry = (
-    otp: VaultOtp,
-    syncTargetSourceIds: string[] = [],
-) =>
+export const addEntry = (otp: VaultOtp, syncTargetSourceIds: string[] = []) =>
     change(async (vault) => {
         const targets = targetList(syncTargetSourceIds);
         assertTargets(vault, targets);
@@ -1075,7 +1135,9 @@ export const setSyncTargets = (id: string, sourceIds: string[]) => {
         )
             return entry;
 
-        const removed = current.filter((sourceId) => !targets.includes(sourceId));
+        const removed = current.filter(
+            (sourceId) => !targets.includes(sourceId),
+        );
         const links = entry.retiredEnteLinks ?? [];
         // Only the source this entry's remote mapping belongs to needs a link.
         if (
@@ -1224,7 +1286,6 @@ function assertTargets(vault: UnlockedVault | undefined, sourceIds: string[]) {
     for (const sourceId of sourceIds) assertTarget(vault, sourceId);
 }
 
-
 export const setSyncTargetSourceId = (id: string, sourceId?: string) =>
     editEntry(id, (entry) => {
         assertTarget(active, sourceId);
@@ -1285,13 +1346,13 @@ export const purgeEntry = (id: string) =>
 
 export function bindSyncSession() {
     const vault = active;
-    if (!vault) throw new Error("Unlock the vault first");
+    if (!vault) throw new Error("The vault is not open yet");
     return () => assertActive(vault);
 }
 
 async function enteSessions() {
     const vault = active;
-    if (!vault) throw new Error("Unlock the vault first");
+    if (!vault) throw new Error("The vault is not open yet");
     return (vault.enteSessions ??= import("./ente-sessions").then(
         ({ createEnteSessionStore }) =>
             createEnteSessionStore(

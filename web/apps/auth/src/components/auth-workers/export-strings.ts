@@ -46,7 +46,7 @@ export const exportEnUS = {
     aw_export_source_count: "{{count}} codes",
     aw_export_source_trashed: "{{count}} in trash",
     aw_export_source_locked:
-        "Locked, unlock the vault before exporting its codes",
+        "The vault is not ready, recover it on the data sources page",
     aw_export_source_error: "Could not be read, try again",
     aw_export_source_unavailable:
         "Read access to Ente is still waiting for verification, so it is not offered yet",
@@ -179,7 +179,7 @@ export const exportEnUS = {
     aw_restore_invalid_title: "Rows that cannot be imported",
     aw_restore_invalid_row: "Row {{index}}: {{reason}}",
     aw_restore_locked:
-        "Unlock the vault before importing, the codes are written into it",
+        "The vault needs to be ready before importing, recover it on the data sources page",
 
     // WebDAV
     aw_webdav_title: "WebDAV target",
@@ -239,7 +239,7 @@ export const exportZhCN: typeof exportEnUS = {
     aw_export_source_ente_body: "只读，可选",
     aw_export_source_count: "{{count}} 条",
     aw_export_source_trashed: "回收站 {{count}} 条",
-    aw_export_source_locked: "已锁定，请先解锁保险库再导出其中的验证码",
+    aw_export_source_locked: "保险库尚未就绪，请先在数据源页恢复",
     aw_export_source_error: "无法读取，请重试",
     aw_export_source_unavailable: "Ente 读取权限仍待验收，因此暂不提供",
     aw_export_source_unbound: "尚未绑定 Ente 账号，这里没有可读内容",
@@ -352,7 +352,7 @@ export const exportZhCN: typeof exportEnUS = {
     aw_restore_clear: "放弃预览",
     aw_restore_invalid_title: "无法导入的行",
     aw_restore_invalid_row: "第 {{index}} 行：{{reason}}",
-    aw_restore_locked: "导入前请先解锁保险库，条目将写入其中",
+    aw_restore_locked: "导入前需要保险库就绪，请先在数据源页恢复",
 
     // WebDAV
     aw_webdav_title: "WebDAV 目标",
@@ -410,7 +410,7 @@ export const exportZhTW: typeof exportEnUS = {
     aw_export_source_ente_body: "唯讀，選用",
     aw_export_source_count: "{{count}} 筆",
     aw_export_source_trashed: "回收桶 {{count}} 筆",
-    aw_export_source_locked: "已鎖定，請先解鎖保險庫再匯出其中的驗證碼",
+    aw_export_source_locked: "保險庫尚未就緒，請先在資料來源頁恢復",
     aw_export_source_error: "無法讀取，請重試",
     aw_export_source_unavailable: "Ente 讀取權限仍待驗收，因此暫不提供",
     aw_export_source_unbound: "尚未綁定 Ente 帳號，這裡沒有可讀內容",
@@ -523,7 +523,7 @@ export const exportZhTW: typeof exportEnUS = {
     aw_restore_clear: "放棄預覽",
     aw_restore_invalid_title: "無法匯入的行",
     aw_restore_invalid_row: "第 {{index}} 行：{{reason}}",
-    aw_restore_locked: "匯入前請先解鎖保險庫，項目將寫入其中",
+    aw_restore_locked: "匯入前需要保險庫就緒，請先在資料來源頁恢復",
 
     // WebDAV
     aw_webdav_title: "WebDAV 目標",

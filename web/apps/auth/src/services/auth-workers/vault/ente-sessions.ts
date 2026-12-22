@@ -122,13 +122,14 @@ export function createEnteSessionStore(
                 // With sync off the session stays on this account's screen
                 // only: there is nowhere else to keep it, and a browser copy
                 // would be a second store to forget about.
-                if (!enabled) return;
+                if (!enabled) return false;
                 const box = await encryptEnteBinding(binding, vaultId, id, key);
                 check(id);
                 await vaultApi.putEnteSession(id, box);
                 check(id);
                 stop(id);
                 states.delete(id);
+                return true;
             }),
         setEnabled: (id: string, enabled: boolean) =>
             serialize(id, async () => {

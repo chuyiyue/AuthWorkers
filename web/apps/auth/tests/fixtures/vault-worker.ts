@@ -1,13 +1,13 @@
-import type {
-    CipherBox,
-    EnteProvider,
-    VaultEnvelope,
-} from "../../src/services/auth-workers/vault/types";
 import {
     createVaultEnvelope,
     encryptEntry,
     newVaultKey,
 } from "../../src/services/auth-workers/vault/crypto";
+import type {
+    CipherBox,
+    EnteProvider,
+    VaultEnvelope,
+} from "../../src/services/auth-workers/vault/types";
 import { sealVaultKey, type WrappedVaultKey } from "./worker-bridge";
 
 /**
@@ -48,14 +48,22 @@ export interface FakeState {
     legacy?: boolean;
     /** Encrypted Ente session records, keyed by source id. */
     sessions?: Map<string, CipherBox | { enabled: false }>;
+    /** Provider partition indexes present in KV (`vault:source:<id>:index`). */
+    partitionIndexes?: Set<string>;
     /** Simulates a KV read that has not caught up with a provider write yet. */
     staleSnapshot?: boolean;
+    /** When true, the next provider write fails before touching KV. */
+    failProviderSave?: boolean;
     signedIn: boolean;
     /** Every request the client made, for the "nothing local" assertions. */
     calls: string[];
 }
 
-export const newState = (): FakeState => ({ signedIn: true, calls: [] });
+export const newState = (): FakeState => ({
+    signedIn: true,
+    calls: [],
+    partitionIndexes: new Set(),
+});
 
 const respond = (data: unknown, status = 200) =>
     Promise.resolve(
@@ -75,8 +83,12 @@ const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 const keyBytes = (value: unknown) => {
     if (typeof value !== "string") return undefined;
     try {
-        const bytes = Uint8Array.from(atob(value), (char) => char.charCodeAt(0));
-        return bytes.length === 32 && base64(bytes) === value ? bytes : undefined;
+        const bytes = Uint8Array.from(atob(value), (char) =>
+            char.charCodeAt(0),
+        );
+        return bytes.length === 32 && base64(bytes) === value
+            ? bytes
+            : undefined;
     } catch {
         return undefined;
     }
@@ -85,7 +97,8 @@ const keyBytes = (value: unknown) => {
 const sameKey = (a: Uint8Array, b: Uint8Array) =>
     a.length === b.length && a.every((byte, index) => byte === b[index]);
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const UUID =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 /** The fields `storeKey` accepts, and nothing else. */
 const writeBody = (body: unknown) => {
@@ -146,7 +159,8 @@ async function storeKey(state: FakeState, body: unknown) {
     const existingVault = state.vault;
     const creating = existingVault === undefined;
     if (creating) {
-        if (!request.envelope) return failure("INVALID_REQUEST", "envelope", 400);
+        if (!request.envelope)
+            return failure("INVALID_REQUEST", "envelope", 400);
     } else {
         if (state.migrated)
             return failure(
@@ -184,6 +198,8 @@ async function storeKey(state: FakeState, body: unknown) {
     if (creating) {
         state.migrated = { vaultId: request.vaultId, migratedAt: Date.now() };
         state.keyRecord = record;
+        state.sessions = new Map();
+        state.partitionIndexes = new Set();
         state.vault = {
             envelope: request.envelope!,
             entries: new Map(),
@@ -200,14 +216,22 @@ async function storeKey(state: FakeState, body: unknown) {
 
 const statusOf = (state: FakeState) =>
     state.vault
-        ? {
-              initialized: true,
-              entryCount: state.vault.entries.size,
-              vaultRevision: state.vault.entries.size,
-              // An old vault has an envelope and no key record; a new one is
-              // filed under the sign-in from the request that creates it.
-              migrated: state.legacy && !state.migrated ? false : true,
-          }
+        ? (() => {
+              const keyPresent = state.keyRecord !== undefined;
+              const metaMigrated = state.migrated !== undefined;
+              return {
+                  initialized: true,
+                  entryCount: state.vault.entries.size,
+                  vaultRevision: state.vault.entries.size,
+                  // An old vault has an envelope and no key record; a new one is
+                  // filed under the sign-in from the request that creates it.
+                  migrated:
+                      state.legacy && !state.migrated
+                          ? false
+                          : metaMigrated || keyPresent,
+                  ...(metaMigrated && !keyPresent ? { damaged: true } : {}),
+              };
+          })()
         : { initialized: false, entryCount: 0, vaultRevision: 0 };
 
 /**
@@ -230,8 +254,7 @@ export function fakeWorker(state: FakeState) {
                 .split("?")[0] ?? "";
         const sourceId = parsed.searchParams.get("sourceId") ?? undefined;
         state.calls.push(`${method} ${path}`);
-        if (!state.signedIn)
-            return failure("UNAUTHORIZED", "signed out", 401);
+        if (!state.signedIn) return failure("UNAUTHORIZED", "signed out", 401);
         if (method !== "GET" && init?.headers) {
             const headers = JSON.stringify(init.headers);
             // The only thing this client may send is JSON: no password, no
@@ -245,9 +268,22 @@ export function fakeWorker(state: FakeState) {
             if (method === "GET") return await handover(state);
             return await storeKey(state, body);
         }
+        if (path === "/reset") {
+            if (method !== "POST")
+                return failure("METHOD_NOT_ALLOWED", "method", 405);
+            if (body?.confirm !== true)
+                return failure("INVALID_REQUEST", "confirm required", 400);
+            const removed = state.vault ? state.vault.entries.size + 4 : 0;
+            state.vault = undefined;
+            state.keyRecord = undefined;
+            state.migrated = undefined;
+            state.legacy = false;
+            state.sessions = new Map();
+            state.partitionIndexes = new Set();
+            return respond({ removed });
+        }
         // Everything below needs an initialised vault, like the Worker's gate.
-        if (!state.vault)
-            return failure("VAULT_NOT_INITIALIZED", "none", 404);
+        if (!state.vault) return failure("VAULT_NOT_INITIALIZED", "none", 404);
         if (path === "") {
             if (method !== "GET")
                 return failure("METHOD_NOT_ALLOWED", "method", 405);
@@ -258,6 +294,12 @@ export function fakeWorker(state: FakeState) {
                         "Vault source not found",
                         404,
                     );
+                if (!state.partitionIndexes?.has(sourceId))
+                    return failure(
+                        "VAULT_SOURCE_DAMAGED",
+                        "Vault source index is missing or damaged",
+                        503,
+                    );
                 return respond({
                     envelope: state.vault.envelope,
                     index: { vaultRevision: 0, entries: [] },
@@ -265,9 +307,7 @@ export function fakeWorker(state: FakeState) {
                 });
             }
             return respond({
-                providers: state.staleSnapshot
-                    ? []
-                    : state.vault.providers,
+                providers: state.staleSnapshot ? [] : state.vault.providers,
                 envelope: state.vault.envelope,
                 index: {
                     vaultRevision: state.vault.entries.size,
@@ -280,6 +320,10 @@ export function fakeWorker(state: FakeState) {
         }
         const sessionMatch = /^\/sources\/([^/]+)\/session$/.exec(path);
         if (path === "/sources" && method === "PATCH") {
+            if (state.failProviderSave) {
+                state.failProviderSave = false;
+                return failure("VAULT_UNAVAILABLE", "synthetic failure", 503);
+            }
             const input = body as {
                 id: string;
                 displayName: string;
@@ -288,6 +332,7 @@ export function fakeWorker(state: FakeState) {
             const existing = state.vault.providers.find(
                 ({ id }) => id === input.id,
             );
+            (state.partitionIndexes ??= new Set()).add(input.id);
             const provider: EnteProvider = {
                 id: input.id,
                 type: "ente",
@@ -299,9 +344,7 @@ export function fakeWorker(state: FakeState) {
                       : {}),
             };
             state.vault.providers = [
-                ...state.vault.providers.filter(
-                    ({ id }) => id !== input.id,
-                ),
+                ...state.vault.providers.filter(({ id }) => id !== input.id),
                 provider,
             ];
             return respond(provider);
@@ -327,9 +370,7 @@ export function fakeWorker(state: FakeState) {
                 sessions.delete(id);
                 return respond({});
             }
-            const input = body as
-                | { enabled: boolean }
-                | CipherBox;
+            const input = body as { enabled: boolean } | CipherBox;
             if ("enabled" in input) {
                 sessions.set(id, { enabled: false });
             } else {
@@ -341,7 +382,11 @@ export function fakeWorker(state: FakeState) {
             return respond({});
         }
         if (path === "/entries" && method === "POST") {
-            const input = body as { id: string; ciphertext: string; nonce: string };
+            const input = body as {
+                id: string;
+                ciphertext: string;
+                nonce: string;
+            };
             const revision = 1;
             state.vault.entries.set(input.id, {
                 id: input.id,
@@ -444,7 +489,11 @@ export async function seededVault() {
     );
     const keyRecord = await sealVaultKey(sessionSecret, envelope.vaultId, key);
     key.fill(0);
-    return { vault, keyRecord, migrated: { vaultId: envelope.vaultId, migratedAt: 1 } };
+    return {
+        vault,
+        keyRecord,
+        migrated: { vaultId: envelope.vaultId, migratedAt: 1 },
+    };
 }
 
 /**
@@ -467,9 +516,8 @@ export async function legacyVault(password: string) {
 
 /** The old wrap, rebuilt here because this version no longer writes it. */
 export async function legacyEnvelope(password: string, key: Uint8Array) {
-    const { deriveArgon2idKey, sealXChaCha } = await import(
-        "ente-base/crypto/xchacha"
-    );
+    const { deriveArgon2idKey, sealXChaCha } =
+        await import("ente-base/crypto/xchacha");
     const vaultId = crypto.randomUUID();
     const salt = crypto.getRandomValues(new Uint8Array(16));
     const kdf = {

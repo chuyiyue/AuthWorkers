@@ -7,10 +7,10 @@ import type { VaultEntry } from "@/services/auth-workers/vault/types";
 import {
     advanceHotpCounter,
     deleteVaultEntry,
+    ensureVaultReady,
     getUiSettings,
     getVaultStatusIfAvailable,
     isUnlocked,
-    ensureVaultReady,
     lock,
     updateVaultEntry,
     type VaultEntryInput,
@@ -27,19 +27,9 @@ import {
     setSyncTargets,
     waitForEnteRestoration,
 } from "@/services/auth-workers/vault/vault-session";
-import { groupEntriesForDisplay } from "./entry-grouping";
-import {
-    Add01Icon,
-    Search01Icon,
-} from "@hugeicons/core-free-icons";
+import { Add01Icon, Search01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import {
-    Box,
-    InputBase,
-    Stack,
-    Typography,
-    type Theme,
-} from "@mui/material";
+import { Box, InputBase, Stack, Typography, type Theme } from "@mui/material";
 import { FocusVisibleButton } from "ente-base/components/mui/FocusVisibleButton";
 import log from "ente-base/log";
 import { t } from "i18next";
@@ -50,11 +40,12 @@ import { AppNav } from "./AppNav";
 import { BrandLogo } from "./BrandLogo";
 import { BrandWordmark } from "./BrandWordmark";
 import { TagChip } from "./DataSourceIdentity";
+import { groupEntriesForDisplay } from "./entry-grouping";
 import { IssuerIcon } from "./IssuerIcon";
 import { AppMenu } from "./primitives";
 import { useAdminLogout } from "./session";
-import { SourceFilter } from "./SourceFilter";
 import { sourceIconSrc } from "./source-icons";
+import { SourceFilter } from "./SourceFilter";
 import { VaultCodeCard } from "./VaultCodeCard";
 import { VaultEmptyState } from "./VaultEmptyState";
 import { VaultEntryForm, type VaultFormSubmission } from "./VaultEntryForm";
@@ -137,7 +128,9 @@ const VaultPage: React.FC = () => {
                 // ask for. There is no setup step between sign-in and codes.
                 const prepared = await ensureVaultReady();
                 if (cancelled) return;
-                setStatus(await getVaultStatusIfAvailable().catch(() => undefined));
+                setStatus(
+                    await getVaultStatusIfAvailable().catch(() => undefined),
+                );
                 if (prepared.status === "migration") {
                     setView("migration");
                     return;
@@ -146,7 +139,10 @@ const VaultPage: React.FC = () => {
                     setView("unreadable");
                     return;
                 }
-                if (prepared.status === "failed") {
+                if (
+                    prepared.status === "failed" ||
+                    prepared.status === "damaged"
+                ) {
                     setView("failed");
                     return;
                 }
@@ -747,7 +743,10 @@ const TrashList: React.FC<{
                 >
                     <IssuerIcon issuer={entry.issuer} size={28} />
                     <Stack sx={{ flex: 1, minWidth: 0 }}>
-                        <Typography noWrap sx={{ fontSize: 14, fontWeight: 600 }}>
+                        <Typography
+                            noWrap
+                            sx={{ fontSize: 14, fontWeight: 600 }}
+                        >
                             {entry.issuer}
                         </Typography>
                         <Typography
@@ -1040,7 +1039,5 @@ const rowButtonSx = (theme: Theme) => ({
         outlineColor: "accent.main",
         outlineOffset: 2,
     },
-    ...theme.applyStyles("dark", {
-        "&:hover": { backgroundColor: "#2b2b2b" },
-    }),
+    ...theme.applyStyles("dark", { "&:hover": { backgroundColor: "#2b2b2b" } }),
 });

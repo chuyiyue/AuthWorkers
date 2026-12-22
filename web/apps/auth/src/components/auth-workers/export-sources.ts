@@ -259,7 +259,11 @@ export const readSources = async (): Promise<
     if (demoReadings) return demoReadings();
     const session =
         await import("../../services/auth-workers/vault/vault-session");
-    if (!session.isUnlocked()) {
+    const ui = await import("../../services/auth-workers/vault/ui-session");
+    const prepared = await ui
+        .ensureVaultReady()
+        .catch(() => ({ status: "failed" as const }));
+    if (!session.isUnlocked() || prepared.status !== "ok") {
         return readExportSources({
             vaultUnlocked: false,
             readVault: () => Promise.resolve([]),

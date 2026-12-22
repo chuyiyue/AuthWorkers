@@ -73,12 +73,10 @@ test("binding re-registers a provider missing from KV but still in memory", asyn
     state.migrated = seeded.migrated;
     vi.stubGlobal("fetch", vi.fn(fakeWorker(state)));
 
-    const vault = await import(
-        "../src/services/auth-workers/vault/vault-session"
-    );
-    const bind = await import(
-        "../src/services/auth-workers/vault/bind-account"
-    );
+    const vault =
+        await import("../src/services/auth-workers/vault/vault-session");
+    const bind =
+        await import("../src/services/auth-workers/vault/bind-account");
     vault.startSession();
     await vault.unlock();
 
@@ -90,6 +88,7 @@ test("binding re-registers a provider missing from KV but still in memory", asyn
         mode: "mirror",
     };
     state.vault!.providers = [stale];
+    state.partitionIndexes?.add(providerId);
     await vault.unlock();
     expect(
         vault.getProviders().find(({ id }) => id === providerId),
@@ -103,7 +102,6 @@ test("binding re-registers a provider missing from KV but still in memory", asyn
         vault.getProviders().find(({ id }) => id === providerId),
     ).toBeDefined();
 
-    bind.requestEnteBinding("display");
     await bind.bindVerifiedEnteAccount(
         accountId,
         "demo@example.com",
@@ -130,9 +128,8 @@ test("a stale snapshot does not drop a provider already loaded in memory", async
     state.migrated = seeded.migrated;
     vi.stubGlobal("fetch", vi.fn(fakeWorker(state)));
 
-    const vault = await import(
-        "../src/services/auth-workers/vault/vault-session"
-    );
+    const vault =
+        await import("../src/services/auth-workers/vault/vault-session");
     vault.startSession();
     await vault.unlock();
     const providerId = crypto.randomUUID();
@@ -156,4 +153,188 @@ test("a stale snapshot does not drop a provider already loaded in memory", async
     expect(
         vault.getProviders().find(({ id }) => id === providerId),
     ).toBeDefined();
+});
+
+test("her four-key KV state opens unbound and a binding lands provider, session and partition index that survive a fresh unlock", async () => {
+    const state = newState();
+    const seeded = await seededVault();
+    // Exactly her state after the KV clear: key/meta/index plus the migration
+    // marker, no provider, no session and no entry keys.
+    seeded.vault.entries.clear();
+    state.vault = seeded.vault as unknown as typeof state.vault;
+    state.keyRecord = seeded.keyRecord;
+    state.migrated = seeded.migrated;
+    vi.stubGlobal("fetch", vi.fn(fakeWorker(state)));
+
+    const vault =
+        await import("../src/services/auth-workers/vault/vault-session");
+    const ui = await import("../src/services/auth-workers/vault/ui-session");
+    const bind =
+        await import("../src/services/auth-workers/vault/bind-account");
+    vault.startSession();
+    expect(vault.isUnlocked()).toBe(false);
+    await expect(ui.ensureVaultReady()).resolves.toEqual({ status: "ok" });
+    expect(vault.isUnlocked()).toBe(true);
+    expect(await ui.getVaultStatus()).toMatchObject({
+        initialized: true,
+        migrated: true,
+    });
+    expect(
+        vault.getProviders().filter((provider) => provider.type === "ente"),
+    ).toEqual([]);
+
+    const providerId = await providerIdFor(accountId);
+    await bind.bindVerifiedEnteAccount(
+        accountId,
+        "demo@example.com",
+        binding.token,
+        binding.masterKey,
+    );
+
+    expect(state.vault!.providers).toMatchObject([
+        { id: providerId, displayName: "demo@example.com", mode: "display" },
+    ]);
+    expect(state.sessions?.has(providerId)).toBe(true);
+    expect(state.partitionIndexes?.has(providerId)).toBe(true);
+
+    // A refresh drops the in-memory key; the next unlock still finds it in KV.
+    vault.startSession();
+    expect(vault.isUnlocked()).toBe(false);
+    await vault.unlock();
+    expect(
+        vault.getProviders().find(({ id }) => id === providerId),
+    ).toMatchObject({ displayName: "demo@example.com" });
+    expect(state.sessions?.has(providerId)).toBe(true);
+});
+
+test("binding opens a locked vault by itself and rejects a write that never lands", async () => {
+    const state = newState();
+    const seeded = await seededVault();
+    seeded.vault.entries.clear();
+    state.vault = seeded.vault as unknown as typeof state.vault;
+    state.keyRecord = seeded.keyRecord;
+    state.migrated = seeded.migrated;
+    vi.stubGlobal("fetch", vi.fn(fakeWorker(state)));
+
+    const vault =
+        await import("../src/services/auth-workers/vault/vault-session");
+    const bind =
+        await import("../src/services/auth-workers/vault/bind-account");
+    vault.startSession();
+    expect(vault.isUnlocked()).toBe(false);
+    await bind.bindVerifiedEnteAccount(
+        accountId,
+        "demo@example.com",
+        binding.token,
+        binding.masterKey,
+    );
+    expect(vault.isUnlocked()).toBe(true);
+    const providerId = await providerIdFor(accountId);
+    expect(state.sessions?.has(providerId)).toBe(true);
+
+    // A provider write that fails must reject visibly instead of pretending.
+    const failing = newState();
+    const fresh = await seededVault();
+    fresh.vault.entries.clear();
+    failing.vault = fresh.vault as unknown as typeof failing.vault;
+    failing.keyRecord = fresh.keyRecord;
+    failing.migrated = fresh.migrated;
+    failing.failProviderSave = true;
+    vi.stubGlobal("fetch", vi.fn(fakeWorker(failing)));
+    vault.startSession();
+    await expect(
+        bind.bindVerifiedEnteAccount(
+            accountId,
+            "demo@example.com",
+            binding.token,
+            binding.masterKey,
+        ),
+    ).rejects.toMatchObject({ name: "BindingError", code: "write-failed" });
+    expect(
+        vault.getProviders().filter((provider) => provider.type === "ente"),
+    ).toEqual([]);
+    expect(failing.vault!.providers).toEqual([]);
+    expect(failing.sessions?.has(providerId) ?? false).toBe(false);
+});
+
+test("a missing key is damaged rather than migration, and rebuild clears it then binds again", async () => {
+    const state = newState();
+    const seeded = await seededVault();
+    seeded.vault.entries.clear();
+    state.vault = seeded.vault as unknown as typeof state.vault;
+    state.migrated = seeded.migrated;
+    // The key record is gone while the migrated metadata remains.
+    state.keyRecord = undefined;
+    vi.stubGlobal("fetch", vi.fn(fakeWorker(state)));
+
+    const vault =
+        await import("../src/services/auth-workers/vault/vault-session");
+    const ui = await import("../src/services/auth-workers/vault/ui-session");
+    const bind =
+        await import("../src/services/auth-workers/vault/bind-account");
+    vault.startSession();
+    await expect(ui.ensureVaultReady()).resolves.toEqual({ status: "damaged" });
+    expect(vault.isUnlocked()).toBe(false);
+
+    await expect(ui.rebuildVault()).resolves.toEqual({ ok: true });
+    expect(state.calls).toContain("POST /reset");
+    expect(state.calls).toContain("POST /key");
+    expect(state.keyRecord).toBeDefined();
+    expect(state.vault!.entries.size).toBe(0);
+    expect(vault.isUnlocked()).toBe(true);
+
+    const providerId = await providerIdFor(accountId);
+    await bind.bindVerifiedEnteAccount(
+        accountId,
+        "demo@example.com",
+        binding.token,
+        binding.masterKey,
+    );
+    expect(state.vault!.providers).toMatchObject([
+        { id: providerId, displayName: "demo@example.com" },
+    ]);
+    expect(state.sessions?.has(providerId)).toBe(true);
+    expect(state.partitionIndexes?.has(providerId)).toBe(true);
+
+    vault.startSession();
+    await vault.unlock();
+    expect(
+        vault.getProviders().find(({ id }) => id === providerId),
+    ).toBeDefined();
+});
+
+test("binding rejects visibly when session sync is switched off for the source", async () => {
+    const state = newState();
+    const seeded = await seededVault();
+    seeded.vault.entries.clear();
+    state.vault = seeded.vault as unknown as typeof state.vault;
+    state.keyRecord = seeded.keyRecord;
+    state.migrated = seeded.migrated;
+    vi.stubGlobal("fetch", vi.fn(fakeWorker(state)));
+    const vault =
+        await import("../src/services/auth-workers/vault/vault-session");
+    const bind =
+        await import("../src/services/auth-workers/vault/bind-account");
+    const providerId = await providerIdFor(accountId);
+    state.vault!.providers = [
+        {
+            id: providerId,
+            type: "ente",
+            displayName: "demo@example.com",
+            mode: "display",
+        },
+    ];
+    state.partitionIndexes?.add(providerId);
+    state.sessions = new Map([[providerId, { enabled: false }]]);
+    vault.startSession();
+    await expect(
+        bind.bindVerifiedEnteAccount(
+            accountId,
+            "demo@example.com",
+            binding.token,
+            binding.masterKey,
+        ),
+    ).rejects.toMatchObject({ name: "BindingError", code: "session-disabled" });
+    expect(state.sessions?.get(providerId)).toEqual({ enabled: false });
+    expect(state.vault!.providers).toHaveLength(1);
 });

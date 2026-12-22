@@ -19,15 +19,17 @@ import {
     type VaultIndex,
     type VaultMetadata,
 } from "../../auth/src/services/auth-workers/vault/types";
-import { base64 } from "./password";
 import { sameOrigin } from "./login";
+import { base64 } from "./password";
 import { failure, success } from "./response";
 import {
+    isWrappedVaultKey,
     KEY_BYTES,
-    WRAP_KEY,
+    KEY_MIGRATION_KEY,
     markMigrated,
     readVaultKey,
     sealVaultKey,
+    WRAP_KEY,
     writeVaultKey,
 } from "./vault-key";
 
@@ -64,8 +66,10 @@ interface VaultMeta extends VaultMetadata {
     migrated?: { at: number; by: "session" };
 }
 
-/** Only direct key operations are needed. */
-export type VaultKV = Pick<KVNamespace, "get" | "put" | "delete">;
+/** Only direct key operations are needed; `list` lets a rebuild find every key. */
+export type VaultKV = Pick<KVNamespace, "get" | "put" | "delete"> & {
+    list?: KVNamespace["list"];
+};
 
 /**
  * What the key routes seal with, taken from the deployment's own secrets.
@@ -116,6 +120,136 @@ const unavailable = () =>
         "VAULT_UNAVAILABLE",
         "Vault storage is temporarily unavailable",
     );
+const metaDamaged = () =>
+    new VaultError(
+        503,
+        "VAULT_META_DAMAGED",
+        "Vault metadata is missing or damaged",
+    );
+const indexMissing = (source: string) =>
+    source === LOCAL_SOURCE_ID
+        ? new VaultError(
+              503,
+              "VAULT_INDEX_MISSING",
+              "Vault index is missing or damaged",
+          )
+        : new VaultError(
+              503,
+              "VAULT_SOURCE_DAMAGED",
+              "Vault source index is missing or damaged",
+          );
+
+async function readMeta(kv: VaultKV): Promise<VaultMeta | null> {
+    const text = await kv.get(META_KEY);
+    if (text === null || text === undefined) return null;
+    try {
+        const value = JSON.parse(text) as VaultMeta;
+        if (typeof value !== "object" || value === null || Array.isArray(value))
+            throw new Error("Invalid vault metadata");
+        return value;
+    } catch {
+        throw metaDamaged();
+    }
+}
+
+async function readIndex(
+    kv: VaultKV,
+    key: string,
+): Promise<VaultIndex | undefined> {
+    const text = await kv.get(key);
+    if (text === null || text === undefined) return undefined;
+    try {
+        const value = JSON.parse(text) as VaultIndex;
+        if (
+            typeof value !== "object" ||
+            value === null ||
+            Array.isArray(value) ||
+            typeof value.vaultRevision !== "number" ||
+            !Array.isArray(value.entries) ||
+            !value.entries.every(
+                (entry) =>
+                    typeof entry?.id === "string" &&
+                    typeof entry?.revision === "number",
+            )
+        )
+            return undefined;
+        return value;
+    } catch {
+        return undefined;
+    }
+}
+
+async function safeJson<T>(kv: VaultKV, key: string): Promise<T | null> {
+    try {
+        const text = await kv.get(key);
+        if (text === null || text === undefined) return null;
+        return JSON.parse(text) as T;
+    } catch {
+        return null;
+    }
+}
+
+function keyHealth(meta: VaultMeta, raw: unknown) {
+    const present = raw !== null && raw !== undefined;
+    if (!present) return meta.migrated === undefined;
+    if (!isWrappedVaultKey(raw)) return false;
+    return meta.envelope?.vaultId === raw.vaultId;
+}
+
+/**
+ * Deletes every key of this deployment's vault, after an explicit confirmation.
+ *
+ * This is the recovery path when the vault key is lost, unreadable or no longer
+ * matches the metadata: deleting a broken vault is the only way back, and the
+ * one thing this must never do is delete anything outside `vault:`. KV can list
+ * by prefix, so production removes every vault key; a minimal KV according to
+ * the `VaultKV` interface still gets the known keys and partitions removed.
+ */
+async function resetVault(kv: VaultKV) {
+    const names = new Set<string>([META_KEY, INDEX_KEY, WRAP_KEY]);
+    const meta = await safeJson<VaultMeta>(kv, META_KEY);
+    if (meta) {
+        const vaultId = meta.envelope?.vaultId;
+        if (typeof vaultId === "string") names.add(KEY_MIGRATION_KEY(vaultId));
+        for (const provider of meta.providers ?? []) {
+            if (typeof provider?.id === "string") {
+                names.add(`vault:source:${provider.id}:index`);
+                names.add(sessionKey(provider.id));
+            }
+        }
+    }
+    if (typeof kv.list === "function") {
+        let cursor: string | undefined;
+        do {
+            const page = await kv.list({ prefix: "vault:", cursor });
+            for (const key of page.keys) names.add(key.name);
+            cursor = page.list_complete ? undefined : page.cursor;
+        } while (cursor);
+        for (const name of names) await kv.delete(name);
+    } else {
+        const collect = async (
+            indexKey: string,
+            entryKeyOf: (id: string) => string,
+        ) => {
+            const index = await safeJson<VaultIndex>(kv, indexKey);
+            for (const entry of index?.entries ?? []) {
+                if (typeof entry?.id === "string")
+                    names.add(entryKeyOf(entry.id));
+            }
+        };
+        await collect(INDEX_KEY, entryKey);
+        for (const provider of meta?.providers ?? []) {
+            if (typeof provider?.id === "string") {
+                await collect(
+                    `vault:source:${provider.id}:index`,
+                    (id) => `vault:source:${provider.id}:entry:${id}`,
+                );
+            }
+        }
+        for (const name of names) await kv.delete(name);
+    }
+    return names.size;
+}
 const conflict = (revision: number) =>
     new VaultError(
         409,
@@ -211,13 +345,9 @@ function metadataPatch(body: unknown): VaultMetadata {
  * preference set, in the same way entry revisions do.
  */
 function settingsBox(body: unknown): EncryptedSettings {
-    if (!hasFields(body, "ciphertext", "nonce", "baseRevision")) throw invalid();
-    if (
-        !validBox({
-            ciphertext: body.ciphertext,
-            nonce: body.nonce,
-        })
-    )
+    if (!hasFields(body, "ciphertext", "nonce", "baseRevision"))
+        throw invalid();
+    if (!validBox({ ciphertext: body.ciphertext, nonce: body.nonce }))
         throw invalid();
     const { ciphertext, nonce, baseRevision } = body;
     if (
@@ -299,8 +429,7 @@ interface KeyWriteBody {
     wrap?: { ciphertext: string; nonce: string };
 }
 
-const UNREADABLE =
-    "The vault key cannot be read with this deployment's secret";
+const UNREADABLE = "The vault key cannot be read with this deployment's secret";
 
 /**
  * The key record and the vault it belongs to.
@@ -399,7 +528,9 @@ function keyWriteBody(body: unknown): KeyWriteBody {
 
 const keyBytes = (value: string) => {
     try {
-        const bytes = Uint8Array.from(atob(value), (char) => char.charCodeAt(0));
+        const bytes = Uint8Array.from(atob(value), (char) =>
+            char.charCodeAt(0),
+        );
         return bytes.length === KEY_BYTES && base64(bytes) === value
             ? bytes
             : undefined;
@@ -486,7 +617,11 @@ async function storeKey(
                 );
             return respond({ vaultId: request.vaultId, migrated: true });
         }
-        const record = await sealVaultKey(secrets.current, request.vaultId, key);
+        const record = await sealVaultKey(
+            secrets.current,
+            request.vaultId,
+            key,
+        );
         if (creating) {
             // The marker and the key are written before the meta that makes the
             // vault visible, so a reader never sees an initialized vault it has
@@ -494,7 +629,10 @@ async function storeKey(
             await markMigrated(kv, request.vaultId);
             await kv.put(
                 INDEX_KEY,
-                JSON.stringify({ vaultRevision: 0, entries: [] } satisfies VaultIndex),
+                JSON.stringify({
+                    vaultRevision: 0,
+                    entries: [],
+                } satisfies VaultIndex),
             );
             await writeVaultKey(kv, record);
             const initial: VaultMeta = {
@@ -554,22 +692,24 @@ export function createVaultHandler() {
         const allowed =
             path === "/vault" || path === "/vault/status"
                 ? ["GET"]
-                : path === "/vault/meta" || path === "/vault/sources"
-                  ? ["PATCH"]
-                  : path === "/vault/settings"
-                    ? ["GET", "PUT"]
-                    : keyRoute
-                      ? ["GET", "POST"]
-                      : path === "/vault/entries" ||
-                          path === "/vault/entries/batch"
-                        ? ["POST"]
-                        : sessionMatch
-                          ? ["GET", "PUT", "DELETE"]
-                          : allSessions
-                            ? ["DELETE"]
-                            : idMatch
-                              ? ["PUT", "DELETE"]
-                              : undefined;
+                : path === "/vault/reset"
+                  ? ["POST"]
+                  : path === "/vault/meta" || path === "/vault/sources"
+                    ? ["PATCH"]
+                    : path === "/vault/settings"
+                      ? ["GET", "PUT"]
+                      : keyRoute
+                        ? ["GET", "POST"]
+                        : path === "/vault/entries" ||
+                            path === "/vault/entries/batch"
+                          ? ["POST"]
+                          : sessionMatch
+                            ? ["GET", "PUT", "DELETE"]
+                            : allSessions
+                              ? ["DELETE"]
+                              : idMatch
+                                ? ["PUT", "DELETE"]
+                                : undefined;
         if (!allowed)
             throw new VaultError(404, "NOT_FOUND", "Unknown vault API route");
         if (!allowed.includes(method)) {
@@ -606,6 +746,13 @@ export function createVaultHandler() {
             );
         if (mutate) writing = true;
         try {
+            // Reset runs before any metadata read: recovering a vault whose meta
+            // is missing or damaged is exactly what this route is for.
+            if (path === "/vault/reset") {
+                if (!hasFields(body, "confirm") || body.confirm !== true)
+                    throw invalid();
+                return respond({ removed: await resetVault(kv) });
+            }
             if (
                 sourceId !== LOCAL_SOURCE_ID &&
                 path !== "/vault" &&
@@ -614,7 +761,7 @@ export function createVaultHandler() {
                 !idMatch
             )
                 throw invalid();
-            const meta = await kv.get<VaultMeta>(META_KEY, "json");
+            const meta = await readMeta(kv);
             // The key routes answer before the initialization gate: the key is
             // what decides whether a vault can be opened at all, and a first-run
             // deployment has no meta until the very request that creates it.
@@ -711,6 +858,33 @@ export function createVaultHandler() {
                     });
                 throw uninitialized();
             }
+            if (path === "/vault/status") {
+                const index = await readIndex(kv, keys.indexKey);
+                const rawKey = await safeJson<unknown>(kv, WRAP_KEY);
+                return respond({
+                    initialized: true,
+                    displayName: meta.displayName,
+                    note: meta.note,
+                    entryCount: index?.entries.length ?? 0,
+                    vaultRevision: index?.vaultRevision ?? 0,
+                    // An old vault has an envelope and no key record: its
+                    // master key is still sealed under the vault password it
+                    // was created with, which is what the one-time migration
+                    // asks for. A filed key record also proves migration even
+                    // if the marker write was interrupted.
+                    migrated:
+                        meta.migrated !== undefined ||
+                        (await kv.get(WRAP_KEY)) !== null,
+                    // A damaged index, envelope or key record still reports the
+                    // vault as initialized so the client can offer its recovery
+                    // entry instead of calling the whole status unreadable.
+                    ...(!index ||
+                    !isVaultEnvelope(meta.envelope) ||
+                    !keyHealth(meta, rawKey)
+                        ? { damaged: true }
+                        : {}),
+                });
+            }
             if (path === "/vault/meta") {
                 const updated = { ...meta, ...metadataPatch(body) };
                 await kv.put(META_KEY, JSON.stringify(updated));
@@ -723,9 +897,7 @@ export function createVaultHandler() {
             if (path === "/vault/settings") {
                 if (method === "GET")
                     return respond({
-                        box: meta.settings
-                            ? readableBox(meta.settings)
-                            : null,
+                        box: meta.settings ? readableBox(meta.settings) : null,
                         revision: meta.settings?.revision ?? 0,
                     });
                 const box = settingsBox(body);
@@ -736,7 +908,10 @@ export function createVaultHandler() {
                         "Settings have changed elsewhere",
                         meta.settings?.revision ?? 0,
                     );
-                await kv.put(META_KEY, JSON.stringify({ ...meta, settings: box }));
+                await kv.put(
+                    META_KEY,
+                    JSON.stringify({ ...meta, settings: box }),
+                );
                 return respond({ revision: box.revision });
             }
 
@@ -821,25 +996,9 @@ export function createVaultHandler() {
                     "SOURCE_NOT_FOUND",
                     "Vault source not found",
                 );
-            const index = await kv.get<VaultIndex>(keys.indexKey, "json");
-            if (!index) throw unavailable();
+            const index = await readIndex(kv, keys.indexKey);
+            if (!index) throw indexMissing(sourceId);
 
-            if (path === "/vault/status")
-                return respond({
-                    initialized: true,
-                    displayName: meta.displayName,
-                    note: meta.note,
-                    entryCount: index.entries.length,
-                    vaultRevision: index.vaultRevision,
-                    // An old vault has an envelope and no key record: its
-                    // master key is still sealed under the vault password it
-                    // was created with, which is what the one-time migration
-                    // asks for. A filed key record also proves migration even
-                    // if the marker write was interrupted.
-                    migrated:
-                        meta.migrated !== undefined ||
-                        (await kv.get(WRAP_KEY)) !== null,
-                });
             if (path === "/vault")
                 return respond({
                     providers: meta.providers,
@@ -891,8 +1050,7 @@ export function createVaultHandler() {
             if (!kv) throw unavailable();
             return await route(request, path, kv, secrets);
         } catch (error) {
-            const issue =
-                error instanceof VaultError ? error : unavailable();
+            const issue = error instanceof VaultError ? error : unavailable();
             const body = failure(issue.code, issue.message);
             return Response.json(
                 {

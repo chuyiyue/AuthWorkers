@@ -64,6 +64,26 @@ function fixture() {
         delete: async (key) => {
             store.delete(key);
         },
+        list: (async ({
+            prefix = "",
+            cursor,
+        }: {
+            prefix?: string;
+            cursor?: string;
+        }) => {
+            const names = [...store.keys()]
+                .filter((key) => key.startsWith(prefix))
+                .sort();
+            const start = cursor ? Number(cursor) : 0;
+            const page = names.slice(start, start + 2);
+            const next = start + page.length;
+            const listComplete = next >= names.length;
+            return {
+                keys: page.map((name) => ({ name })),
+                list_complete: listComplete,
+                ...(listComplete ? {} : { cursor: String(next) }),
+            };
+        }) as unknown as KVNamespace["list"],
     };
     const env: WorkerEnv = {
         APP_NAME: "Auth Workers",
@@ -122,9 +142,10 @@ test("initializes, creates, batches, updates and deletes with a consistent index
     });
     expect((await send("/key", "POST", createBody())).status).toBe(201);
     // Creating twice is refused: the vault exists and its key is filed.
-    expect(
-        await send("/key", "POST", createBody()),
-    ).toMatchObject({ status: 409, body: { error: { code: "VAULT_ALREADY_MIGRATED" } } });
+    expect(await send("/key", "POST", createBody())).toMatchObject({
+        status: 409,
+        body: { error: { code: "VAULT_ALREADY_MIGRATED" } },
+    });
     // And the key comes back to the signed-in tab.
     expect(await send("/key")).toMatchObject({
         status: 200,
@@ -183,12 +204,9 @@ test("requires a session and same origin, rejects plaintext and malformed or ove
     ).toBe(401);
     expect(
         (
-            await send(
-                "/key",
-                "POST",
-                createBody(),
-                { Origin: "https://elsewhere.test" },
-            )
+            await send("/key", "POST", createBody(), {
+                Origin: "https://elsewhere.test",
+            })
         ).status,
     ).toBe(403);
     expect(
@@ -491,4 +509,85 @@ test("Ente sessions are opaque, authorized, source scoped, and removable", async
     expect((await send(path(b))).body).toMatchObject({
         data: { enabled: false, box: null },
     });
+});
+
+test("status reports a damaged index or key record without failing the request", async () => {
+    const { send, store } = fixture();
+    await send("/key", "POST", createBody());
+    store.delete("vault:index");
+    expect(await send("/status")).toMatchObject({
+        status: 200,
+        body: { data: { initialized: true, damaged: true, entryCount: 0 } },
+    });
+    store.set("vault:index", JSON.stringify({ vaultRevision: 0, entries: [] }));
+    store.delete("vault:key");
+    expect(await send("/status")).toMatchObject({
+        status: 200,
+        body: { data: { initialized: true, damaged: true, migrated: true } },
+    });
+    store.set("vault:meta", "not-json");
+    expect(await send("/status")).toMatchObject({
+        status: 503,
+        body: { error: { code: "VAULT_META_DAMAGED" } },
+    });
+});
+
+test("a confirmed reset removes every vault key and leaves the rest of KV alone", async () => {
+    const { send, store } = fixture();
+    const entryId = crypto.randomUUID();
+    const source = crypto.randomUUID();
+    const sourceEntry = crypto.randomUUID();
+    const box = { ciphertext: b64(30), nonce: b64(24) };
+    await send("/key", "POST", createBody());
+    await send("/sources", "PATCH", { id: source, displayName: "Fixture" });
+    await send("/sources/" + source + "/session", "PUT", box);
+    await send("/entries", "POST", { id: entryId, ...box });
+    await send(`/entries?sourceId=${source}`, "POST", {
+        id: sourceEntry,
+        ...box,
+    });
+    store.set("vault:stale-test-key", "leftover");
+    store.set("auth:epoch", "0");
+
+    expect((await send("/reset", "POST", {})).status).toBe(400);
+    expect(
+        (
+            await send(
+                "/reset",
+                "POST",
+                { confirm: true },
+                { Origin: "https://elsewhere.test" },
+            )
+        ).status,
+    ).toBe(403);
+    expect(store.get("vault:meta")).toBeTruthy();
+
+    expect(await send("/reset", "POST", { confirm: true })).toMatchObject({
+        status: 200,
+        body: { success: true },
+    });
+    expect([...store.keys()].filter((key) => key.startsWith("vault:"))).toEqual(
+        [],
+    );
+    expect(store.get("auth:epoch")).toBe("0");
+    expect(await send("/status")).toMatchObject({
+        body: { data: { initialized: false } },
+    });
+    // The recovered deployment can create its vault again from the same door.
+    expect((await send("/key", "POST", createBody())).status).toBe(201);
+    expect(await send("/status")).toMatchObject({
+        body: { data: { initialized: true } },
+    });
+});
+
+test("reset still works when the vault metadata is unreadable", async () => {
+    const { send, store } = fixture();
+    await send("/key", "POST", createBody());
+    store.set("vault:meta", "not-json");
+    expect(await send("/reset", "POST", { confirm: true })).toMatchObject({
+        status: 200,
+    });
+    expect([...store.keys()].filter((key) => key.startsWith("vault:"))).toEqual(
+        [],
+    );
 });

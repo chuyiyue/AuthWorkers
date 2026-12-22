@@ -8,6 +8,7 @@ import {
     isUnlocked,
     migrate,
     prepareVault,
+    rebuildVault,
     refreshSettings,
     saveSettings,
     unlock,
@@ -49,6 +50,7 @@ export type VaultReadiness =
     | { status: "ok" }
     | { status: "migration" }
     | { status: "unreadable" }
+    | { status: "damaged" }
     | { status: "failed"; failure: CreateVaultFailure };
 
 /**
@@ -104,12 +106,14 @@ export async function migrateVault(
 /** Re-opens the vault for this tab; the login flow calls it on first paint. */
 export const openVault = unlock;
 
+/** Confirmed rebuild: clears only this deployment's vault and initializes it. */
+export { rebuildVault };
+
 export const updateVaultEntry = updateEntry;
 
 export function advanceHotpCounter(id: string) {
     const entry = getEntries().find((item) => item.id === id);
-    if (!entry || entry.type !== "hotp")
-        throw new Error("HOTP entry missing");
+    if (!entry || entry.type !== "hotp") throw new Error("HOTP entry missing");
     return updateEntry(id, { ...entry, counter: (entry.counter ?? 0) + 1 });
 }
 
@@ -136,9 +140,9 @@ export {
     getEntries,
     getProviders,
     getVaultDisplayName,
-    isUnlocked as vaultUnlocked,
     mirrorSourceIntoVault,
     setProviderMode,
+    isUnlocked as vaultUnlocked,
 } from "./vault-session";
 
 export type VaultMeta = Awaited<ReturnType<typeof updateVaultMeta>>;

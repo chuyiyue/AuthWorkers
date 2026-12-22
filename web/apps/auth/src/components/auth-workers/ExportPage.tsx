@@ -46,6 +46,7 @@ import {
     useExportAction,
     type ExportDraft,
 } from "./useExportAction";
+import { VaultRecoveryCard } from "./VaultRebuild";
 import { WebDavPanel } from "./WebDavPanel";
 
 /**
@@ -178,9 +179,15 @@ const ExportPanel: React.FC = () => {
     const blockedReason = block ? exportBlockMessage(block) : undefined;
     const exportAction = useExportAction({ draft, entries });
     const unreadable = readings.filter((r) => r.status != "ready");
+    const vaultNotReady = readings.some(
+        (r) => r.kind == "kv" && r.status != "ready",
+    );
 
     return (
         <>
+            {vaultNotReady && (
+                <VaultRecoveryCard onRetry={() => void refresh()} />
+            )}
             <AuthWorkersCard>
                 <Stack sx={{ gap: 1.5 }}>
                     <Stack
