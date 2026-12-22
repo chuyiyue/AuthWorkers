@@ -37,6 +37,7 @@ import {
     pageMaxWidth,
     popupPaperSx,
     radiusControl,
+    rowGap,
     rowMinHeight,
     shownTags,
     surfaceDark,
@@ -507,7 +508,7 @@ export const ListRow: React.FC<ListRowProps> = ({
             sx={{
                 flexWrap: { xs: "wrap", sm: "nowrap" },
                 alignItems: "center",
-                columnGap: 1.25,
+                columnGap: rowGap,
                 rowGap: 0.5,
                 minWidth: 0,
                 width: "100%",

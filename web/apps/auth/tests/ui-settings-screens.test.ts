@@ -165,6 +165,33 @@ test("settings is one flat list, and the menu keeps only settings and sign-out",
     );
 });
 
+/**
+ * The settings list is one column of equal rows. These are the rules the row
+ * layout depends on, checked at the shared layer so no screen can pass a style
+ * that makes one row taller or tinted than the next.
+ */
+test("the settings rows share one height and one icon box", () => {
+    const design = read("components/auth-workers/design.ts");
+    const settings = read("components/auth-workers/SettingsPage.tsx");
+    const ui = read("components/auth-workers/ui.tsx");
+
+    // One number for the row, shared by every list row.
+    expect(design).toMatch(/export const rowMinHeight = 52;/);
+    expect(ui).toContain("minHeight: rowMinHeight");
+    expect(settings).toContain("rowIconSize");
+    expect(settings).toContain("rowIconRadius");
+    // The icon square is a token now, not a literal per screen.
+    expect(settings).not.toMatch(/width: 30,\s*\n\s*height: 30/);
+});
+
+test("no settings row carries a background of its own", () => {
+    const settings = read("components/auth-workers/SettingsPage.tsx");
+    const ui = read("components/auth-workers/ui.tsx");
+    // The row links paint only on hover/active; the resting state is the card.
+    expect(ui).toContain("backgroundColor: \"transparent\"");
+    expect(settings).not.toMatch(/<ListRow[^>]*sx=\{\{[^}]*backgroundColor/);
+});
+
 test("settings rows have no subtitles or hints", () => {
     const settings = read("components/auth-workers/navigation.ts");
     expect(settings).not.toContain("InfoHint");

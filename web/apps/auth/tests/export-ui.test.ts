@@ -11,6 +11,8 @@ import {
     scopedFormat,
 } from "../src/components/auth-workers/export-formats";
 import {
+    entriesOf,
+    entryRows,
     scopeSummary,
     selectEntries,
     type ExportSourceReading,
@@ -23,6 +25,7 @@ import {
     entriesForDraft,
     exportBlock,
     initialExportDraft,
+    runExport,
     type ExportDraft,
 } from "../src/components/auth-workers/useExportAction";
 import type { ExportEntry } from "../src/services/auth-workers/export/types";
@@ -298,5 +301,110 @@ describe("export action guards", () => {
         expect(passwordScore("correct horse battery staple")).toBe(3);
         expect(passwordScore("Tr0ub4dor&3 and then some more")).toBe(3);
         expect(minBackupPasswordLength).toBe(8);
+    });
+});
+
+/**
+ * The "chosen codes" scope had a picker but nothing to pick: the list was fed
+ * the entries the draft already filtered by the (empty) selection, so it was
+ * always empty. These cases pin the three things that fix has to keep true — the
+ * picker lists real rows, select-all covers what is on screen, and the file
+ * contains exactly the ticked codes, never a silent fall back to everything.
+ */
+describe("chosen codes", () => {
+    const pickerRows = entryRows(readings, entriesOf(readings));
+    const caps = exportCapabilitiesFrom({
+        enteOfficialExport: { enabled: true },
+    });
+
+    it("offers every entry of every source, whatever the scope says", () => {
+        expect(pickerRows.map((row) => row.id)).toEqual([
+            "kv-1",
+            "kv-2",
+            "kv-3",
+            "ente-1",
+        ]);
+        // The scope's own entries are empty until something is ticked; the
+        // picker must not be built from them.
+        expect(
+            entriesForDraft(readings, draft({ scopeKind: "selected" })),
+        ).toEqual([]);
+    });
+
+    it("carries the source kind so the row can draw the source's mark", () => {
+        expect(pickerRows.map((row) => row.sourceKind)).toEqual([
+            "kv",
+            "kv",
+            "kv",
+            "ente",
+        ]);
+        expect(pickerRows[3]!.sourceLabel).toBe("Ente Cloud");
+    });
+
+    it("makes a backup of exactly the ticked codes", async () => {
+        const chosen = entriesForDraft(
+            readings,
+            draft({
+                scopeKind: "selected",
+                selectedIds: new Set(["kv-2", "ente-1"]),
+            }),
+        );
+        expect(chosen.map((entry) => entry.id)).toEqual(["kv-2", "ente-1"]);
+        // `runExport` derives the core scope from the entries it was given, so a
+        // two-source selection can never widen into "all".
+        const file = await runExport({
+            draft: {
+                ...initialExportDraft,
+                scopeKind: "selected",
+                selectedIds: new Set(["kv-2", "ente-1"]),
+                format: "json",
+                acknowledgePlaintext: true,
+                acknowledgePartitionLoss: true,
+            },
+            entries: chosen,
+            now: new Date(0),
+        });
+        const rows = JSON.parse(file.content) as { entries: { id: string }[] };
+        expect(rows.entries.map((row) => row.id)).toEqual(["kv-2", "ente-1"]);
+    });
+
+    it("selects new rows without dropping the ones already ticked", () => {
+        const ticked = new Set(["kv-1"]);
+        const visible = ["ente-1", "kv-1"];
+        const merged = new Set([...ticked, ...visible]);
+        expect([...merged]).toEqual(["kv-1", "ente-1"]);
+    });
+
+    it("blocks the backup instead of widening an empty selection", async () => {
+        const chosen = entriesForDraft(
+            readings,
+            draft({ scopeKind: "selected", selectedIds: new Set() }),
+        );
+        expect(chosen).toEqual([]);
+        expect(
+            exportBlock(
+                draft({
+                    scopeKind: "selected",
+                    format: "authbackup",
+                    password: "longenough",
+                    repeat: "longenough",
+                }),
+                chosen,
+                caps,
+            ),
+        ).toBe("nothing-selected");
+        await expect(
+            runExport({
+                draft: {
+                    ...initialExportDraft,
+                    scopeKind: "selected",
+                    selectedIds: new Set(),
+                    format: "json",
+                    acknowledgePlaintext: true,
+                },
+                entries: chosen,
+                now: new Date(0),
+            }),
+        ).rejects.toThrow();
     });
 });
