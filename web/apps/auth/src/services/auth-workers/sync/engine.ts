@@ -65,6 +65,28 @@ export const capabilitiesOf = (
         ? scanCapabilities
         : capabilities;
 export type ConflictChoice = "keep-kv" | "keep-ente" | "keep-both";
+
+/**
+ * One explicit write request: one KV entry, one target Ente source.
+ *
+ * `intent` is not a hint, it is the authorisation: the engine refuses anything
+ * that does not say `single-entry`, so a call site written by accident cannot
+ * reach the transport. There is no list form of this type — that is what keeps
+ * "sync now" from becoming an upload.
+ */
+export interface SyncExportRequest {
+    entryId: string;
+    sourceId: string;
+    intent: "single-entry";
+    /**
+     * True only after the user has answered the question this raises: Ente
+     * already holds a code with the same payload but this row has no mapping
+     * for it. Adoption is the default; the flag exists so a caller can say "the
+     * user chose to create a separate copy" and the claim is skipped.
+     */
+    confirmClaim?: boolean;
+}
+
 export interface SyncConflict {
     id: string;
     revision: number;
@@ -113,6 +135,45 @@ export interface SyncResult extends SyncStatus {
     detachConfirmations: string[];
     targetChangeConfirmations: { id: string; sourceId: string }[];
 }
+
+/**
+ * What makes two rows the same code.
+ *
+ * A copy that has to find its remote twin, or that has to recognise the row it
+ * already created, cannot compare ids: an id only exists after a successful
+ * create, which is exactly the answer that gets lost. So the comparison is the
+ * payload that produces the code — issuer, account, secret, type, digits,
+ * period, algorithm, and for HOTP the counter — and nothing else. Tags, notes,
+ * pinning and trash state are per-row bookkeeping and must not keep two copies
+ * of one secret apart.
+ */
+export const fingerprint = (otp: VaultOtp) => {
+    const parts = [
+        otp.issuer,
+        otp.account,
+        otp.secret,
+        otp.type,
+        otp.type === "hotp" ? (otp.counter ?? 0) : "",
+    ];
+    const key = parts
+        .map((part) => String(part).trim().toLowerCase().replace(/\s+/g, ""))
+        .join("|");
+    // Two 32-bit FNV-1a passes over the key, written as fixed-width hex: the
+    // comparison is between strings of one length, so no issuer, account or
+    // secret can shift a boundary and make two different codes look alike.
+    let a = 0x811c9dc5;
+    let b = 0x01000193;
+    for (let index = 0; index < key.length; index++) {
+        const code = key.charCodeAt(index);
+        a = Math.imul(a ^ code, 0x01000193) >>> 0;
+        b = Math.imul(b ^ (code + index), 0x01000193) >>> 0;
+    }
+    return `${a.toString(16).padStart(8, "0")}${b
+        .toString(16)
+        .padStart(8, "0")}:${String(otp.digits)}/${String(otp.period)}/${String(
+        otp.algorithm,
+    )}`;
+};
 
 export function decode(remote: Extract<EnteRecord, { uri: string }>) {
     const otp = parseOtpAuthUri(remote.uri);
@@ -174,6 +235,35 @@ export function createSyncEngine(
         entry.retiredEnteLinks?.some(
             (link) => link.sourceId === sourceId && link.choice !== "keep",
         ) ?? false;
+    /**
+     * A single-entry write reports the same two states a scan does, so the
+     * screen that started it can show progress without knowing which path ran.
+     */
+    const setWriteState = (
+        state: Extract<SyncStatus["state"], "running" | "idle">,
+    ) => {
+        status = { ...status, state };
+    };
+    const saveRow = (entry: VaultEntry, revision: number) =>
+        ports.save(entry, revision);
+    /** `save` plus the acknowledgement fields the sync bookkeeping needs. */
+    const adopt = (entry: VaultEntry, revision: number, remote: EnteRecord) =>
+        saveRow(
+            {
+                ...entry,
+                enteEntityId: remote.id,
+                enteTombstone: remote.deleted === true,
+                syncState: entry.syncWithEnte ? "synced" : "local-only",
+                lastSyncedAt: Date.now(),
+                syncBase: {
+                    kvUpdatedAt: entry.updatedAt,
+                    kvRevision: revision + 1,
+                    enteVersion: remote.version,
+                },
+            },
+            revision,
+        );
+
     const getSyncStatus = (): SyncStatus => {
         ports.checkSession?.();
         const rows = ports.list();
@@ -263,6 +353,10 @@ export function createSyncEngine(
                 extra: _extra,
                 ...base
             } = previous ?? {};
+            // Roye 19:21 rule 1: a pull writes KV and nothing about the target
+            // choice. A row that already exists keeps the targets the user set —
+            // a target they removed must not come back — so only a row this pull
+            // creates gets the source it was read from.
             const entry: VaultEntry = {
                 ...(decoded ? { ...base, ...decoded.otp } : previous!),
                 id: previous?.id ?? crypto.randomUUID(),
@@ -270,12 +364,16 @@ export function createSyncEngine(
                 updatedAt: now,
                 origin: previous?.origin ?? "ente",
                 sourceId: previous?.sourceId ?? sourceId,
-                syncTargetSourceId: sourceId,
+                syncTargetSourceId: previous
+                    ? previous.syncTargetSourceId
+                    : sourceId,
                 // An entry imported from Ente belongs to that source only. It
                 // is a first-class entry, not a copy, so it can itself be
                 // pointed at other sources from the edit screen.
-                syncTargetSourceIds: [sourceId],
-                syncWithEnte: true,
+                syncTargetSourceIds: previous
+                    ? previous.syncTargetSourceIds
+                    : [sourceId],
+                syncWithEnte: previous ? previous.syncWithEnte : true,
                 syncState: "synced",
                 trashedAt:
                     !decoded || decoded.trashed
@@ -292,16 +390,28 @@ export function createSyncEngine(
             record(entry.id, action, "applied");
         }
 
+        /**
+         * One remote write, and the only place a transport is called.
+         *
+         * `create` is refused here on purpose. A create is the one mutation whose
+         * id does not exist before the answer, so it is the only one that has to
+         * look for an existing twin first — that lives in `exportEntry`, which is
+         * reached by naming one entry and one target. A scan that somehow got
+         * write flags therefore cannot create anything.
+         */
         async function push(row: SyncRow, remote?: EnteRecord, detach = false) {
             const { entry, revision } = row;
+            if (!remote) {
+                await setState(row, "pending");
+                record(entry.id, "create", "pending");
+                return;
+            }
             const trashed = detach || entry.trashedAt != null;
-            const kind = !remote
-                ? "create"
-                : trashed
-                  ? "trash"
-                  : remote.deleted || decode(remote).trashed
-                    ? "restore"
-                    : "update";
+            const kind = trashed
+                ? "trash"
+                : remote.deleted || decode(remote).trashed
+                  ? "restore"
+                  : "update";
             current = { id: entry.id, action: kind };
             const write = ports.writeEnte;
             if (
@@ -316,20 +426,14 @@ export function createSyncEngine(
             }
             ports.checkSession?.();
             const uri = encode(
-                detach && remote && !remote.deleted
-                    ? decode(remote).otp
-                    : entry,
+                detach && !remote.deleted ? decode(remote).otp : entry,
                 trashed,
             );
-            const ack = await write(
-                remote && kind !== "create"
-                    ? { kind, expected: remote, uri }
-                    : { kind: "create", localId: entry.id, uri },
-            );
+            const ack = await write({ kind, expected: remote, uri });
             if (
                 ack.deleted ||
-                (remote &&
-                    (ack.id !== remote.id || ack.version <= remote.version))
+                ack.id !== remote.id ||
+                ack.version <= remote.version
             )
                 throw new Error("Invalid Ente write acknowledgement");
             await acknowledge(
@@ -407,49 +511,52 @@ export function createSyncEngine(
         }
 
         try {
-            const remotes = new Map(
-                (await ports.readEnte()).map((remote) => [remote.id, remote]),
-            );
+            const remotes = await readRemotes();
             ports.checkSession?.();
             const allRows = ports.list();
             const rows = allRows.filter(({ entry }) => appliesTo(entry));
             const retiring = allRows.filter(({ entry }) =>
                 pendingRetirement(entry),
             );
-            const mapped = new Set(
+            /**
+             * One Ente entity, one KV row — across every row and partition.
+             *
+             * This used to be "entities of the rows that apply to this source",
+             * so re-pointing a row at another source, or reading the same
+             * account under two partitions, dropped the mapping out of the set
+             * and the next scan imported the same entity as a new row with a new
+             * UUID. The id is global, so the check is global: any row that names
+             * the entity at all owns it, whatever its targets say now.
+             */
+            const owned = new Set(
                 allRows.flatMap(({ entry }) => [
-                    ...(appliesTo(entry) && entry.enteEntityId
-                        ? [entry.enteEntityId]
-                        : []),
-                    ...(entry.retiredEnteLinks ?? [])
-                        .filter((link) => link.sourceId === sourceId)
-                        .map((link) => link.entityId),
+                    ...(entry.enteEntityId ? [entry.enteEntityId] : []),
+                    // An entity this row used to be joined to is spoken for too:
+                    // a target the user removed must not come back as an import.
+                    ...(entry.retiredEnteLinks ?? []).map(
+                        (link) => link.entityId,
+                    ),
                 ]),
             );
-            // An entity already owed to this source by a local entry is not
-            // imported a second time. That covers `enteEntityId` (the entry owns
-            // the row) and `syncDestinationIds` (the entry is a multi-select
-            // copy target), so a synced copy never grows a nested duplicate of
-            // the row it was created from. It also keeps the relation graph a
-            // tree: a copy can never point at a copy.
-            const owed = new Set(
-                allRows.flatMap(({ entry }) => [
-                    ...(entry.enteEntityId &&
-                    entry.syncTargetSourceId === sourceId
-                        ? [entry.enteEntityId]
-                        : []),
-                    ...(entry.syncDestinationIds?.includes(sourceId)
-                        ? entry.enteEntityId
-                            ? [entry.enteEntityId]
-                            : []
-                        : []),
-                ]),
+            /**
+             * A code this deployment already stores matches the entity that
+             * produced it, even when no row names the id.
+             *
+             * Without this, a row whose mapping was lost — an edit that reset
+             * the target, a partition read under a second account — let the same
+             * code in again under a fresh UUID. The code is the identity; the
+             * entity id is only the name it happens to carry here.
+             */
+            const occupied = new Set(
+                allRows
+                    .filter(({ entry }) => !entry.displayOnly)
+                    .map(({ entry }) => fingerprint(entry)),
             );
             const imports = [...remotes.values()].filter(
                 (remote) =>
                     !remote.deleted &&
-                    !mapped.has(remote.id) &&
-                    !owed.has(remote.id),
+                    !owned.has(remote.id) &&
+                    !claimable(remote, occupied),
             );
             status.total = rows.length + imports.length + retiring.length;
             for (const { entry, revision } of retiring) {
@@ -572,7 +679,12 @@ export function createSyncEngine(
                 status.processed++;
             }
             for (const remote of imports) {
+                // The claim is re-read per import: an import adds a row, and two
+                // entities carrying one code must not both become rows.
+                if (claimable(remote, occupied)) continue;
                 await pull(remote);
+                const code = liveCode(remote);
+                if (code !== undefined) occupied.add(code);
                 status.processed++;
             }
             status = { ...status, state: "complete", lastSyncAt: Date.now() };
@@ -595,6 +707,41 @@ export function createSyncEngine(
         };
     }
 
+    /**
+     * The read half of one write: what Ente holds right now, as a map.
+     *
+     * A create has to answer "does Ente already have this code?" before it
+     * posts, and an acknowledgement has to be read back before it is
+     * trusted. Both read through the same port the scan reads through, so a
+     * synthetic fixture measures the same code path as a real account.
+     */
+    async function readRemotes() {
+        return new Map(
+            (await ports.readEnte()).map((remote) => [remote.id, remote]),
+        );
+    }
+    const liveCode = (remote: EnteRecord) => {
+        if (remote.deleted) return undefined;
+        try {
+            const { otp } = decode(remote);
+            return fingerprint(otp);
+        } catch {
+            return undefined;
+        }
+    };
+    /**
+     * True when this entity carries a code the vault must not store again.
+     *
+     * The rule is one code, one row: an entity is claimed when a live KV row
+     * already has that payload, or when an earlier entity in the same scan has
+     * it. A trashed entity has no payload worth storing, so it is skipped
+     * without being counted as a claim.
+     */
+    const claimable = (remote: EnteRecord, occupied: Set<string>) => {
+        if (remote.deleted) return false;
+        const code = liveCode(remote);
+        return code !== undefined && occupied.has(code);
+    };
     const start = (resolution?: SyncConflict & { choice: ConflictChoice }) => {
         if (running) {
             if (resolution) throw new Error("Sync already running");
@@ -605,10 +752,132 @@ export function createSyncEngine(
         });
         return running;
     };
+
+    /**
+     * Roye 19:21 rule 3: one explicitly chosen KV entry, one target source.
+     *
+     * This is the only path in the engine that can write to Ente, and nothing
+     * calls it on its own: no scan, no restore, no pull, no conflict resolution.
+     * The caller names a row and a source; everything else is checked here,
+     * in this order, before a byte of a code is encoded:
+     *
+     * - the row exists and belongs to this source (`appliesTo`), so a source can
+     *   only be told about an entry that is pointed at it;
+     * - the row is a KV row, not a display row, not a mirror copy, not an Ente
+     *   import being pushed back to where it came from;
+     * - the target is not the row's own source, and the row is not trashed;
+     * - the row's targets still name this source, because the write is for a
+     *   target the user selected and not for one that merely exists.
+     *
+     * `intent` is the marker the vault session sets when the user acts on one
+     * row. Without it this refuses, so a caller cannot reach the transport by
+     * accident.
+     */
+    async function exportEntry(request: SyncExportRequest) {
+        ports.checkSession?.();
+        const { entryId, sourceId: targetId, intent, confirmClaim } = request;
+        if (intent !== "single-entry")
+            throw new Error("Not an explicit request");
+        if (targetId !== sourceId) throw new Error("Target is not this source");
+        const row = ports.list().find(({ entry }) => entry.id === entryId);
+        if (!row) throw new Error("Vault entry not found");
+        const entry = row.entry;
+        if (!appliesTo(entry)) throw new Error("Target is not selected here");
+        if (entry.displayOnly) throw new Error("A display row cannot be sent");
+        if (entry.mirroredFromEntryId !== undefined)
+            throw new Error("A mirrored copy cannot be sent");
+        if (entry.syncSourceEntry !== undefined)
+            throw new Error("A copy cannot be sent");
+        if (entry.sourceId !== LOCAL_SOURCE_ID)
+            throw new Error("Only a KV entry can be sent");
+        if (entry.sourceId === targetId)
+            throw new Error("Target must differ from the source");
+        if (!entry.syncWithEnte) throw new Error("This entry is not targeted");
+        if (entry.trashedAt != null)
+            throw new Error("A trashed entry cannot be sent");
+        if (ports.mayWrite?.(entry) === false)
+            throw new Error("Writing is off");
+        const write = ports.writeEnte;
+        if (!write) throw new Error("Ente transport unavailable");
+        setWriteState("running");
+        try {
+            const remotes = await readRemotes();
+            const remote = entry.enteEntityId
+                ? remotes.get(entry.enteEntityId)
+                : undefined;
+            if (remote) {
+                // The update half is naturally idempotent: the entity already
+                // exists and the payload is checked against the version it was
+                // read at, so a retry cannot add a second row.
+                const ack = await write({
+                    kind: "update",
+                    expected: remote,
+                    uri: encode(entry, false),
+                });
+                if (
+                    ack.deleted ||
+                    ack.id !== remote.id ||
+                    ack.version <= remote.version
+                )
+                    throw new Error("Invalid Ente write acknowledgement");
+                await adopt(entry, row.revision, ack);
+                return { outcome: "updated" as const, enteEntityId: remote.id };
+            }
+            /**
+             * A create has no id until the server answers, so the claim happens
+             * before the POST: if Ente already holds this exact code, the row
+             * adopts that entity instead of adding another copy. And if the id
+             * does come back but the local save fails, the claim is re-read
+             * before the error is handed back — the retry then finds the entity
+             * by its payload and adopts it, so the copies stop here instead of
+             * doubling on every attempt.
+             */
+            const claim = (current: Map<string, EnteRecord>) =>
+                [...current.values()]
+                    .filter((record) => record.deleted !== true)
+                    .find((record) => liveCode(record) === fingerprint(entry));
+            if (!confirmClaim) {
+                const found = claim(remotes);
+                if (found) {
+                    await adopt(entry, row.revision, found);
+                    return {
+                        outcome: "claimed" as const,
+                        enteEntityId: found.id,
+                    };
+                }
+            }
+            try {
+                const ack = await write({
+                    kind: "create",
+                    localId: entry.id,
+                    uri: encode(entry, false),
+                });
+                if (ack.deleted || ack.id === "")
+                    throw new Error("Invalid Ente write acknowledgement");
+                await adopt(entry, row.revision, ack);
+                return { outcome: "created" as const, enteEntityId: ack.id };
+            } catch (error) {
+                // The row may have been saved by the server before the local
+                // save failed. Reading it back and adopting the mapping is what
+                // stops the retry from creating the same code twice.
+                await readRemotes()
+                    .then(async (current) => {
+                        const found = claim(current);
+                        if (found) await adopt(entry, row.revision, found);
+                    })
+                    .catch(() => undefined);
+                throw error;
+            }
+        } finally {
+            setWriteState("idle");
+        }
+    }
+
     return {
         syncNow: () => start(),
         getSyncStatus,
         resolveConflict: (conflict: SyncConflict, choice: ConflictChoice) =>
             start({ ...conflict, choice }),
+        exportEntry,
     };
 }

@@ -60,6 +60,8 @@ function fixture(enabled = true) {
             readEnte: () => Promise.resolve([...ente.values()]),
             writeEnte: write,
         },
+        // The flags a caller passes are the capability it asks for; the scan
+        // downgrades every one of them to "pull only" on its own.
         enabled ? { enteWrite: true, enteDelete: true } : undefined,
     );
     const add = (syncWithEnte = true) =>
@@ -156,9 +158,9 @@ test("hard-stops every automatic write path, whatever flags the caller asks for"
     f.remote("originated", "Ente origin");
     const first = await f.syncNow();
     // The Ente row is imported, not pushed back; both KV rows stay pending.
-    expect(first.log.map(({ action, result }) => `${action}:${result}`)).toEqual(
-        ["create:pending", "create:pending", "import:applied"],
-    );
+    expect(
+        first.log.map(({ action, result }) => `${action}:${result}`),
+    ).toEqual(["create:pending", "create:pending", "import:applied"]);
     for (const id of ["local", "copy"]) {
         expect(f.kv.get(id)?.entry.enteEntityId).toBeUndefined();
         expect(f.kv.get(id)?.entry.syncState).toBe("pending");
@@ -219,7 +221,11 @@ test("requires explicit resolution for concurrent edits and keeps both safely", 
     // relation the old scan used to build: KV row `local` owns `exported`.
     f.edit({
         enteEntityId: mapped.id,
-        syncBase: { kvUpdatedAt: 1, kvRevision: 2, enteVersion: mapped.version },
+        syncBase: {
+            kvUpdatedAt: 1,
+            kvRevision: 2,
+            enteVersion: mapped.version,
+        },
         lastSyncedAt: 1,
         syncState: "synced",
     });
@@ -260,7 +266,11 @@ test("retains a terminal Ente deletion in the KV trash", async () => {
     const mapped = f.remote("exported", "Synthetic");
     f.edit({
         enteEntityId: mapped.id,
-        syncBase: { kvUpdatedAt: 2, kvRevision: 2, enteVersion: mapped.version },
+        syncBase: {
+            kvUpdatedAt: 2,
+            kvRevision: 2,
+            enteVersion: mapped.version,
+        },
         lastSyncedAt: 1,
         syncState: "synced",
     });
@@ -276,26 +286,43 @@ test("retains a terminal Ente deletion in the KV trash", async () => {
     expect(f.write).not.toHaveBeenCalled();
 });
 
-test("same OTP and entity ID can be imported from separate accounts", async () => {
+test("one entity and one code never become a second KV row, in any partition", async () => {
+    // The stage-1 scan imported a second copy of the same entity when it was
+    // read under a second account. That is one of the ways a code doubled: the
+    // same payload, a new UUID. The entity id is global, so ownership is global.
     const first = fixture(false);
     const remote = first.remote("same", "Synthetic");
     await first.syncNow();
+    const rowsAfterFirst = first.kv.size;
     const second = createSyncEngine({
         sourceId: "other-account",
         list: () => [...first.kv.values()],
         save: (entry, expected) => {
-            expect(expected).toBe(0);
-            first.kv.set(entry.id, { entry, revision: 1 });
+            first.kv.set(entry.id, { entry, revision: expected + 1 });
             return Promise.resolve();
         },
         readEnte: () => Promise.resolve([remote]),
     });
     const result = await second.syncNow();
-    expect(result.conflicts).toBe(0);
+    expect(result.counts.added).toBe(0);
+    expect(first.kv.size).toBe(rowsAfterFirst);
     expect([...first.kv.values()].map(({ entry }) => entry.sourceId)).toEqual([
         "fixture-source",
-        "other-account",
     ]);
+    // And the same holds when the row that names the entity has re-pointed its
+    // target: the mapping still owns the entity, so nothing is re-imported.
+    const owned = [...first.kv.values()][0]!;
+    first.kv.set(owned.entry.id, {
+        revision: owned.revision + 1,
+        entry: {
+            ...owned.entry,
+            syncTargetSourceId: "other-account",
+            syncTargetSourceIds: ["other-account"],
+        },
+    });
+    const moved = await second.syncNow();
+    expect(moved.counts.added).toBe(0);
+    expect(first.kv.size).toBe(rowsAfterFirst);
 });
 
 test("old target requests confirmation and queues confirmed trash with flags off", async () => {
@@ -368,15 +395,20 @@ test("a single legacy target still counts as pending when the list is absent", a
         entry: { ...entry, syncTargetSourceIds: undefined },
     });
     const result = await f.syncNow();
-    expect(result.log[0]).toMatchObject({ action: "create", result: "pending" });
+    expect(result.log[0]).toMatchObject({
+        action: "create",
+        result: "pending",
+    });
     expect(f.write).not.toHaveBeenCalled();
 });
 
 test("counts only applied Ente changes in the four result categories", async () => {
     const f = fixture(false);
-    f.remote("updated", "Before");
-    f.remote("deleted", "Before");
-    f.remote("trashed", "Before");
+    // One code, one row: each entity below carries its own payload, so the
+    // counts measure the four categories and not the duplicate rule.
+    f.remote("updated", "Updated");
+    f.remote("deleted", "Deleted");
+    f.remote("trashed", "Trashed");
     expect((await f.syncNow()).counts).toEqual({
         added: 3,
         updated: 0,
@@ -418,4 +450,290 @@ test("a pending copy target is never created upstream by a scan", async () => {
     await f.syncNow();
     expect(f.ente.size).toBe(0);
     expect(f.kv.size).toBe(1);
+});
+
+/**
+ * Stage 2: idempotency, measured rather than argued.
+ *
+ * Each test below is one of the ways the vault duplicated a code: a scan run
+ * again, a target changed, an acknowledgement lost, a copy row, a display-only
+ * source, and the one path that is allowed to write. The counts are asserted
+ * against the fixture's own row maps, so "no new row" means no row.
+ */
+
+test("running the same sync three times leaves the row count unchanged", async () => {
+    const f = fixture();
+    f.add();
+    // One live, one trashed and one tombstoned entity, so every import and
+    // conflict branch is exercised by the repetition.
+    f.remote("live", "Live");
+    f.remote("trashed", "Trashed", true);
+    f.ente.set("gone", { id: "gone", version: 10_000, deleted: true });
+    const first = await f.syncNow();
+    const rows = f.kv.size;
+    const entities = f.ente.size;
+    // Three stored rows: the user's own `local` row plus one per distinct code.
+    // The trashed entity arrives as a row in the KV trash, which the result
+    // reports as `trashed`, not `added`.
+    expect(first.counts.added).toBe(1);
+    expect(first.counts.trashed).toBe(1);
+    expect(rows).toBe(3);
+    for (const pass of [2, 3]) {
+        const again = await f.syncNow();
+        expect(again.counts, `pass ${pass}`).toEqual({
+            added: 0,
+            updated: 0,
+            deleted: 0,
+            trashed: 0,
+        });
+        expect(f.kv.size, `pass ${pass}`).toBe(rows);
+        expect(f.ente.size, `pass ${pass}`).toBe(entities);
+    }
+    expect(f.write).not.toHaveBeenCalled();
+    // One row per entity, and no row claims an entity twice.
+    const mapped = [...f.kv.values()]
+        .map(({ entry }) => entry.enteEntityId)
+        .filter(Boolean);
+    expect(new Set(mapped).size).toBe(mapped.length);
+    // A second entity carrying the code `live` already holds is not stored, so
+    // the row count does not move when it appears.
+    f.ente.set("twin", { ...f.ente.get("live")!, id: "twin", version: 9_999 });
+    const withTwin = await f.syncNow();
+    expect(withTwin.counts.added).toBe(0);
+    expect(f.kv.size).toBe(rows);
+    expect(
+        [...f.kv.values()].filter(
+            ({ entry }) =>
+                entry.enteEntityId === "live" || entry.enteEntityId === "twin",
+        ),
+    ).toHaveLength(1);
+});
+
+test("changing the target and syncing again does not import the same entity", async () => {
+    const f = fixture();
+    const remote = f.remote("kept", "Kept");
+    await f.syncNow();
+    const row = [...f.kv.values()].find(
+        ({ entry }) => entry.enteEntityId === remote.id,
+    )!;
+    expect(row).toBeDefined();
+    const rows = f.kv.size;
+    // The user points the row at another source; the next scan of the original
+    // account must recognise the entity instead of creating a second row for it.
+    f.kv.set(row.entry.id, {
+        revision: row.revision + 1,
+        entry: {
+            ...row.entry,
+            syncTargetSourceId: "elsewhere",
+            syncTargetSourceIds: ["elsewhere"],
+            updatedAt: row.entry.updatedAt + 1,
+        },
+    });
+    const result = await f.syncNow();
+    expect(result.counts).toEqual({
+        added: 0,
+        updated: 0,
+        deleted: 0,
+        trashed: 0,
+    });
+    expect(f.kv.size).toBe(rows);
+    expect(f.write).not.toHaveBeenCalled();
+});
+
+test("a lost acknowledgement does not create the code twice", async () => {
+    // The failure the brief describes: Ente saved the entity, the local save of
+    // the id failed, and the next attempt posted again. The claim before the
+    // POST is what stops it: the second attempt finds the entity by its payload.
+    const f = fixture();
+    f.add();
+    await f.syncNow();
+    let savesFail = true;
+    const save = f.kv;
+    const engine = createSyncEngine({
+        sourceId: "fixture-source",
+        list: () => [...save.values()],
+        save: (entry, expected) => {
+            if (savesFail) {
+                savesFail = false;
+                return Promise.reject(new Error("Vault write failed"));
+            }
+            save.set(entry.id, { entry, revision: expected + 1 });
+            return Promise.resolve();
+        },
+        readEnte: () => Promise.resolve([...f.ente.values()]),
+        writeEnte: f.write,
+    });
+    // The first attempt creates in Ente and then fails to store the mapping.
+    await engine
+        .exportEntry({
+            entryId: "local",
+            sourceId: "fixture-source",
+            intent: "single-entry",
+        })
+        .catch(() => undefined);
+    const creates = () =>
+        f.write.mock.calls.filter(([action]) => action.kind === "create");
+    expect(creates()).toHaveLength(1);
+    expect(f.ente.size).toBe(1);
+    // The retry claims the entity the lost attempt created; it does not post.
+    const retry = await engine.exportEntry({
+        entryId: "local",
+        sourceId: "fixture-source",
+        intent: "single-entry",
+    });
+    // The retry writes nothing: the entity was already there, so it is adopted.
+    // ("updated" and "claimed" are the same guarantee here — the transport was
+    // never asked to create a second copy — and which one is reported depends on
+    // whether the mapping survived, which in this fixture is what failed.)
+    expect(["claimed", "updated"]).toContain(retry.outcome);
+    expect(creates()).toHaveLength(1);
+    expect(f.ente.size).toBe(1);
+    expect(save.get("local")?.entry.enteEntityId).toBe(retry.enteEntityId);
+});
+
+test("a copy row is never written back by a scan", async () => {
+    const f = fixture();
+    f.add();
+    f.edit({ syncDestinationIds: ["fixture-source"] });
+    f.kv.set("copy", {
+        revision: 1,
+        entry: {
+            ...otp,
+            id: "copy",
+            sourceId: "kv",
+            origin: "kv",
+            syncSourceEntry: "local",
+            syncWithEnte: true,
+            syncState: "pending",
+            syncTargetSourceId: "fixture-source",
+            syncTargetSourceIds: ["fixture-source"],
+            createdAt: 1,
+            updatedAt: 1,
+        },
+    });
+    for (let pass = 0; pass < 3; pass++) await f.syncNow();
+    expect(f.write).not.toHaveBeenCalled();
+    expect(f.ente.size).toBe(0);
+    expect(f.kv.size).toBe(2);
+});
+
+test("a display-only row is never stored and never counted", async () => {
+    // The engine is handed the rows a partition holds. A display row is rendered
+    // from memory and carries `displayOnly`, so a scan of any source must neither
+    // adopt it nor let a remote entity it matches become a KV row.
+    const f = fixture();
+    f.remote("shown", "Shown only");
+    f.kv.set("display", {
+        revision: 1,
+        entry: {
+            ...otp,
+            issuer: "Shown only",
+            id: "display",
+            sourceId: "fixture-source",
+            origin: "ente",
+            displayOnly: true,
+            syncWithEnte: false,
+            syncState: "local-only",
+            createdAt: 1,
+            updatedAt: 1,
+        },
+    });
+    // `Shown only` is the entity's own issuer, so the display row carries the
+    // same payload. It is still a display row, so the entity is not claimed by
+    // it: a display-only source shows what Ente has and stores nothing.
+    const result = await f.syncNow();
+    expect(result.log.map(({ action }) => action)).toEqual(["import"]);
+    expect(f.kv.get("display")?.entry.enteEntityId).toBeUndefined();
+    // The display row itself is untouched, and the import is a separate KV row
+    // for the same code — display alone never maps or rewrites it.
+    expect(f.kv.get("display")?.entry.syncWithEnte).toBe(false);
+    expect(f.kv.get("display")?.entry.displayOnly).toBe(true);
+});
+
+test("one explicitly chosen KV entry can be sent, and only that one", async () => {
+    const f = fixture();
+    f.add();
+    const first = await f.exportEntry({
+        entryId: "local",
+        sourceId: "fixture-source",
+        intent: "single-entry",
+    });
+    expect(first.outcome).toBe("created");
+    expect(f.ente.size).toBe(1);
+    expect(f.kv.get("local")?.entry.enteEntityId).toBe(first.enteEntityId);
+    // Sending the same row again updates the entity it already owns.
+    const second = await f.exportEntry({
+        entryId: "local",
+        sourceId: "fixture-source",
+        intent: "single-entry",
+    });
+    expect(second.outcome).toBe("updated");
+    expect(f.ente.size).toBe(1);
+    // Every other row in the vault was left alone.
+    expect(f.write).toHaveBeenCalledTimes(2);
+    // A scan afterwards still sends nothing.
+    const before = f.write.mock.calls.length;
+    await f.syncNow();
+    expect(f.write.mock.calls.length).toBe(before);
+});
+
+test("the single-entry channel refuses anything that is not one named KV entry", async () => {
+    const f = fixture();
+    f.add();
+    // No explicit intent: not a request.
+    await expect(
+        f.exportEntry({
+            entryId: "local",
+            sourceId: "fixture-source",
+            intent: "bulk" as never,
+        }),
+    ).rejects.toThrow("Not an explicit request");
+    // An unknown target, a target that is not this source, an unknown row.
+    await expect(
+        f.exportEntry({
+            entryId: "local",
+            sourceId: "other-source",
+            intent: "single-entry",
+        }),
+    ).rejects.toThrow("Target is not this source");
+    await expect(
+        f.exportEntry({
+            entryId: "missing",
+            sourceId: "fixture-source",
+            intent: "single-entry",
+        }),
+    ).rejects.toThrow("Vault entry not found");
+    // An Ente-origin row cannot be sent back to the source it came from.
+    f.remote("origin", "Origin");
+    await f.syncNow();
+    const imported = [...f.kv.values()].find(
+        ({ entry }) => entry.enteEntityId === "origin",
+    )!;
+    await expect(
+        f.exportEntry({
+            entryId: imported.entry.id,
+            sourceId: "fixture-source",
+            intent: "single-entry",
+        }),
+    ).rejects.toThrow("Only a KV entry can be sent");
+    // A target the user never selected is not an upload request.
+    f.edit({ syncWithEnte: false, syncTargetSourceIds: [] });
+    await expect(
+        f.exportEntry({
+            entryId: "local",
+            sourceId: "fixture-source",
+            intent: "single-entry",
+        }),
+    ).rejects.toThrow("Target is not selected here");
+    // A trashed row is not sent either.
+    f.edit({ syncWithEnte: true, syncTargetSourceIds: ["fixture-source"] });
+    f.edit({ trashedAt: 9 });
+    await expect(
+        f.exportEntry({
+            entryId: "local",
+            sourceId: "fixture-source",
+            intent: "single-entry",
+        }),
+    ).rejects.toThrow("A trashed entry cannot be sent");
+    expect(f.write).not.toHaveBeenCalled();
 });

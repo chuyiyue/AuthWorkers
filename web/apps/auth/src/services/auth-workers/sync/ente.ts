@@ -24,6 +24,7 @@ import {
     enteCapabilities,
     type EnteMutation,
     type EnteRecord,
+    type SyncExportRequest,
     type SyncResult,
 } from "./engine";
 import { EnteReadError } from "./failure";
@@ -67,13 +68,14 @@ export function createVaultEnteSync(
         {
             sourceId,
             checkSession,
-            list: () =>
-                provider()?.mode === "display" ? [] : getSyncEntries(),
+            list: () => getSyncEntries(),
             save: saveSyncEntry,
-            // A scan (open, pull, syncNow) never writes back. Roye 2026-12-22
-            // 19:21: writing to Ente is a single-entry action the user takes on
-            // one code, so the scan path opts out of every row.
-            mayWrite: () => false,
+            // Roye 2026-12-22 19:21: a scan (open, pull, syncNow) never writes
+            // back, so `enteCapabilities` below keeps the scan at "pull only".
+            // `mayWrite` is left undefined because the per-row veto it used to
+            // carry would also veto the single-entry channel, which shares this
+            // transport; the engine decides instead — `exportEntry` for one
+            // explicitly selected KV entry, the scan for nobody.
             async writeEnte(action) {
                 checkSession();
                 const target = provider();
@@ -180,9 +182,10 @@ export function createVaultEnteSync(
                         onReadError?.(decoded.failures);
                     if (!provider())
                         throw new Error("Ente source is disconnected");
-                    // A display-only source is read for the list and never written
-                    // back: the engine sees an empty key-value set, so it has no
-                    // rows to push and cannot create a backup copy.
+                    // Roye 19:21 rule 2: a display-only source is shown, never
+                    // stored. The list is memory (`replaceLiveEntries`), the
+                    // engine is handed no rows at all, and a display row can
+                    // therefore neither be counted as a KV row nor be sent.
                     if (provider()?.mode === "display") {
                         replaceLiveEntries(
                             sourceId,
@@ -225,7 +228,7 @@ export function createVaultEnteSync(
             },
         },
         // The capability flag, not an override: a scan reads Ente and writes
-        // KV. `writeEnte` stays below so the single-entry channel can reuse the
+        // KV. `writeEnte` stays above so the single-entry channel can reuse the
         // transport, but the scan never reaches it.
         enteCapabilities,
     );
@@ -275,6 +278,25 @@ export function createVaultEnteSync(
             })),
         resolveConflict: (...args: Parameters<typeof engine.resolveConflict>) =>
             track(() => engine.resolveConflict(...args), "manual"),
+        /**
+         * The one door to Ente, and nobody opens it on their own: no mount, no
+         * restore, no `syncNow`. A screen calls it after the user names one entry
+         * and one target, and the engine re-checks both before it writes. It
+         * goes through `syncQueue` so a single send is never interleaved with a
+         * scan that is reading the same account.
+         */
+        exportEntry: (request: SyncExportRequest) => {
+            checkSession();
+            const run = syncQueue.then(() => {
+                checkSession();
+                return engine.exportEntry(request);
+            });
+            syncQueue = run.then(
+                () => undefined,
+                () => undefined,
+            );
+            return run;
+        },
     };
 }
 

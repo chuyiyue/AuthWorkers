@@ -130,7 +130,9 @@ export function getSourceDisplayName(sourceId: string) {
  * Fire-and-forget safe: errors are swallowed and logged inside the recorder so
  * a history write failure can never break or block the sync itself.
  */
-export function recordSyncHistory(input: SyncHistoryRecordInput): Promise<void> {
+export function recordSyncHistory(
+    input: SyncHistoryRecordInput,
+): Promise<void> {
     const vault = active;
     if (!vault) return Promise.resolve();
     return vault.syncHistoryRecorder.record(input);
@@ -1012,6 +1014,10 @@ export const refreshEntries = () =>
  * more Ente sources. The reason a target list has to be explicit, and the reason
  * a copy must not carry one, is in `types.ts` (`syncTargetSourceIds`,
  * `mirroredFromEntryId`).
+ *
+ * A target list is a choice of destination, not an upload: `pending` says the
+ * row is waiting for the user to send it (`exportEntry`), and nothing sends it on
+ * its own. Roye 19:21 rule 3.
  */
 const targetList = (sourceIds: string[] | undefined) => [
     ...new Set((sourceIds ?? []).filter(Boolean)),
@@ -1088,59 +1094,31 @@ function editEntry(id: string, edit: (entry: VaultEntry) => VaultEntry) {
         if (!current) throw new Error("Vault entry not found");
         const entry = edit(structuredClone(current.entry));
         const saved = await saveEntry(vault, entry, current.revision);
-        // Two fan-outs share this hook. The remote branch copies an entry into
-        // its other KV partitions (`syncDestinationIds`); this branch points an
-        // entry at one or more Ente sources (`syncTargetSourceIds`), which the
-        // sync engine reads. Either marker can be present on a record, so both
-        // run when either changed.
+        // The remote branch copies an entry into its other KV partitions
+        // (`syncDestinationIds`), which is a local fan-out on this deployment's
+        // own store. Nothing here touches Ente: pointing an entry at an Ente
+        // source is a target list, and a target list is not an upload — Roye
+        // 19:21 rule 3 makes sending one code a separate, explicit action per
+        // entry (`exportEntry`), so an edit never queues a remote write.
         if (
             !entry.syncSourceEntry &&
             (entry.syncDestinationIds || current.entry.syncDestinationIds)
         )
             await reconcileCopies(vault, entry);
-        if (
-            !entry.mirroredFromEntryId &&
-            (entry.syncTargetSourceIds || current.entry.syncTargetSourceIds)
-        )
-            await reconcileEnteTargets(vault, entry);
         return saved;
     });
 }
 
 /**
- * Re-stamps the entries that are written to an Ente source.
+ * Keep the KV copies of one entry in step with it.
  *
- * `entry` is the row that owns the target list; every row whose
- * `syncTargetSourceId` it covers is verified to still exist and is marked
- * pending so the engine picks it up, and a row whose source the owner no longer
- * targets keeps its content but loses `syncWithEnte`, which is what detaches it
- * (see `retiredEnteLinks` in `setSyncTargets`).
+ * `syncDestinationIds` names other partitions of this deployment's vault, so
+ * this is a local copy: those rows are KV rows, they carry no Ente mapping, and
+ * they never become a way to write to somebody else's account. A copy that names
+ * an Ente source stays `local-only` and is never handed to the engine as a row
+ * that needs sending — Roye 19:21 rule 3 sends one explicitly chosen entry, and a
+ * copy is not one.
  */
-async function reconcileEnteTargets(vault: UnlockedVault, owner: VaultEntry) {
-    const targets = new Set(
-        targetList(
-            owner.syncTargetSourceIds ??
-                (owner.syncTargetSourceId ? [owner.syncTargetSourceId] : []),
-        ),
-    );
-    for (const { entry: child, revision } of [...vault.entries.values()]) {
-        if (child.id === owner.id) continue;
-        if (child.syncTargetSourceId === undefined) continue;
-        if (!targets.has(child.syncTargetSourceId)) continue;
-        if (child.syncState === "pending" && child.syncWithEnte) continue;
-        await saveEntry(
-            vault,
-            {
-                ...child,
-                syncWithEnte: true,
-                syncState: "pending",
-                updatedAt: nextTime(child),
-            },
-            revision,
-        );
-    }
-}
-
 async function reconcileCopies(vault: UnlockedVault, entry: VaultEntry) {
     const destinations = new Set(entry.syncDestinationIds ?? []);
     const copies = [...vault.entries.values()].filter(
@@ -1159,8 +1137,10 @@ async function reconcileCopies(vault: UnlockedVault, entry: VaultEntry) {
             counter: otp.counter,
             updatedAt: nextTime(copy),
             trashedAt: selected ? entry.trashedAt : Date.now(),
-            syncState:
-                copy.sourceId === LOCAL_SOURCE_ID ? "local-only" : "pending",
+            // A copy is never a pending remote write, whichever partition it
+            // lives in.
+            syncState: "local-only",
+            syncWithEnte: false,
         };
         await saveEntry(vault, next, revision);
     }
@@ -1169,7 +1149,6 @@ async function reconcileCopies(vault: UnlockedVault, entry: VaultEntry) {
         if (!target || target.disconnected || target.mode === "display")
             continue;
         const { otp } = copyFields(entry);
-        const remote = sourceId !== LOCAL_SOURCE_ID;
         const now = Date.now();
         await saveEntry(
             vault,
@@ -1177,11 +1156,11 @@ async function reconcileCopies(vault: UnlockedVault, entry: VaultEntry) {
                 ...otp,
                 id: crypto.randomUUID(),
                 sourceId,
-                origin: remote ? "ente" : "kv",
+                origin: sourceId === LOCAL_SOURCE_ID ? "kv" : "ente",
                 syncSourceEntry: entry.id,
-                syncTargetSourceId: remote ? sourceId : undefined,
-                syncWithEnte: remote,
-                syncState: remote ? "pending" : "local-only",
+                syncTargetSourceId: undefined,
+                syncWithEnte: false,
+                syncState: "local-only",
                 trashedAt: entry.trashedAt,
                 createdAt: now,
                 updatedAt: now,
@@ -1502,6 +1481,85 @@ export const restoreEnteSession = async (
 ) => (await enteSessions()).restore(id, trigger);
 export const getEnteRestoration = async (id: string) =>
     (await enteSessions()).state(id);
+
+/**
+ * Send exactly one vault entry to exactly one Ente source it targets.
+ *
+ * This is the only call in this module that can write to Ente, and it is only
+ * reachable from a screen that names one row and one target — there is no
+ * "send everything" form of it, no scan, no hook that calls it. Roye 19:21 rule
+ * 3, and the reason the brief wants the engine to have one channel instead of a
+ * bulk one.
+ *
+ * The checks happen twice on purpose: here, against the live vault, so the
+ * caller gets a plain error naming what is wrong; and again inside the engine,
+ * against the row it is about to write, so the transport cannot be reached by a
+ * path that skipped this one.
+ */
+export async function exportEntryToSource(
+    entryId: string,
+    targetSourceId: string,
+    options: { confirmClaim?: boolean } = {},
+): Promise<
+    | { ok: true; outcome: "created" | "updated" | "claimed"; sourceId: string }
+    | { ok: false; failure: EnteExportFailure }
+> {
+    const vault = active;
+    if (!vault) return { ok: false, failure: "locked" };
+    const row = vault.entries.get(entryId);
+    if (!row) return { ok: false, failure: "missing" };
+    const entry = row.entry;
+    if (targetSourceId === entry.sourceId)
+        return { ok: false, failure: "own-source" };
+    const provider = vault.providers.get(targetSourceId);
+    if (!provider || provider.type !== "ente" || provider.disconnected)
+        return { ok: false, failure: "unknown-target" };
+    if (sourceModeOf(provider) === "display")
+        return { ok: false, failure: "display-target" };
+    if (entry.displayOnly) return { ok: false, failure: "display-entry" };
+    if (entry.mirroredFromEntryId || entry.syncSourceEntry)
+        return { ok: false, failure: "copy-entry" };
+    if (entry.sourceId !== LOCAL_SOURCE_ID)
+        return { ok: false, failure: "not-kv-entry" };
+    if (entry.trashedAt != null) return { ok: false, failure: "trashed" };
+    if (!entry.syncWithEnte) return { ok: false, failure: "target-selection" };
+    const targets = targetList(
+        entry.syncTargetSourceIds ??
+            (entry.syncTargetSourceId ? [entry.syncTargetSourceId] : []),
+    );
+    if (!targets.includes(targetSourceId))
+        return { ok: false, failure: "target-selection" };
+    const engine = (await enteSessions()).engine(targetSourceId);
+    if (!engine) return { ok: false, failure: "not-bound" };
+    try {
+        const result = await engine.exportEntry({
+            entryId,
+            sourceId: targetSourceId,
+            intent: "single-entry",
+            confirmClaim: options.confirmClaim,
+        });
+        return { ok: true, outcome: result.outcome, sourceId: targetSourceId };
+    } catch (error) {
+        log.error("Failed to send one entry to Ente", error);
+        return { ok: false, failure: "failed" };
+    }
+}
+
+/** Why one explicit send was refused, so the screen can say which. */
+export type EnteExportFailure =
+    | "locked"
+    | "missing"
+    | "own-source"
+    | "unknown-target"
+    | "display-target"
+    | "display-entry"
+    | "copy-entry"
+    | "not-kv-entry"
+    | "trashed"
+    | "target-selection"
+    | "not-bound"
+    | "failed";
+
 export const getRestoredEnteSync = async (id: string) =>
     (await enteSessions()).engine(id);
 export const saveEnteSession = async (id: string, binding: EnteBinding) =>
