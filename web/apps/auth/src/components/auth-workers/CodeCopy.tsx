@@ -58,15 +58,19 @@ export const CodeCopy: React.FC<{
                     "&:hover, &.Mui-focusVisible": { bgcolor: "action.hover" },
                     "&.Mui-focusVisible": { outline: "2px solid currentColor" },
                     ...(kind === "next" && {
-                        fontSize: 12,
+                        flexDirection: "column",
+                        alignItems: "flex-end",
+                        fontSize: 13,
+                        lineHeight: 1.15,
                         color: "text.muted",
-                        gap: 0.5,
+                        gap: "2px",
+                        "& > [data-demo-mask]": { fontSize: 14 },
                     }),
                 },
                 ...(Array.isArray(sx) ? sx : [sx]),
             ]}
         >
-            {kind === "next" && t("aw_vault_next_code_short")}
+            {kind === "next" && <span>{t("aw_vault_next_code_short")}</span>}
             <span data-demo-mask>{prettyFormatCode(value)}</span>
         </ButtonBase>
     ) : null;
