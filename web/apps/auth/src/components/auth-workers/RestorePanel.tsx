@@ -11,6 +11,7 @@ import type {
 import {
     RestorePasswordRequired,
     applyImportPlan,
+    localSourceId,
     maxBackupFileBytes,
     previewRestore,
 } from "../../services/auth-workers/export/types";
@@ -55,6 +56,7 @@ export const RestorePanel: React.FC<{
         plan: ImportPlan;
     }>();
     const [strategy, setStrategy] = useState<ImportStrategy>("skip");
+    const [destination, setDestination] = useState<string>(localSourceId);
     const [applyStatus, setApplyStatus] = useState<ActionStatus>({
         state: "idle",
     });
@@ -92,6 +94,7 @@ export const RestorePanel: React.FC<{
         try {
             const result = await previewRestore(content, entries, {
                 password: password || undefined,
+                destinationSourceId: destination,
             });
             setPlan(result);
             setStatus({ state: "idle" });
@@ -111,7 +114,7 @@ export const RestorePanel: React.FC<{
                 )}`,
             });
         }
-    }, [content, entries, password]);
+    }, [content, destination, entries, password]);
 
     const writes = useMemo(
         () => (plan ? applyImportPlan(plan.plan, strategy) : []),
@@ -205,6 +208,21 @@ export const RestorePanel: React.FC<{
                     autoComplete="off"
                 />
 
+                {/* The destination is a step of the restore, not a setting: a
+                    file has to land in one of the sources this deployment can
+                    write to, and every one of them is offered up front so the
+                    choice is made before the preview, not after it. */}
+                <Stack sx={{ gap: 0.75 }}>
+                    <Typography sx={{ fontSize: 13, fontWeight: 700 }}>
+                        {t("aw_restore_destination")}
+                    </Typography>
+                    <DestinationChoices
+                        sources={readings}
+                        destination={destination}
+                        onSelect={setDestination}
+                    />
+                </Stack>
+
                 <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap" }}>
                     <ActionButton
                         label={t("aw_restore_preview")}
@@ -243,6 +261,58 @@ export const RestorePanel: React.FC<{
                 )}
             </Stack>
         </Card>
+    );
+};
+
+/**
+ * The sources a restore can land in.
+ *
+ * A restore writes entries into a source partition, so the target is a real
+ * choice, not a constant. Only partitions this build can write to are offered:
+ * the local vault is one, and an Ente source is read-only (its own page says
+ * so), so it is shown as a source the file came from rather than a place to
+ * write into. The list is drawn with the shared `FormatRow`, so a target looks
+ * like every other choice on the export screens.
+ */
+const DestinationChoices: React.FC<{
+    sources: readonly ExportSourceReading[];
+    destination: string;
+    onSelect: (sourceId: string) => void;
+}> = ({ sources, destination, onSelect }) => {
+    const vault = sources.find((source) => source.sourceId == localSourceId);
+    const readOnly = sources.filter(
+        (source) => source.sourceId != localSourceId,
+    );
+    if (!vault || vault.status != "ready")
+        return <DisabledNote reason={t("aw_restore_locked")} />;
+    return (
+        <Stack sx={{ gap: 0.75 }}>
+            <Box
+                component="fieldset"
+                sx={{
+                    m: 0,
+                    p: 0,
+                    border: 0,
+                    minWidth: 0,
+                    display: "grid",
+                    gap: 0.75,
+                }}
+            >
+                <FormatRow
+                    name="restore-destination"
+                    value={vault.sourceId}
+                    checked={destination == vault.sourceId}
+                    onSelect={() => onSelect(vault.sourceId)}
+                    label={t("aw_export_source_kv")}
+                    description={t("aw_export_source_count", {
+                        count: vault.entries.length,
+                    })}
+                />
+            </Box>
+            {readOnly.length > 0 && (
+                <DisabledNote reason={t("aw_restore_destination_readonly")} />
+            )}
+        </Stack>
     );
 };
 

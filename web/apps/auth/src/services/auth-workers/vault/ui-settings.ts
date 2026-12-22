@@ -17,8 +17,8 @@ export interface UiSettings {
     /** Locale the user picked, e.g. `zh-CN`. Absent means "follow the browser". */
     locale?: string;
     /**
-     * How the code list draws its entries. Absent means `grid`, which is what
-     * the list looked like before the choice existed.
+     * How the code list draws its entries: `grid` or `large`. Absent means
+     * `grid`, which is what the list looked like before the choice existed.
      */
     cardLayout?: CardLayout;
     /** Name this app shows for a source, keyed by that source's id. */
@@ -33,12 +33,12 @@ export interface UiSettings {
 }
 
 /**
- * The three ways the code list can be drawn: a multi-column grid, the same grid
- * with bigger cards, and one compact row per code. The names travel inside the
- * sealed settings box, so an older build reads them and drops what it does not
- * know (see `normalizeSettings`).
+ * The two ways the code list can be drawn: a multi-column grid, and the same
+ * grid with bigger cards. The names travel inside the sealed settings box, so
+ * an older build reads them and drops what it does not know (see
+ * `normalizeSettings`).
  */
-export const cardLayouts = ["grid", "large", "list"] as const;
+export const cardLayouts = ["grid", "large"] as const;
 
 export type CardLayout = (typeof cardLayouts)[number];
 
@@ -48,6 +48,22 @@ export const defaultCardLayout: CardLayout = "grid";
 export const isCardLayout = (value: unknown): value is CardLayout =>
     typeof value === "string" &&
     (cardLayouts as readonly string[]).includes(value);
+
+/**
+ * The one name that used to be a layout and no longer is. A record written by
+ * the round that offered it still says `list`, and reading it as an unknown
+ * value would drop the field — the list would then draw the grid anyway, but
+ * the choice would look lost. It is read as `grid` here instead, and the next
+ * save writes `grid` back, so no migration is needed.
+ */
+const retiredCardLayouts: Record<string, CardLayout> = { list: "grid" };
+
+const normalizeCardLayout = (value: unknown): CardLayout | undefined =>
+    isCardLayout(value)
+        ? value
+        : typeof value === "string"
+          ? retiredCardLayouts[value]
+          : undefined;
 
 const aad = (vaultId: string) =>
     JSON.stringify(["auth-workers:ui-settings", vaultId, 1]);
@@ -76,7 +92,8 @@ export function normalizeSettings(raw: unknown): UiSettings {
     const settings: UiSettings = {};
     const picked = trimmed(locale, limits.locale);
     if (picked) settings.locale = picked;
-    if (isCardLayout(cardLayout)) settings.cardLayout = cardLayout;
+    const layout = normalizeCardLayout(cardLayout);
+    if (layout) settings.cardLayout = layout;
     if (
         typeof sourceLabels === "object" &&
         sourceLabels !== null &&

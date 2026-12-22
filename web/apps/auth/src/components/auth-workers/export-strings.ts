@@ -111,6 +111,7 @@ export const exportEnUS = {
     aw_restore_failed: "The file could not be read",
     aw_restore_format: "Detected format",
     aw_restore_destination: "Import into",
+    aw_restore_destination_readonly: "Ente sources are read-only, so a restore lands in this vault",
     aw_restore_summary_additions: "New",
     aw_restore_summary_conflicts: "Conflicts",
     aw_restore_summary_duplicates: "Duplicates",
@@ -147,6 +148,14 @@ export const exportEnUS = {
     aw_webdav_needs_target: "Fill the URL, username and password first",
     aw_webdav_cors_failure: "Probably CORS, the network or the credentials",
     aw_export_ok: "Done",
+
+    // Cloud sync: the secondary screen under settings
+    aw_cloud_sync_title: "Cloud sync",
+    aw_cloud_sync_manual_title: "Manual backup",
+    aw_cloud_sync_diagnostics_title: "Sources",
+    aw_cloud_sync_diagnostic_reason: "Could not be read · {{reason}}",
+    aw_backup_body:
+        "Choose a scope, then a format; the file is written in this tab",
 };
 
 export const exportZhCN: typeof exportEnUS = {
@@ -237,6 +246,7 @@ export const exportZhCN: typeof exportEnUS = {
     aw_restore_failed: "无法读取该文件",
     aw_restore_format: "识别到的格式",
     aw_restore_destination: "导入到",
+    aw_restore_destination_readonly: "Ente 来源为只读，恢复写入本保险库",
     aw_restore_summary_additions: "新增",
     aw_restore_summary_conflicts: "冲突",
     aw_restore_summary_duplicates: "重复",
@@ -271,6 +281,13 @@ export const exportZhCN: typeof exportEnUS = {
     aw_webdav_needs_target: "请先填写地址、用户名和密码",
     aw_webdav_cors_failure: "可能是 CORS、网络或认证问题",
     aw_export_ok: "完成",
+
+    // Cloud sync: the secondary screen under settings
+    aw_cloud_sync_title: "云同步",
+    aw_cloud_sync_manual_title: "手动备份",
+    aw_cloud_sync_diagnostics_title: "数据源",
+    aw_cloud_sync_diagnostic_reason: "无法读取 · {{reason}}",
+    aw_backup_body: "先选范围，再选格式，文件在本页写出",
 };
 
 export const exportZhTW: typeof exportEnUS = {
@@ -361,6 +378,7 @@ export const exportZhTW: typeof exportEnUS = {
     aw_restore_failed: "無法讀取該檔案",
     aw_restore_format: "辨識到的格式",
     aw_restore_destination: "匯入至",
+    aw_restore_destination_readonly: "Ente 來源為唯讀，還原寫入本保險庫",
     aw_restore_summary_additions: "新增",
     aw_restore_summary_conflicts: "衝突",
     aw_restore_summary_duplicates: "重複",
@@ -395,4 +413,11 @@ export const exportZhTW: typeof exportEnUS = {
     aw_webdav_needs_target: "請先填寫位址、使用者名稱和密碼",
     aw_webdav_cors_failure: "可能是 CORS、網路或認證問題",
     aw_export_ok: "完成",
+
+    // Cloud sync: the secondary screen under settings
+    aw_cloud_sync_title: "雲端同步",
+    aw_cloud_sync_manual_title: "手動備份",
+    aw_cloud_sync_diagnostics_title: "資料來源",
+    aw_cloud_sync_diagnostic_reason: "無法讀取 · {{reason}}",
+    aw_backup_body: "先選範圍，再選格式，檔案在本頁寫出",
 };

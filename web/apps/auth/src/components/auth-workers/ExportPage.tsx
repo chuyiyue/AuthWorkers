@@ -1,70 +1,83 @@
-import { Alert02Icon, DatabaseExportIcon } from "@hugeicons/core-free-icons";
+import {
+    Alert02Icon,
+    CheckmarkCircle02Icon,
+    CircleIcon,
+} from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Box, Stack, Typography } from "@mui/material";
 import { t } from "i18next";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React from "react";
 import {
     exportFormatOptions,
+    formatIcons,
     formatLabelKey,
     isPlaintextFormat,
-    loadExportCapabilities,
     losesPartition,
     needsPassword,
-    type ExportCapabilities,
     type ExportFormatID,
 } from "./export-formats";
-import {
-    entryRows,
-    readSources,
-    scopeSummary,
-    type ExportSourceReading,
-} from "./export-sources";
+import { entryRows } from "./export-sources";
 import {
     ActionButton,
     ActionStatusLine,
     BackupPasswordPanel,
     CheckRow,
     EntrySelectionList,
+    FormatCard,
+    FormatGrid,
 } from "./ExportControls";
+import { DataSourceIcon } from "./DataSourceIdentity";
 import { backTargetFor } from "./navigation";
 import { RestorePanel } from "./RestorePanel";
 import { useAdminSession } from "./session";
-import { AppButton, Card, DisabledNote, PageShell, SectionHeader } from "./ui";
-import {
-    entriesForDraft,
-    exportBlock,
-    exportBlockMessage,
-    initialExportDraft,
-    useExportAction,
-    type ExportDraft,
-} from "./useExportAction";
+import { Card, DisabledNote, PageShell, SectionHeader } from "./ui";
+import { useExportWorkspace, type ExportWorkspace } from "./useExportWorkspace";
+import type { ExportDraft } from "./useExportAction";
 import { VaultRecoveryCard } from "./VaultRebuild";
-import { WebDavPanel } from "./WebDavPanel";
 
 /**
  * Export and backup.
  *
- * Everything on this page happens in the tab: the export core builds the file
- * string, this page hands it to the browser's download machinery, and no Worker
- * request carries an entry, a secret or a password. The page therefore owns
- * three things and nothing else: the draft (what would be written), the reading
- * of the sources (what is there to write), and the visible result of the last
- * action.
+ * Two functions, flat: one card backs up — plaintext formats, `.authbackup`,
+ * the Ente encrypted JSON and its disabled flag, the scope and the backup
+ * password are steps of that one flow — and one card restores, from the file
+ * picker to the preview and the skip/overwrite choice. Nothing is behind an
+ * advanced-options fold: the scope is the first step of a backup, not a
+ * setting, and a control a user has to open a fold to find is a control the
+ * page hides.
  *
- * When the reading says a source is locked or unreadable, the page says so and
- * leaves the rest usable. It never substitutes an empty list for a failure,
- * because a backup that silently contains nothing is the one outcome a user
- * cannot detect until the day they need it.
+ * Sync is not here. WebDAV, the upload and fetch of a remote copy and the
+ * source diagnostics live on `/cloud-sync`, one level down from settings, so
+ * this page is only about a file the user keeps.
+ *
+ * Everything on this page happens in the tab: the export core builds the file
+ * string, this page hands it to the browser's download machinery, and no
+ * Worker request carries an entry, a secret or a password.
  */
 const ExportPage: React.FC = () => {
     const { state } = useAdminSession();
+    const workspace = useExportWorkspace();
+
     if (state.status != "signed-in") return <></>;
+
+    const vaultNotReady = workspace.readings.some(
+        (reading) => reading.kind == "kv" && reading.status != "ready",
+    );
+
     return (
         <PageShell
             title={t("aw_export_title")}
             backTo={backTargetFor("/export")}
         >
-            <ExportPanel />
+            {vaultNotReady && (
+                <VaultRecoveryCard onRetry={() => void workspace.refresh()} />
+            )}
+            <BackupCard workspace={workspace} />
+            <RestorePanel
+                readings={workspace.readings}
+                entries={workspace.entries}
+                onRefresh={() => void workspace.refresh()}
+            />
         </PageShell>
     );
 };
@@ -79,8 +92,8 @@ export default ExportPage;
 const PlaintextWarning: React.FC = () => (
     <Box
         sx={(theme) => ({
-            p: 2,
-            borderRadius: "16px",
+            p: 1.5,
+            borderRadius: "12px",
             border: "1px solid",
             borderColor: "stroke.muted",
             backgroundColor: "rgba(247, 144, 9, 0.08)",
@@ -89,29 +102,22 @@ const PlaintextWarning: React.FC = () => (
             }),
         })}
     >
-        <Stack direction="row" sx={{ gap: 1.5, alignItems: "flex-start" }}>
+        <Stack direction="row" sx={{ gap: 1.25, alignItems: "flex-start" }}>
             <Box
                 aria-hidden
                 sx={{ display: "flex", flexShrink: 0, color: "#b54708" }}
             >
-                <HugeiconsIcon icon={Alert02Icon} size={20} strokeWidth={2} />
+                <HugeiconsIcon icon={Alert02Icon} size={18} strokeWidth={2} />
             </Box>
-            <Stack sx={{ gap: 0.5, minWidth: 0 }}>
-                <Stack direction="row" sx={{ gap: 0.5, alignItems: "center" }}>
-                    <Typography
-                        component="h2"
-                        sx={{ fontSize: 14, fontWeight: 700 }}
-                    >
-                        {t("aw_export_plaintext_warning_title")}
-                    </Typography>
-                </Stack>
+            <Stack sx={{ gap: 0.25, minWidth: 0 }}>
+                <Typography sx={{ fontSize: 13, fontWeight: 700 }}>
+                    {t("aw_export_plaintext_warning_title")}
+                </Typography>
                 <Typography
-                    component="p"
                     sx={{
-                        m: 0,
-                        fontSize: 13,
+                        fontSize: 11.5,
                         fontWeight: 500,
-                        lineHeight: "20px",
+                        lineHeight: "16px",
                         color: "text.muted",
                         textWrap: "pretty",
                     }}
@@ -124,396 +130,323 @@ const PlaintextWarning: React.FC = () => (
 );
 
 /**
- * The page body: sources, scope, format, then the action. The restore and
- * WebDAV panels sit below because they consume what this section produces.
+ * Backup: scope, format, the acknowledgements the format needs, the password
+ * and the button, in the order a user takes them.
  */
-const ExportPanel: React.FC = () => {
-    const [readings, setReadings] = useState<readonly ExportSourceReading[]>(
-        [],
-    );
-    const [reading, setReading] = useState(true);
-    const [capabilities, setCapabilities] = useState<ExportCapabilities>({
-        enteOfficialExport: { enabled: false },
-    });
-    const [draft, setDraft] = useState<ExportDraft>(initialExportDraft);
-
-    const entries = useMemo(
-        () => entriesForDraft(readings, draft),
-        [readings, draft],
-    );
-    const summary = useMemo(() => scopeSummary(entries), [entries]);
-
-    const patch = useCallback(
-        (next: Partial<ExportDraft>) =>
-            setDraft((current) => ({ ...current, ...next })),
-        [],
-    );
-
-    const refresh = useCallback(async () => {
-        setReading(true);
-        try {
-            setReadings(await readSources());
-        } finally {
-            setReading(false);
-        }
-    }, []);
-
-    useEffect(() => {
-        void refresh();
-        // The flags are a build property, not state: read once per page load.
-        void loadExportCapabilities().then(setCapabilities);
-    }, [refresh]);
-
-    const block = exportBlock(draft, entries, capabilities);
-    const blockedReason = block ? exportBlockMessage(block) : undefined;
-    const exportAction = useExportAction({ draft, entries });
-    const unreadable = readings.filter((r) => r.status != "ready");
-    const vaultNotReady = readings.some(
-        (r) => r.kind == "kv" && r.status != "ready",
-    );
-
-    const action = (
-        <>
-            <ActionButton
-                primary
-                label={t(
-                    needsPassword(draft.format)
-                        ? "aw_backup_action"
-                        : "aw_export_run_action",
-                )}
-                status={exportAction.status}
-                onClick={exportAction.run}
-                blockedReason={blockedReason}
-            />
-            <ActionStatusLine status={exportAction.status} />
-            {exportAction.lastFile && (
-                <Typography
-                    sx={{
-                        fontSize: 11.5,
-                        color: "text.faint",
-                        overflowWrap: "anywhere",
-                    }}
-                >
-                    {exportAction.lastFile.filename}
-                </Typography>
-            )}
-        </>
-    );
+const BackupCard: React.FC<{ workspace: ExportWorkspace }> = ({
+    workspace,
+}) => {
+    const { readings, draft, patch, entries, summary, capabilities, action } =
+        workspace;
+    const unreadable = readings.filter((reading) => reading.status != "ready");
+    const plaintext = isPlaintextFormat(draft.format);
 
     return (
-        <>
-            {vaultNotReady && (
-                <VaultRecoveryCard onRetry={() => void refresh()} />
-            )}
-            <Card>
-                <Stack sx={{ gap: 1.5 }}>
-                    <SectionHeader title={t("aw_export_scope_title")} />
-                    <ScopeRow
-                        name="export-scope"
-                        value="all"
-                        current={draft.scopeKind}
-                        label={t("aw_export_scope_all")}
-                        onSelect={() => patch({ scopeKind: "all" })}
-                    />
-                    <ScopeRow
-                        name="export-scope"
-                        value="sources"
-                        current={draft.scopeKind}
-                        label={t("aw_export_scope_sources")}
-                        disabled={readings.length < 2}
-                        disabledReason={
-                            readings.length < 2
-                                ? t("aw_source_filter_single_reason")
-                                : undefined
+        <Card>
+            <Stack sx={{ gap: 1.5 }}>
+                <SectionHeader
+                    title={t("aw_backup_title")}
+                    description={t("aw_backup_body")}
+                />
+
+                <ScopeSteps
+                    readings={readings}
+                    draft={draft}
+                    patch={patch}
+                    entries={entries}
+                    summary={summary}
+                    unreadable={unreadable}
+                />
+
+                <FormatStep
+                    format={draft.format}
+                    capabilities={capabilities}
+                    onFormat={(format) => patch({ format })}
+                />
+
+                {plaintext && <PlaintextWarning />}
+                {plaintext && (
+                    <CheckRow
+                        warn
+                        checked={draft.acknowledgePlaintext}
+                        onChange={(acknowledgePlaintext) =>
+                            patch({ acknowledgePlaintext })
                         }
-                        onSelect={() => patch({ scopeKind: "sources" })}
+                        label={t("aw_export_plaintext_ack")}
                     />
-                    <ScopeRow
-                        name="export-scope"
-                        value="selected"
-                        current={draft.scopeKind}
-                        label={t("aw_export_scope_selected")}
-                        onSelect={() => patch({ scopeKind: "selected" })}
+                )}
+                {losesPartition(draft.format, entries) && (
+                    <CheckRow
+                        warn
+                        checked={draft.acknowledgePartitionLoss}
+                        onChange={(acknowledgePartitionLoss) =>
+                            patch({ acknowledgePartitionLoss })
+                        }
+                        label={t("aw_export_partition_confirm")}
                     />
-                    {draft.scopeKind == "sources" && (
-                        <Stack sx={{ gap: 0.5, pl: 3.5 }}>
-                            {readings.map((source) => (
-                                <CheckRow
-                                    key={source.sourceId}
-                                    checked={draft.sourceIds.includes(
-                                        source.sourceId,
-                                    )}
-                                    onChange={(checked) =>
-                                        patch({
-                                            sourceIds: checked
-                                                ? [
-                                                      ...draft.sourceIds,
-                                                      source.sourceId,
-                                                  ]
-                                                : draft.sourceIds.filter(
-                                                      (id) =>
-                                                          id != source.sourceId,
-                                                  ),
-                                        })
-                                    }
-                                    label={sourceLabel(source)}
-                                />
-                            ))}
-                        </Stack>
-                    )}
+                )}
+                {needsPassword(draft.format) && (
+                    <BackupPasswordPanel
+                        password={draft.password}
+                        repeat={draft.repeat}
+                        onPassword={(password) => patch({ password })}
+                        onRepeat={(repeat) => patch({ repeat })}
+                    />
+                )}
+
+                <Stack
+                    direction="row"
+                    sx={{ gap: 1, alignItems: "center", flexWrap: "wrap" }}
+                >
+                    <ActionButton
+                        primary
+                        label={t(
+                            needsPassword(draft.format)
+                                ? "aw_backup_action"
+                                : "aw_export_run_action",
+                        )}
+                        status={action.status}
+                        onClick={action.run}
+                        blockedReason={workspace.block}
+                    />
+                </Stack>
+                <ActionStatusLine status={action.status} />
+                {action.lastFile && (
                     <Typography
                         sx={{
-                            fontSize: 12,
-                            fontWeight: 600,
-                            color: "text.muted",
-                            fontVariantNumeric: "tabular-nums",
+                            fontSize: 11.5,
+                            color: "text.faint",
+                            overflowWrap: "anywhere",
                         }}
                     >
-                        {t("aw_export_selection_summary", {
-                            total: summary.total,
-                            trashed: summary.trashed,
-                            notSynced: summary.notSynced,
-                            sources: summary.sources,
-                        })}
+                        {action.lastFile.filename}
                     </Typography>
-                    {draft.scopeKind == "selected" && (
-                        <EntrySelectionList
-                            entries={entryRows(readings, entries)}
-                            selected={draft.selectedIds}
-                            onToggle={(id) => {
-                                const next = new Set(draft.selectedIds);
-                                if (next.has(id)) next.delete(id);
-                                else next.add(id);
-                                patch({ selectedIds: next });
-                            }}
-                            onAll={() =>
-                                patch({
-                                    selectedIds: new Set(
-                                        readings.flatMap((r) =>
-                                            r.entries.map((e) => e.id),
-                                        ),
-                                    ),
-                                })
-                            }
-                            onNone={() => patch({ selectedIds: new Set() })}
-                        />
-                    )}
-                    <Stack component="label" sx={{ gap: 0.5 }}>
-                        <SectionHeader title={t("aw_export_format_title")} />
-                        <Box
-                            component="select"
-                            value={draft.format}
-                            onChange={(event) =>
-                                patch({
-                                    format: event.target
-                                        .value as ExportFormatID,
-                                })
-                            }
-                            sx={{
-                                bgcolor: "background.paper",
-                                color: "text.primary",
-                                font: "inherit",
-                                border: "1px solid",
-                                borderColor: "stroke.faint",
-                                borderRadius: 2,
-                                px: 1,
-                                minHeight: 40,
-                            }}
-                        >
-                            {exportFormatOptions.map((option) => {
-                                const gated =
-                                    option.capability ===
-                                        "enteOfficialExport" &&
-                                    !capabilities.enteOfficialExport.enabled;
-                                return (
-                                    <option
-                                        key={option.id}
-                                        value={option.id}
-                                        disabled={gated}
-                                    >
-                                        {t(formatLabelKey(option.id))}
-                                        {gated &&
-                                            ` · ${t("aw_export_format_awaiting")}`}
-                                    </option>
-                                );
-                            })}
-                        </Box>
-                    </Stack>
-                    {isPlaintextFormat(draft.format) && <PlaintextWarning />}
-                    {isPlaintextFormat(draft.format) && (
-                        <CheckRow
-                            warn
-                            checked={draft.acknowledgePlaintext}
-                            onChange={(acknowledgePlaintext) =>
-                                patch({ acknowledgePlaintext })
-                            }
-                            label={t("aw_export_plaintext_ack")}
-                        />
-                    )}
-                    {losesPartition(draft.format, entries) && (
-                        <Stack sx={{ gap: 0.75 }}>
-                            <CheckRow
-                                warn
-                                checked={draft.acknowledgePartitionLoss}
-                                onChange={(acknowledgePartitionLoss) =>
-                                    patch({ acknowledgePartitionLoss })
-                                }
-                                label={t("aw_export_partition_confirm")}
-                            />
-                        </Stack>
-                    )}
-                    {needsPassword(draft.format) && (
-                        <BackupPasswordPanel
-                            password={draft.password}
-                            repeat={draft.repeat}
-                            onPassword={(password) => patch({ password })}
-                            onRepeat={(repeat) => patch({ repeat })}
-                        />
-                    )}
-                    {action}
-                </Stack>
-            </Card>
-
-            <Box component="details">
-                <Box
-                    component="summary"
-                    sx={{ cursor: "pointer", fontWeight: 650, p: 1 }}
-                >
-                    {t("aw_export_advanced")}
-                </Box>
-                <Stack sx={{ gap: 1.5, mt: 1 }}>
-                    <Card>
-                        <Stack sx={{ gap: 1.5 }}>
-                            <Stack
-                                direction="row"
-                                sx={{
-                                    gap: 1,
-                                    alignItems: "flex-start",
-                                    flexWrap: "wrap",
-                                }}
-                            >
-                                <Box sx={{ flex: 1, minWidth: 200 }}>
-                                    <SectionHeader
-                                        title={t("aw_export_sources_title")}
-                                    />
-                                </Box>
-                                <AppButton
-                                    label={t("aw_export_refresh")}
-                                    startIcon={DatabaseExportIcon}
-                                    busy={reading}
-                                    onClick={() => void refresh()}
-                                />
-                            </Stack>
-                            {readings.length == 0 && reading && (
-                                <DisabledNote reason={t("aw_export_loading")} />
-                            )}
-                            {readings.map((source) => (
-                                <SourceRow
-                                    key={source.sourceId}
-                                    reading={source}
-                                />
-                            ))}
-                            {unreadable.length > 0 && (
-                                <DisabledNote
-                                    reason={t("aw_export_sources_failed")}
-                                />
-                            )}
-                        </Stack>
-                    </Card>
-                    <RestorePanel
-                        readings={readings}
-                        entries={entries}
-                        onRefresh={() => void refresh()}
-                    />
-                    <WebDavPanel
-                        entries={entries}
-                        draft={draft}
-                        lastFile={exportAction.lastFile}
-                    />
-                </Stack>
-            </Box>
-        </>
-    );
-};
-
-/** One source row: what it is, how much it holds, and why it is unreadable. */
-const SourceRow: React.FC<{ reading: ExportSourceReading }> = ({ reading }) => {
-    const ready = reading.status == "ready";
-    const trashed = reading.entries.filter(
-        (entry) => (entry.trashedAt ?? null) !== null,
-    ).length;
-    return (
-        <Stack
-            direction="row"
-            sx={{ gap: 1.25, alignItems: "flex-start", minWidth: 0 }}
-        >
-            <Box
-                aria-hidden
-                sx={{
-                    display: "flex",
-                    mt: "2px",
-                    color: "text.muted",
-                    flexShrink: 0,
-                }}
-            >
-                <HugeiconsIcon
-                    icon={DatabaseExportIcon}
-                    size={16}
-                    strokeWidth={1.8}
-                />
-            </Box>
-            <Stack sx={{ flex: 1, minWidth: 0, gap: 0.25 }}>
-                <Typography sx={{ fontSize: 13.5, fontWeight: 650 }}>
-                    {sourceLabel(reading)}
-                </Typography>
-                <Typography
-                    sx={{
-                        fontSize: 11.5,
-                        fontWeight: 500,
-                        color: ready ? "text.muted" : "text.faint",
-                        textWrap: "pretty",
-                    }}
-                >
-                    {ready
-                        ? [
-                              t("aw_export_source_count", {
-                                  count: reading.entries.length,
-                              }),
-                              trashed
-                                  ? t("aw_export_source_trashed", {
-                                        count: trashed,
-                                    })
-                                  : undefined,
-                          ]
-                              .filter(Boolean)
-                              .join(" · ")
-                        : sourceReason(reading)}
-                </Typography>
+                )}
             </Stack>
-        </Stack>
+        </Card>
     );
 };
 
-const sourceLabel = (reading: ExportSourceReading) =>
+/** Scope: the three choices, the source checkboxes and the entry list. */
+const ScopeSteps: React.FC<{
+    readings: ExportWorkspace["readings"];
+    draft: ExportDraft;
+    patch: ExportWorkspace["patch"];
+    entries: ExportWorkspace["entries"];
+    summary: ExportWorkspace["summary"];
+    unreadable: ExportWorkspace["readings"];
+}> = ({ readings, draft, patch, entries, summary, unreadable }) => (
+    <Stack sx={{ gap: 1 }}>
+        <SectionHeader title={t("aw_export_scope_title")} />
+        <ScopeRow
+            name="export-scope"
+            value="all"
+            current={draft.scopeKind}
+            label={t("aw_export_scope_all")}
+            onSelect={() => patch({ scopeKind: "all" })}
+        />
+        <ScopeRow
+            name="export-scope"
+            value="sources"
+            current={draft.scopeKind}
+            label={t("aw_export_scope_sources")}
+            disabled={readings.length < 2}
+            disabledReason={
+                readings.length < 2
+                    ? t("aw_source_filter_single_reason")
+                    : undefined
+            }
+            onSelect={() => patch({ scopeKind: "sources" })}
+        />
+        <ScopeRow
+            name="export-scope"
+            value="selected"
+            current={draft.scopeKind}
+            label={t("aw_export_scope_selected")}
+            onSelect={() => patch({ scopeKind: "selected" })}
+        />
+        {draft.scopeKind == "sources" && (
+            <Stack sx={{ gap: 0.75 }}>
+                {readings.map((source) => (
+                    <SourceChoice
+                        key={source.sourceId}
+                        source={source}
+                        checked={draft.sourceIds.includes(source.sourceId)}
+                        onToggle={(checked) =>
+                            patch({
+                                sourceIds: checked
+                                    ? [...draft.sourceIds, source.sourceId]
+                                    : draft.sourceIds.filter(
+                                          (id) => id != source.sourceId,
+                                      ),
+                            })
+                        }
+                    />
+                ))}
+            </Stack>
+        )}
+        {draft.scopeKind == "selected" && (
+            <EntrySelectionList
+                entries={entryRows(readings, entries)}
+                selected={draft.selectedIds}
+                onToggle={(id) => {
+                    const next = new Set(draft.selectedIds);
+                    if (next.has(id)) next.delete(id);
+                    else next.add(id);
+                    patch({ selectedIds: next });
+                }}
+                onAll={() =>
+                    patch({
+                        selectedIds: new Set(
+                            readings.flatMap((reading) =>
+                                reading.entries.map((entry) => entry.id),
+                            ),
+                        ),
+                    })
+                }
+                onNone={() => patch({ selectedIds: new Set() })}
+            />
+        )}
+        <Typography
+            sx={{
+                fontSize: 12,
+                fontWeight: 600,
+                color: "text.muted",
+                fontVariantNumeric: "tabular-nums",
+            }}
+        >
+            {t("aw_export_selection_summary", {
+                total: summary.total,
+                trashed: summary.trashed,
+                notSynced: summary.notSynced,
+                sources: summary.sources,
+            })}
+        </Typography>
+        {unreadable.length > 0 && (
+            <DisabledNote reason={t("aw_export_sources_failed")} />
+        )}
+    </Stack>
+);
+
+/** Format: every implemented format as a card; the gated one says why it stays off. */
+const FormatStep: React.FC<{
+    format: ExportFormatID;
+    capabilities: ExportWorkspace["capabilities"];
+    onFormat: (format: ExportFormatID) => void;
+}> = ({ format, capabilities, onFormat }) => (
+    <Stack component="fieldset" sx={{ gap: 0.75, m: 0, p: 0, border: 0 }}>
+        <SectionHeader title={t("aw_export_format_title")} />
+        <FormatGrid>
+            {exportFormatOptions.map((option) => {
+                const gated =
+                    option.capability === "enteOfficialExport" &&
+                    !capabilities.enteOfficialExport.enabled;
+                return (
+                    <FormatCard
+                        key={option.id}
+                        name="export-format"
+                        value={option.id}
+                        checked={format == option.id}
+                        glyph={formatIcons[option.id]}
+                        label={t(formatLabelKey(option.id))}
+                        tag={t(
+                            option.plaintext
+                                ? "aw_export_format_plaintext_tag"
+                                : "aw_export_format_encrypted_tag",
+                        )}
+                        plaintext={option.plaintext}
+                        disabled={gated}
+                        disabledReason={
+                            gated ? t("aw_export_format_awaiting") : undefined
+                        }
+                        onSelect={() => onFormat(option.id)}
+                    />
+                );
+            })}
+        </FormatGrid>
+    </Stack>
+);
+
+const sourceLabel = (reading: ExportWorkspace["readings"][number]) =>
     reading.kind == "kv" ? t("aw_export_source_kv") : reading.label;
 
-const sourceReason = (reading: ExportSourceReading) => {
-    switch (reading.reason) {
-        case "vault-locked":
-            return t("aw_export_source_locked");
-        case "vault-unavailable":
-            return t("aw_export_source_unavailable");
-        case "ente-read-disabled":
-            return t("aw_export_source_unavailable");
-        case "ente-read-unavailable":
-        case "ente-read-failed":
-            return t("aw_export_source_error");
-        default:
-            return reading.status == "error"
-                ? t("aw_export_source_error")
-                : t("aw_export_source_unbound");
-    }
-};
+/**
+ * One source, as a selectable card: the source's own mark, its name and the
+ * number of codes the backup would take from it. The sources are separate
+ * partitions, so a backup of "chosen sources" is a set of these cards ticked —
+ * which is why the row is a card with a box and not a bare checkbox.
+ */
+const SourceChoice: React.FC<{
+    source: ExportWorkspace["readings"][number];
+    checked: boolean;
+    onToggle: (checked: boolean) => void;
+}> = ({ source, checked, onToggle }) => (
+    <Box
+        component="label"
+        sx={(theme) => ({
+            display: "flex",
+            alignItems: "center",
+            gap: 1.25,
+            px: 1.5,
+            py: 1,
+            borderRadius: "12px",
+            border: "1px solid",
+            borderColor: checked ? "accent.main" : "stroke.faint",
+            backgroundColor: checked
+                ? "rgba(150, 16, 214, 0.05)"
+                : "background.paper",
+            cursor: "pointer",
+            ...theme.applyStyles("dark", {
+                backgroundColor: checked
+                    ? "rgba(199, 108, 255, 0.10)"
+                    : "background.paper",
+            }),
+        })}
+    >
+        <Box
+            component="input"
+            type="checkbox"
+            checked={checked}
+            onChange={(event) => onToggle(event.target.checked)}
+            sx={{ display: "none" }}
+        />
+        <DataSourceIcon source={source.kind} size="list" />
+        <Stack sx={{ flex: 1, minWidth: 0, gap: "1px" }}>
+            <Typography noWrap sx={{ fontSize: 13.5, fontWeight: 650 }}>
+                {sourceLabel(source)}
+            </Typography>
+            <Typography
+                noWrap
+                sx={{
+                    fontSize: 11.5,
+                    fontWeight: 500,
+                    color: "text.muted",
+                    fontVariantNumeric: "tabular-nums",
+                }}
+            >
+                {source.status == "ready"
+                    ? t("aw_export_source_count", {
+                          count: source.entries.length,
+                      })
+                    : source.status}
+            </Typography>
+        </Stack>
+        <Box
+            aria-hidden
+            sx={{
+                display: "flex",
+                flexShrink: 0,
+                color: checked ? "accent.main" : "stroke.faint",
+            }}
+        >
+            <HugeiconsIcon
+                icon={checked ? CheckmarkCircle02Icon : CircleIcon}
+                size={18}
+                strokeWidth={1.8}
+            />
+        </Box>
+    </Box>
+);
 
 /** One row of the single-choice scope group, rendered as a native radio. */
 const ScopeRow: React.FC<{

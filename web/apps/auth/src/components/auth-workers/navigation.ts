@@ -1,11 +1,17 @@
 import {
+    CloudIcon,
     DatabaseSyncIcon,
     Delete02Icon,
     Download04Icon,
     ShieldKeyIcon,
 } from "@hugeicons/core-free-icons";
 
-export type AppRoute = "/vault" | "/data-sources" | "/export" | "/settings";
+export type AppRoute =
+    | "/vault"
+    | "/data-sources"
+    | "/export"
+    | "/cloud-sync"
+    | "/settings";
 
 export const homeRoute: AppRoute = "/vault";
 
@@ -23,6 +29,11 @@ export const settingsDestinations: readonly Destination[] = [
     },
     { href: "/export", labelKey: "aw_export_title", icon: Download04Icon },
     {
+        href: "/cloud-sync",
+        labelKey: "aw_cloud_sync_title",
+        icon: CloudIcon,
+    },
+    {
         href: "/vault?panel=trash",
         labelKey: "aw_vault_trash",
         icon: Delete02Icon,
@@ -34,6 +45,8 @@ const backTargets: Record<AppRoute, AppRoute | undefined> = {
     "/vault": undefined,
     "/data-sources": "/vault",
     "/export": "/vault",
+    // Cloud sync is one level down from settings, beside export and backup.
+    "/cloud-sync": "/settings",
     "/settings": "/vault",
 };
 

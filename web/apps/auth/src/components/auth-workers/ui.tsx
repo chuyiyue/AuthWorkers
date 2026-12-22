@@ -360,8 +360,12 @@ export const SectionHeader: React.FC<{
     description?: string;
     hint?: string;
     end?: React.ReactNode;
-}> = ({ title, description, hint, end }) => (
-    <Stack direction="row" sx={{ gap: 1, alignItems: "center", minWidth: 0 }}>
+    sx?: Style;
+}> = ({ title, description, hint, end, sx }) => (
+    <Stack
+        direction="row"
+        sx={{ gap: 1, alignItems: "center", minWidth: 0, ...sx }}
+    >
         <Stack sx={{ flex: 1, minWidth: 0, gap: 0.25 }}>
             <Stack direction="row" sx={{ gap: 0.5, alignItems: "center" }}>
                 <Typography
@@ -418,8 +422,18 @@ interface ListRowProps extends React.PropsWithChildren {
      */
     end?: React.ReactNode;
     endAfterActions?: boolean;
-    /** A control line, full width under the text. */
+    /**
+     * A control line, full width under the text. It is right-aligned, the same
+     * edge as the trailing slot, so a column of rows reads as one edge and not
+     * as two.
+     */
     actions?: React.ReactNode;
+    /**
+     * A full-width line held to one height, drawn under the text and above the
+     * controls. It is the row's facts in a fixed place: an empty one still takes
+     * its height, so rows with and without details keep the same shape.
+     */
+    detail?: React.ReactNode;
     /** The whole row navigates: drawn as a button with a chevron. */
     onClick?: () => void;
     /**
@@ -478,6 +492,7 @@ export const ListRow: React.FC<ListRowProps> = ({
     end,
     endAfterActions,
     actions,
+    detail,
     onClick,
     href,
     trailing,
@@ -527,9 +542,11 @@ export const ListRow: React.FC<ListRowProps> = ({
                 <Box
                     sx={{
                         order: { sm: endAfterActions ? 1 : 0 },
+                        ml: "auto",
                         flexShrink: 0,
                         display: "flex",
                         alignItems: "center",
+                        justifyContent: "flex-end",
                     }}
                 >
                     {end}
@@ -589,6 +606,7 @@ export const ListRow: React.FC<ListRowProps> = ({
             }}
         >
             {body}
+            {detail}
             {children}
         </Stack>
     );
@@ -990,7 +1008,7 @@ interface SegmentedControlProps<T extends string> {
 /**
  * A row of segments where exactly one is on: the app's one segmented control.
  * It is the same control whether it sits in a form (a code's type, a source's
- * storing mode) or in the code list's toolbar (three layouts) — the caller
+ * storing mode) or in the code list's toolbar (two layouts) — the caller
  * passes the options and the current value, the selected segment is drawn on a
  * raised surface, and keyboard focus gets the accent outline.
  */
@@ -1096,15 +1114,17 @@ export const EmptyState: React.FC<{
     action?: React.ReactNode;
     /** While loading, the icon pulses and the title is the only line. */
     busy?: boolean;
-}> = ({ icon, title, body, action, busy }) => (
+    /** One line tall, for a card that is merely empty rather than a screen. */
+    compact?: boolean;
+}> = ({ icon, title, body, action, busy, compact }) => (
     <Stack
         role={busy ? "status" : undefined}
         sx={{
             alignItems: "center",
             textAlign: "center",
-            gap: 1.25,
+            gap: compact ? 0.75 : 1.25,
             px: 2,
-            py: { xs: 4, sm: 6 },
+            py: compact ? 1.5 : { xs: 4, sm: 6 },
         }}
     >
         <Box
@@ -1113,9 +1133,9 @@ export const EmptyState: React.FC<{
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                width: 46,
-                height: 46,
-                borderRadius: "14px",
+                width: compact ? 28 : 46,
+                height: compact ? 28 : 46,
+                borderRadius: compact ? "9px" : "14px",
                 color: "accent.main",
                 backgroundColor: "rgba(150, 16, 214, 0.09)",
                 ...(busy && {
@@ -1127,7 +1147,11 @@ export const EmptyState: React.FC<{
                 }),
             })}
         >
-            <HugeiconsIcon icon={icon} size={23} strokeWidth={1.7} />
+            <HugeiconsIcon
+                icon={icon}
+                size={compact ? 15 : 23}
+                strokeWidth={1.7}
+            />
         </Box>
         <Stack sx={{ gap: 0.5, maxWidth: 380, alignItems: "center" }}>
             <Typography

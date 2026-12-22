@@ -12,20 +12,12 @@ import {
     CheckmarkCircle02Icon,
     Clock01Icon,
 } from "@hugeicons/core-free-icons";
-import { CircularProgress, Stack, Typography } from "@mui/material";
+import { Box, CircularProgress, Stack, Typography } from "@mui/material";
 import { t } from "i18next";
 import React, { useCallback, useEffect, useState } from "react";
 import { fontSize } from "./design";
 import { fullStamp } from "./sync-badges";
-import {
-    AppButton,
-    Card,
-    Chip,
-    EmptyState,
-    ListRow,
-    Notice,
-    SectionHeader,
-} from "./ui";
+import { AppButton, Card, Chip, EmptyState, Notice, SectionHeader } from "./ui";
 
 /**
  * The persisted sync history, rendered as a section of the data sources screen.
@@ -35,8 +27,8 @@ import {
  * for the two to be one page (2026-12-22 17:24), so the list is a section under
  * the sources now, and nothing else draws a second copy of it.
  *
- * Shared across desktop and phone: each row is the app's `ListRow`, so a long
- * source name truncates instead of pushing the page sideways.
+ * Shared across desktop and phone: a row is two held lines, so a long source
+ * name truncates instead of pushing the page sideways.
  */
 export const SyncHistorySection: React.FC = () => {
     const [entries, setEntries] = useState<SyncHistoryEntry[]>([]);
@@ -76,17 +68,24 @@ export const SyncHistorySection: React.FC = () => {
 
     return (
         <Stack id="sync-history" sx={{ gap: 1, minWidth: 0 }}>
+            {/* The refresh control is the section header's own trailing slot:
+                it shares the title's line and its 20 px centre, so the button
+                and the heading sit on one baseline instead of the button
+                hanging under it. */}
             <SectionHeader
                 title={t("aw_sync_history_title")}
                 end={
-                    <AppButton
-                        label={t("aw_sync_history_refresh")}
-                        size="row"
-                        busy={refreshing}
-                        disabled={phase == "loading"}
-                        onClick={() => void load(false)}
-                    />
+                    <Stack sx={{ justifyContent: "center" }}>
+                        <AppButton
+                            label={t("aw_sync_history_refresh")}
+                            size="row"
+                            busy={refreshing}
+                            disabled={phase == "loading"}
+                            onClick={() => void load(false)}
+                        />
+                    </Stack>
                 }
+                sx={{ alignItems: "center" }}
             />
             <Card variant="plain">
                 {phase == "loading" ? (
@@ -129,6 +128,7 @@ export const SyncHistorySection: React.FC = () => {
                     </Stack>
                 ) : entries.length == 0 ? (
                     <EmptyState
+                        compact
                         icon={Clock01Icon}
                         title={t("aw_sync_history_empty")}
                     />
@@ -146,6 +146,16 @@ export const SyncHistorySection: React.FC = () => {
     );
 };
 
+/**
+ * One run, on two lines.
+ *
+ * The source's name and the numbers share the top line, the source's kind, how
+ * the run started and what happened (when it failed) share the second, and the
+ * time sits on the trailing edge. It used to be the shared `ListRow` at 56 px
+ * with a third line for failures and its counters only when a run failed; the
+ * numbers are the point of the list, so every row draws them, and the row is
+ * held to the height of two lines instead.
+ */
 const SyncHistoryRow: React.FC<{
     entry: SyncHistoryEntry;
     last: boolean;
@@ -156,60 +166,96 @@ const SyncHistoryRow: React.FC<{
     const at = new Date(entry.at);
 
     return (
-        <ListRow
-            last={last}
-            title={entry.sourceName}
-            description={`${sourceType} · ${t(syncTriggerKey(entry.trigger))}`}
-            end={
-                <Stack
-                    direction="row"
-                    sx={{ gap: 0.5, alignItems: "center", flexWrap: "wrap" }}
+        <Box
+            data-testid="sync-history-row"
+            sx={{
+                px: { xs: 1.5, sm: 2 },
+                // Tighter than the 56 px row it replaced: the two lines are held
+                // to their own heights and the padding is the only slack.
+                py: 0.5,
+                borderTop: last ? "none" : "1px solid",
+                borderColor: "stroke.faint",
+            }}
+        >
+            <Stack
+                direction="row"
+                sx={{ gap: 1, alignItems: "center", minWidth: 0 }}
+            >
+                <Typography
+                    noWrap
+                    sx={{
+                        flex: 1,
+                        minWidth: 0,
+                        fontSize: fontSize.rowTitle,
+                        fontWeight: 650,
+                        lineHeight: "19px",
+                    }}
                 >
-                    <Chip
-                        tone={entry.ok ? "success" : "critical"}
-                        icon={
-                            entry.ok ? CheckmarkCircle02Icon : AlertCircleIcon
-                        }
-                        label={
-                            entry.ok
-                                ? t("aw_sync_history_ok")
-                                : t("aw_sync_history_failed")
-                        }
-                    />
-                    <Typography
-                        component="time"
-                        dateTime={at.toISOString()}
-                        title={fullStamp(entry.at)}
-                        sx={{
-                            fontSize: fontSize.micro,
-                            fontWeight: 600,
-                            color: "text.faint",
-                            fontVariantNumeric: "tabular-nums",
-                            whiteSpace: "nowrap",
-                        }}
-                    >
-                        {at.toLocaleString()}
-                    </Typography>
-                </Stack>
-            }
-            actions={
-                !entry.ok && failure ? (
-                    <Typography
-                        role="alert"
-                        sx={{
-                            fontSize: fontSize.caption,
-                            fontWeight: 600,
-                            lineHeight: "17px",
-                            color: "critical.main",
-                            overflowWrap: "anywhere",
-                            textAlign: "left",
-                        }}
-                    >
-                        {t(failure.key, failure.params)} ·{" "}
-                        {t("aw_sync_history_counts", { ...entry.counts })}
-                    </Typography>
-                ) : undefined
-            }
-        />
+                    {entry.sourceName}
+                </Typography>
+                <Typography
+                    noWrap
+                    sx={{
+                        flexShrink: 0,
+                        fontSize: fontSize.micro,
+                        fontWeight: 600,
+                        lineHeight: "15px",
+                        color: "text.faint",
+                        fontVariantNumeric: "tabular-nums",
+                    }}
+                >
+                    {t("aw_sync_history_counts", { ...entry.counts })}
+                </Typography>
+            </Stack>
+            <Stack
+                direction="row"
+                sx={{
+                    gap: 0.75,
+                    alignItems: "center",
+                    minWidth: 0,
+                }}
+            >
+                <Chip
+                    tone={entry.ok ? "success" : "critical"}
+                    icon={entry.ok ? CheckmarkCircle02Icon : AlertCircleIcon}
+                    label={
+                        entry.ok
+                            ? t("aw_sync_history_ok")
+                            : t("aw_sync_history_failed")
+                    }
+                />
+                <Typography
+                    noWrap
+                    sx={{
+                        flex: 1,
+                        minWidth: 0,
+                        fontSize: fontSize.micro,
+                        fontWeight: 500,
+                        lineHeight: "15px",
+                        color: failure ? "critical.main" : "text.muted",
+                    }}
+                >
+                    {failure
+                        ? t(failure.key, failure.params)
+                        : `${sourceType} · ${t(syncTriggerKey(entry.trigger))}`}
+                </Typography>
+                <Typography
+                    component="time"
+                    noWrap
+                    dateTime={at.toISOString()}
+                    title={fullStamp(entry.at)}
+                    sx={{
+                        flexShrink: 0,
+                        fontSize: fontSize.micro,
+                        fontWeight: 600,
+                        lineHeight: "15px",
+                        color: "text.faint",
+                        fontVariantNumeric: "tabular-nums",
+                    }}
+                >
+                    {at.toLocaleString()}
+                </Typography>
+            </Stack>
+        </Box>
     );
 };

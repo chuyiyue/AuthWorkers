@@ -67,6 +67,24 @@ const formatOptions: readonly FormatOption[] = [
 /** Everything the picker may show, in display order, gated or not. */
 export const exportFormatOptions = formatOptions;
 
+/**
+ * The glyph each format is drawn with. A format row is a card with an icon, so
+ * the choice is readable at a glance instead of eight lines of text; `ui.tsx`
+ * renders the glyph, this only names which one. Encrypted writers get a lock,
+ * the portable ones the shape of what they write.
+ */
+export const formatIcons: Record<
+    ExportFormatID,
+    "text" | "json" | "link" | "csv" | "lock" | "archive"
+> = {
+    "ente-text": "text",
+    json: "json",
+    otpauth: "link",
+    csv: "csv",
+    "ente-encrypted": "lock",
+    authbackup: "archive",
+};
+
 const optionFor = (id: ExportFormatID) =>
     formatOptions.find((option) => option.id == id);
 

@@ -111,14 +111,12 @@ export const cardSx = (theme: Theme) => ({
 export const cardPadding = { xs: 1.5, sm: 2 } as const;
 
 /**
- * The three ways the code list can be drawn, and what each one changes.
+ * The two ways the code list can be drawn, and what each one changes.
  *
  * This is the one place the numbers live: a layout names a column template, the
  * card's padding and code size, and the column width its grid repeats on. The
  * card and the list both read it, so "large" cannot mean one size on the card
- * and another in the gap. `pageGridWidth` and `pageWideWidth` are above; the
- * compact row keeps `pageMaxWidth`, because a row that wide is already hard to
- * scan.
+ * and another in the gap. `pageGridWidth` and `pageWideWidth` are above.
  */
 export const codeLayouts = {
     grid: {
@@ -153,19 +151,6 @@ export const codeLayouts = {
         cardGap: 1.5,
         issuerSize: 24,
     },
-    list: {
-        pageWidth: pageMaxWidth,
-        /** One row per code, in one column. */
-        columns: "1fr",
-        gap: 0.5,
-        codeSize: 19,
-        codeLineHeight: "23px",
-        cardX: 1.5,
-        cardTop: 0.75,
-        cardBottom: 0.75,
-        cardGap: 0.5,
-        issuerSize: 20,
-    },
 } as const;
 
 /** What one layout calls for. */
@@ -177,15 +162,10 @@ export type CodeLayout = keyof typeof codeLayouts;
  * Tags sit on the issuer's line so a card does not grow a chip row of its own.
  * That line is shared with the name, the source marks and two icon buttons, and
  * a tag never wraps or pushes the row past the card's edge, so the row shows a
- * fixed few and says `+n` for the rest. The compact row has half the room and
- * passes `1`; the read-only card, which has no buttons on the line, uses the
- * default.
+ * fixed few and says `+n` for the rest. The read-only card, which has no
+ * buttons on the line, uses the same default.
  */
 export const visibleTagCount = 2;
-
-/** The compact row shares its line with the code and both buttons, so it
- * lists one tag and counts from there. */
-export const rowVisibleTagCount = 1;
 
 /** The tags a title row actually draws. */
 export const shownTags = (tags: string[], max = visibleTagCount): string[] =>

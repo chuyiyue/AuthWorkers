@@ -88,17 +88,35 @@ export function DataHealthSection({
         }
     }
 
+    // Before anything runs the card is one line: the read-only mark and the
+    // check, side by side. The report's own space opens when there is a report
+    // to fill it, so an unchecked card is a row and not an empty panel.
+    const empty = !report && !failed;
+
     return (
         <Stack component="section" sx={{ minWidth: 0, gap: 1 }}>
             <SectionHeader title={t("aw_health_title")} />
-            <Card>
+            <Card variant={empty ? "plain" : "padded"}>
                 <Stack
-                    sx={{
-                        p: 1.5,
-                        gap: 1.5,
-                        overflowWrap: "anywhere",
-                        minWidth: 0,
-                    }}
+                    sx={
+                        empty
+                            ? {
+                                  px: { xs: 1.5, sm: 2 },
+                                  py: 1.1,
+                                  flexDirection: "row",
+                                  alignItems: "center",
+                                  justifyContent: "space-between",
+                                  gap: 1,
+                                  minWidth: 0,
+                              }
+                            : {
+                                  px: { xs: 1.5, sm: 2 },
+                                  py: 1.5,
+                                  gap: 1.5,
+                                  overflowWrap: "anywhere",
+                                  minWidth: 0,
+                              }
+                    }
                 >
                     <Stack
                         direction="row"
@@ -106,22 +124,44 @@ export function DataHealthSection({
                         sx={{ gap: 1, alignItems: "center", flexWrap: "wrap" }}
                     >
                         <Chip label={t("aw_health_readonly")} />
-                        <AppButton
-                            size="row"
-                            busy={busy}
-                            disabled={busy}
-                            label={t("aw_health_check")}
-                            onClick={() => void run()}
-                        />
-                        {report && (
+                        {empty && (
                             <AppButton
                                 size="row"
-                                label={t("aw_health_download")}
-                                onClick={() => download(report)}
+                                busy={busy}
+                                disabled={busy}
+                                label={t("aw_health_check")}
+                                onClick={() => void run()}
                             />
                         )}
-                        {failed && <Chip label={t("aw_health_error")} />}
                     </Stack>
+                    {!empty && (
+                        <Stack
+                            direction="row"
+                            useFlexGap
+                            sx={{
+                                gap: 0.5,
+                                alignItems: "center",
+                                justifyContent: "flex-end",
+                                flexWrap: "wrap",
+                            }}
+                        >
+                            <AppButton
+                                size="row"
+                                busy={busy}
+                                disabled={busy}
+                                label={t("aw_health_check")}
+                                onClick={() => void run()}
+                            />
+                            {report && (
+                                <AppButton
+                                    size="row"
+                                    label={t("aw_health_download")}
+                                    onClick={() => download(report)}
+                                />
+                            )}
+                            {failed && <Chip label={t("aw_health_error")} />}
+                        </Stack>
+                    )}
                     {report && (
                         <>
                             <Typography

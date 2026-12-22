@@ -48,7 +48,15 @@ export const WebDavPanel: React.FC<{
     entries: readonly ExportEntry[];
     draft: ExportDraft;
     lastFile: ExportFile | undefined;
-}> = ({ entries, draft, lastFile }) => {
+    /**
+     * Why the file to upload cannot be built yet, when the page already knows:
+     * the cloud sync screen reads the same draft the backup form does, so its
+     * answers take precedence over this panel's own checks.
+     */
+    blockedReason?: string;
+    /** Runs after a successful upload, so the page can re-read the sources. */
+    onUploaded?: () => void;
+}> = ({ entries, draft, lastFile, blockedReason, onUploaded }) => {
     const [url, setUrl] = useState(folderWebDavUrl);
     const [username, setUsername] = useState("");
     const [password, setPassword] = useState("");
@@ -120,6 +128,7 @@ export const WebDavPanel: React.FC<{
                     state: "success",
                     message: t("aw_webdav_upload_success", { filename: name }),
                 });
+                onUploaded?.();
             } catch (error) {
                 setUploadStatus({
                     state: "failed",
@@ -130,7 +139,7 @@ export const WebDavPanel: React.FC<{
                 });
             }
         })();
-    }, [draft, entries, lastFile, target]);
+    }, [draft, entries, lastFile, onUploaded, target]);
 
     const fetchAndPreview = useCallback(() => {
         if (!target) return;
@@ -243,7 +252,8 @@ export const WebDavPanel: React.FC<{
                                     : !entries.length
                                       ? t("aw_export_selection_empty")
                                       : !lastFile
-                                        ? blockedExportReason()
+                                        ? (blockedReason ??
+                                          blockedExportReason())
                                         : undefined
                             }
                         />

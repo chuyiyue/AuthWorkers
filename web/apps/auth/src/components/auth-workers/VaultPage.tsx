@@ -34,7 +34,6 @@ import {
 import {
     Add01Icon,
     Delete02Icon,
-    LayoutListIcon,
     LayoutTable01Icon,
     Search01Icon,
     ShieldKeyIcon,
@@ -629,7 +628,7 @@ interface VaultFiltersProps {
 }
 
 /**
- * The three layouts in the order the switcher draws them. The labels are the
+ * The two layouts in the order the switcher draws them. The labels are the
  * segments' tooltips; the group itself is named `aw_vault_layout_label`.
  */
 const layoutOptions = [
@@ -639,7 +638,6 @@ const layoutOptions = [
         label: "aw_vault_layout_large",
         icon: SquareArrowExpand01Icon,
     },
-    { value: "list", label: "aw_vault_layout_list", icon: LayoutListIcon },
 ] as const;
 
 /**

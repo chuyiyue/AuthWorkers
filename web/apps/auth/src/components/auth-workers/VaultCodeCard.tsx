@@ -29,12 +29,7 @@ import {
 } from "../AuthLayout";
 import { CodeCopy, useCodeCopy } from "./CodeCopy";
 import { DataSourceIcon } from "./DataSourceIdentity";
-import {
-    codeLayouts,
-    rowMinHeight,
-    rowVisibleTagCount,
-    type CodeLayout,
-} from "./design";
+import { codeLayouts, type CodeLayout } from "./design";
 import { IssuerIcon } from "./IssuerIcon";
 import { sourceIconSrc } from "./source-icons";
 import { AppButton, Tags, ToolButton } from "./ui";
@@ -129,10 +124,9 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
         action();
     };
 
-    // The same numbers across all three layouts: which column width, which
-    // padding, which code size. A layout changes these, never the actions.
+    // The same numbers across both layouts: which column width, which padding,
+    // which code size. A layout changes these, never the actions.
     const metrics = codeLayouts[layout];
-    const isList = layout == "list";
 
     const nextCodeLine = isCounterBased ? (
         <Stack direction="row" sx={{ gap: 1, alignItems: "center" }}>
@@ -143,19 +137,17 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
                 onClick={() => void onAdvanceCounter(entry)}
                 busy={isAdvancing}
             />
-            {!isList && (
-                <Typography
-                    sx={{
-                        fontSize: 11.5,
-                        fontWeight: 500,
-                        color: "text.faint",
-                    }}
-                >
-                    {t("aw_vault_counter_value", {
-                        counter: entry.counter ?? 0,
-                    })}
-                </Typography>
-            )}
+            <Typography
+                sx={{
+                    fontSize: 11.5,
+                    fontWeight: 500,
+                    color: "text.faint",
+                }}
+            >
+                {t("aw_vault_counter_value", {
+                    counter: entry.counter ?? 0,
+                })}
+            </Typography>
         </Stack>
     ) : entry.type === "totp" ? (
         <CodeCopy kind="next" value={nextOTP} copy={copy} />
@@ -237,117 +229,6 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
                 >
                     {errorMessage}
                 </Typography>
-            </Box>
-        );
-    }
-
-    // The compact row: issuer and account on the left, the code on the right,
-    // and everything that does not fit one line inside the menu. The validity
-    // bar is the row's top edge instead of a strip above it, which keeps a row
-    // two lines tall.
-    if (isList) {
-        return (
-            <Box
-                data-testid="vault-card"
-                data-layout="list"
-                sx={cardSurfaceSx(!!entry.pinned)}
-            >
-                {entry.pinned && <PinnedAside />}
-                <Box sx={{ position: "relative", zIndex: 1, px: 1.5 }}>
-                    <Box sx={{ height: 3, width: "100%", overflow: "hidden" }}>
-                        <ValidityBar entry={entry} timeOffset={timeOffset} />
-                    </Box>
-                </Box>
-                <Stack
-                    direction="row"
-                    sx={{
-                        alignItems: "center",
-                        gap: 1,
-                        px: metrics.cardX,
-                        pt: metrics.cardTop,
-                        pb: metrics.cardBottom,
-                        minHeight: rowMinHeight,
-                    }}
-                >
-                    <Stack sx={{ flex: 1, minWidth: 0, gap: "1px" }}>
-                        <Stack
-                            direction="row"
-                            sx={{
-                                alignItems: "center",
-                                gap: 0.75,
-                                minWidth: 0,
-                            }}
-                        >
-                            <IssuerIcon
-                                issuer={entry.issuer}
-                                size={metrics.issuerSize}
-                            />
-                            <Typography
-                                noWrap
-                                sx={{
-                                    fontSize: 14,
-                                    fontWeight: 650,
-                                    lineHeight: "20px",
-                                    minWidth: 0,
-                                    flexShrink: 1,
-                                }}
-                            >
-                                {entry.issuer}
-                            </Typography>
-                            {sourceMarks}
-                            {/* A row is one line per side, so it gives the tags
-                                less room than a card: one tag, then the count. */}
-                            {!!entry.tags?.length && (
-                                <Tags
-                                    tags={entry.tags}
-                                    max={rowVisibleTagCount}
-                                />
-                            )}
-                        </Stack>
-                        <Stack
-                            direction="row"
-                            sx={{ gap: 0.5, alignItems: "center", minWidth: 0 }}
-                        >
-                            <Typography
-                                noWrap
-                                sx={{
-                                    fontSize: 12,
-                                    fontWeight: 500,
-                                    lineHeight: "17px",
-                                    color: "text.muted",
-                                    minWidth: 0,
-                                }}
-                            >
-                                {entry.account}
-                            </Typography>
-                        </Stack>
-                    </Stack>
-                    <Stack
-                        direction="row"
-                        sx={{ alignItems: "center", gap: 0.75, flexShrink: 0 }}
-                    >
-                        <Stack sx={{ alignItems: "flex-end", gap: "1px" }}>
-                            <CodeCopy
-                                value={otp}
-                                copy={copy}
-                                sx={{
-                                    whiteSpace: "nowrap",
-                                    fontFamily:
-                                        '"Outfit Variable", Outfit, sans-serif',
-                                    fontSize: metrics.codeSize,
-                                    fontWeight: 700,
-                                    lineHeight: metrics.codeLineHeight,
-                                    fontVariantNumeric: "tabular-nums",
-                                    letterSpacing: "0.02em",
-                                }}
-                            />
-                            {nextCodeLine}
-                        </Stack>
-                        {actionsButton}
-                    </Stack>
-                </Stack>
-                {actionsMenu}
-                {feedback}
             </Box>
         );
     }
@@ -603,25 +484,6 @@ const PinnedRibbon: React.FC = () => (
             }}
         />
     </>
-);
-
-/**
- * The compact row's pin mark: a bar down the leading edge, since the ribbon in
- * the corner would sit on top of the code.
- */
-const PinnedAside: React.FC = () => (
-    <Box
-        aria-hidden
-        sx={{
-            position: "absolute",
-            top: 8,
-            bottom: 8,
-            left: 0,
-            width: 3,
-            borderRadius: "0 2px 2px 0",
-            backgroundColor: progressColor,
-        }}
-    />
 );
 
 const cardSurfaceSx =

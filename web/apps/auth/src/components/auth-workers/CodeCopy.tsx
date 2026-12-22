@@ -57,20 +57,37 @@ export const CodeCopy: React.FC<{
                     fontVariantNumeric: "tabular-nums",
                     "&:hover, &.Mui-focusVisible": { bgcolor: "action.hover" },
                     "&.Mui-focusVisible": { outline: "2px solid currentColor" },
+                    // The next code is text, not a control: the label sits over
+                    // the digits and both are muted, so the current code stays
+                    // the one figure the card is about. No surface, no shadow.
                     ...(kind === "next" && {
                         flexDirection: "column",
                         alignItems: "flex-end",
-                        fontSize: 13,
-                        lineHeight: 1.15,
-                        color: "text.muted",
-                        gap: "2px",
-                        "& > [data-demo-mask]": { fontSize: 14 },
+                        textAlign: "right",
+                        px: 0.5,
+                        py: 0.25,
+                        fontSize: 13.5,
+                        lineHeight: 1.2,
+                        color: "text.faint",
+                        gap: "1px",
+                        "& > [data-demo-label]": {
+                            fontSize: 11,
+                            fontWeight: 500,
+                            lineHeight: "14px",
+                        },
+                        "& > [data-demo-mask]": {
+                            fontSize: 14,
+                            fontWeight: 600,
+                            color: "text.muted",
+                        },
                     }),
                 },
                 ...(Array.isArray(sx) ? sx : [sx]),
             ]}
         >
-            {kind === "next" && <span>{t("aw_vault_next_code_short")}</span>}
+            {kind === "next" && (
+                <span data-demo-label>{t("aw_vault_next_code_short")}</span>
+            )}
             <span data-demo-mask>{prettyFormatCode(value)}</span>
         </ButtonBase>
     ) : null;

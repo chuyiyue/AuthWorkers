@@ -44,7 +44,12 @@ const removedCopy = [
 ];
 
 /** The settings page's destinations, in the order it lists them. */
-const settingsHrefs = ["/data-sources", "/export", "/vault?panel=trash"];
+const settingsHrefs = [
+    "/data-sources",
+    "/export",
+    "/cloud-sync",
+    "/vault?panel=trash",
+];
 
 test("no screen or string offers a vault password, a PIN or a lock again", () => {
     for (const locale of [vaultEnUS]) {

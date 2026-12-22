@@ -21,7 +21,7 @@ import {
     PencilEdit02Icon,
     Refresh01Icon,
 } from "@hugeicons/core-free-icons";
-import { Stack } from "@mui/material";
+import { Box, Stack, Typography } from "@mui/material";
 import log from "ente-base/log";
 import { t } from "i18next";
 import { useRouter } from "next/router";
@@ -31,16 +31,22 @@ import { DataSourceEdit } from "./DataSourceEdit";
 import { DataSourceIcon } from "./DataSourceIdentity";
 import { backTargetFor } from "./navigation";
 import { useAdminSession } from "./session";
+import { fontSize } from "./design";
 import { sourceIconSrc } from "./source-icons";
 import { SourceSessionToggle } from "./SourceSessionToggle";
-import { chipTone, syncChipLabel, type SyncSummary } from "./sync-badges";
+import {
+    chipTone,
+    clockTime,
+    syncChipLabel,
+    type SyncBubbleState,
+    type SyncSummary,
+} from "./sync-badges";
 import { SyncHistorySection } from "./SyncHistoryList";
 import {
     AppButton,
     Card,
     Chip,
     ChoiceMenu,
-    ListRow,
     MotionKeyframes,
     Notice,
     PageShell,
@@ -51,16 +57,19 @@ import { VaultRecoveryCard } from "./VaultRebuild";
 /**
  * Data sources: every bound account, its state, and what it has synced.
  *
- * One account, one row. Round four drew an Ente account twice — a summary row
+ * One account, one card. Round four drew an Ente account twice — a summary row
  * and a second "connection" card under it — which read as two sources on a
- * phone. The editor and the session switch now open under the same row, inside
- * the same card.
+ * phone; the two were merged into one row, and 2026-12-22 20:56 they were
+ * separated the other way: the vault and every bound Ente account get a card of
+ * their own, so two bindings read as two sources and not as one card with two
+ * rows. The editor and the session switch open under the card they belong to.
  *
  * Roye 2026-12-22 17:24: the sync history lives here too. The page is two
  * sections — sources above, history below — instead of two settings rows that
- * opened two panels of the same thing. Every row is the shared `ListRow`, so the
- * state sits as a bubble on the row's own line, the actions wrap under it on a
- * phone, and nothing is a bare string of status text.
+ * opened two panels of the same thing. Every card is one shape (`AccountHead`
+ * plus one line of controls), so the state bubble sits on the same trailing
+ * edge in every card on both a desk and a phone, and nothing is a bare string
+ * of status text.
  *
  * Nothing here mirrors the old `/vault?panel=sync` screen: its controls were a
  * second copy of this page's rows and are gone (`VaultSyncControls`,
@@ -156,81 +165,85 @@ const DataSourcesPage: React.FC = () => {
 
             <SectionHeader title={t("aw_datasource_accounts_title")} />
 
+            {/* One card per account. A second bound account used to sit under
+                the first in the same card, divided by a hairline, which read as
+                one card with two rows rather than two independent sources. */}
             <Card variant="plain">
-                <ListRow
+                <AccountHead
                     title={
                         vaultStatus?.displayName || t("aw_datasource_kv_name")
                     }
-                    leading={
+                    status={vaultSummary.state}
+                    mark={
                         <DataSourceIcon
                             source="kv"
                             markSrc={sourceIconSrc(icons.kv)}
                         />
                     }
-                    endAfterActions
-                    end={
-                        <Chip
-                            tone={chipTone(vaultSummary.state)}
-                            dot
-                            pulse={vaultSummary.state == "syncing"}
-                            label={syncChipLabel(vaultSummary)}
+                    facts={[
+                        vaultStatus?.entryCount === undefined
+                            ? undefined
+                            : t("aw_datasource_kv_count", {
+                                  count: vaultStatus.entryCount,
+                              }),
+                        vaultSummary.at
+                            ? t("aw_sync_time_synced", {
+                                  time: clockTime(vaultSummary.at),
+                              })
+                            : undefined,
+                    ]}
+                />
+                {ready && (
+                    <AccountControls>
+                        <AppButton
+                            label={t("aw_datasource_edit_title")}
+                            size="row"
+                            startIcon={PencilEdit02Icon}
+                            onClick={() => setEditingVault((open) => !open)}
                         />
-                    }
-                    actions={
-                        ready ? (
-                            <AppButton
-                                label={t("aw_datasource_edit_title")}
-                                size="row"
-                                startIcon={PencilEdit02Icon}
-                                onClick={() => setEditingVault((open) => !open)}
-                            />
-                        ) : undefined
-                    }
-                    last={enteProviders.length === 0}
-                >
-                    {editingVault && ready && (
-                        <DataSourceEdit
-                            source="kv"
-                            name={
-                                vaultStatus?.displayName ||
-                                t("aw_datasource_kv_name")
-                            }
-                            iconId={icons.kv}
-                            onDone={() => setEditingVault(false)}
-                            onSaved={() => {
-                                refresh();
-                                setEditingVault(false);
-                                setNotice({
-                                    tone: "ok",
-                                    text: t("aw_datasource_edit_saved"),
-                                });
-                            }}
-                        />
-                    )}
-                </ListRow>
-                {enteProviders.map((provider, index) => (
-                    <EnteRow
-                        key={provider.id}
-                        id={provider.id}
+                    </AccountControls>
+                )}
+                {editingVault && ready && (
+                    <DataSourceEdit
+                        source="kv"
                         name={
-                            settings.sourceLabels?.[provider.id]?.name ||
-                            enteLabel ||
-                            t("aw_datasource_ente_name")
+                            vaultStatus?.displayName ||
+                            t("aw_datasource_kv_name")
                         }
-                        // The bound account is the line under the name; the
-                        // provider's own display name is the email the binding
-                        // wrote, so it stays the account even after a rename.
-                        sub={provider.displayName ?? undefined}
-                        markSrc={sourceIconSrc(icons[provider.id])}
-                        iconId={icons[provider.id]}
-                        mode={sourceModeOf(provider)}
-                        lastSyncedAt={provider.lastSyncedAt}
-                        last={index === enteProviders.length - 1}
-                        onChange={refresh}
-                        onNotice={setNotice}
+                        iconId={icons.kv}
+                        onDone={() => setEditingVault(false)}
+                        onSaved={() => {
+                            refresh();
+                            setEditingVault(false);
+                            setNotice({
+                                tone: "ok",
+                                text: t("aw_datasource_edit_saved"),
+                            });
+                        }}
                     />
-                ))}
+                )}
             </Card>
+            {enteProviders.map((provider) => (
+                <EnteRow
+                    key={provider.id}
+                    id={provider.id}
+                    name={
+                        settings.sourceLabels?.[provider.id]?.name ||
+                        enteLabel ||
+                        t("aw_datasource_ente_name")
+                    }
+                    // The bound account is the line under the name; the
+                    // provider's own display name is the email the binding
+                    // wrote, so it stays the account even after a rename.
+                    sub={provider.displayName ?? undefined}
+                    markSrc={sourceIconSrc(icons[provider.id])}
+                    iconId={icons[provider.id]}
+                    mode={sourceModeOf(provider)}
+                    lastSyncedAt={provider.lastSyncedAt}
+                    onChange={refresh}
+                    onNotice={setNotice}
+                />
+            ))}
             {ready && (
                 <Stack direction="row">
                     <AppButton
@@ -288,13 +301,18 @@ interface EnteRowProps {
     iconId?: string;
     mode: SourceMode;
     lastSyncedAt?: number;
-    last: boolean;
     onChange: () => void;
     onNotice: (notice: { tone: "ok" | "error"; text: string }) => void;
 }
 
-/** One bound Ente source: the same row, plus its mode, actions and session
- * switch. */
+/**
+ * One bound Ente source, in its own card.
+ *
+ * The card is the same shape as the vault's: mark and name with the state
+ * bubble on the trailing edge, one line of facts, then the controls on one
+ * line held to the same right edge. A second account repeats the card instead
+ * of adding a row to the first one, so two bindings read as two sources.
+ */
 const EnteRow: React.FC<EnteRowProps> = ({
     id,
     name,
@@ -303,18 +321,18 @@ const EnteRow: React.FC<EnteRowProps> = ({
     iconId,
     mode,
     lastSyncedAt,
-    last,
     onChange,
     onNotice,
 }) => {
     const [editing, setEditing] = useState(false);
     const [busy, setBusy] = useState(false);
-    // What the row says before anything runs: nothing has synced in this tab
-    // yet, so the row waits for the button and shows the last run the vault
+    // What the card says before anything runs: nothing has synced in this tab
+    // yet, so it waits for the button and shows the last run the vault
     // remembers, if it remembers one. Opening a page does not sync, so a green
     // `synced` here would be claiming a run that did not happen.
     const [summary, setSummary] = useState<SyncSummary>(() => ({
         state: "pending",
+        count: countOfSource(id),
         at: lastSyncedAt,
     }));
 
@@ -353,7 +371,7 @@ const EnteRow: React.FC<EnteRowProps> = ({
         }
     };
 
-    // The sync button, and the only way this row reaches Ente. It pulls the
+    // The sync button, and the only way this card reaches Ente. It pulls the
     // source, mirrors it when the mode says so, and says what happened.
     const syncNow = async () => {
         setBusy(true);
@@ -397,95 +415,228 @@ const EnteRow: React.FC<EnteRowProps> = ({
             : t("aw_datasource_mode_mirror");
 
     return (
-        <ListRow
-            last={last}
-            title={name}
-            description={sub}
-            leading={<DataSourceIcon source="ente" markSrc={markSrc} />}
-            endAfterActions
-            end={
-                <Chip
-                    tone={chipTone(summary.state)}
-                    dot
-                    pulse={summary.state == "syncing"}
-                    label={syncChipLabel(summary)}
+        <Card variant="plain">
+            <AccountHead
+                title={name}
+                account={sub}
+                status={summary.state}
+                mark={<DataSourceIcon source="ente" markSrc={markSrc} />}
+                facts={[
+                    t(mode == "mirror"
+                        ? "aw_datasource_fact_mirror"
+                        : "aw_datasource_fact_display"),
+                    summary.count === undefined
+                        ? undefined
+                        : t("aw_datasource_ente_count", {
+                              count: summary.count,
+                          }),
+                    summary.at
+                        ? t(
+                              summary.state == "failed"
+                                  ? "aw_sync_time_failed"
+                                  : "aw_sync_time_synced",
+                              { time: clockTime(summary.at) },
+                          )
+                        : undefined,
+                ]}
+            />
+            <AccountControls>
+                <AppButton
+                    label={t("aw_vault_sync_now")}
+                    size="row"
+                    startIcon={Refresh01Icon}
+                    busy={busy}
+                    onClick={() => void syncNow()}
                 />
-            }
-            actions={
-                <>
-                    <AppButton
-                        label={t("aw_vault_sync_now")}
-                        size="row"
-                        startIcon={Refresh01Icon}
-                        busy={busy}
-                        onClick={() => void syncNow()}
-                    />
-                    <AppButton
-                        label={t("aw_datasource_edit_title")}
-                        size="row"
-                        startIcon={PencilEdit02Icon}
-                        onClick={() => setEditing((open) => !open)}
-                    />
-                    <AppButton
-                        label={t("aw_vault_unbind")}
-                        size="row"
-                        tone="danger"
-                        sx={{ borderColor: "critical.main" }}
-                        busy={busy}
-                        onClick={() => void unbind()}
-                    />
-                </>
-            }
-        >
+                <AppButton
+                    label={t("aw_datasource_edit_title")}
+                    size="row"
+                    startIcon={PencilEdit02Icon}
+                    onClick={() => setEditing((open) => !open)}
+                />
+                <AppButton
+                    label={t("aw_vault_unbind")}
+                    size="row"
+                    tone="danger"
+                    sx={{ borderColor: "critical.main" }}
+                    busy={busy}
+                    onClick={() => void unbind()}
+                />
+            </AccountControls>
             {editing && (
-                <Stack sx={{ pb: 1.5, gap: 1.25 }}>
-                    <DataSourceEdit
-                        source="ente"
-                        sourceId={id}
-                        name={name}
-                        iconId={iconId}
-                        onDone={() => setEditing(false)}
-                        onSaved={() => {
-                            onChange();
-                            onNotice({
-                                tone: "ok",
-                                text: t("aw_datasource_edit_saved"),
-                            });
-                        }}
-                    />
-                    <ChoiceMenu
-                        label={modeLabel(mode)}
-                        disabled={busy}
-                        items={[
-                            {
-                                label: modeLabel("display"),
-                                selected: mode == "display",
-                                onSelect: () => void changeMode("display"),
-                            },
-                            {
-                                label: modeLabel("mirror"),
-                                selected: mode == "mirror",
-                                onSelect: () => void changeMode("mirror"),
-                            },
-                        ]}
-                    >
-                        {({ open }) => (
-                            <AppButton
-                                label={modeLabel(mode)}
-                                size="row"
-                                disabled={busy}
-                                onClick={(event) => open(event.currentTarget)}
-                                aria-haspopup="menu"
-                                endIcon={ArrowDown01Icon}
-                            />
-                        )}
-                    </ChoiceMenu>
-                    <SourceSessionToggle id={id} onChange={onChange} />
-                </Stack>
+                <Box sx={{ px: { xs: 1.5, sm: 2 }, pb: 1.5 }}>
+                    <Stack sx={{ gap: 1.25 }}>
+                        <DataSourceEdit
+                            source="ente"
+                            sourceId={id}
+                            name={name}
+                            iconId={iconId}
+                            onDone={() => setEditing(false)}
+                            onSaved={() => {
+                                onChange();
+                                onNotice({
+                                    tone: "ok",
+                                    text: t("aw_datasource_edit_saved"),
+                                });
+                            }}
+                        />
+                        <ChoiceMenu
+                            label={modeLabel(mode)}
+                            disabled={busy}
+                            items={[
+                                {
+                                    label: modeLabel("display"),
+                                    selected: mode == "display",
+                                    onSelect: () => void changeMode("display"),
+                                },
+                                {
+                                    label: modeLabel("mirror"),
+                                    selected: mode == "mirror",
+                                    onSelect: () => void changeMode("mirror"),
+                                },
+                            ]}
+                        >
+                            {({ open }) => (
+                                <AppButton
+                                    label={modeLabel(mode)}
+                                    size="row"
+                                    disabled={busy}
+                                    onClick={(event) =>
+                                        open(event.currentTarget)
+                                    }
+                                    aria-haspopup="menu"
+                                    endIcon={ArrowDown01Icon}
+                                />
+                            )}
+                        </ChoiceMenu>
+                        <SourceSessionToggle id={id} onChange={onChange} />
+                    </Stack>
+                </Box>
             )}
-        </ListRow>
+        </Card>
     );
 };
+
+/**
+ * The head of an account card: the mark, the source's name with the account
+ * under it, and the state bubble on the trailing edge.
+ *
+ * The bubble is drawn by every card in the same place, so the right edge of the
+ * column is one line from the first card to the last — which is what makes the
+ * two sources read as a list of equal accounts instead of two different rows.
+ */
+const AccountHead: React.FC<{
+    title: string;
+    account?: string;
+    status: SyncBubbleState;
+    mark: React.ReactNode;
+    /** One line under the name; an empty one keeps the card's height. */
+    facts: (string | undefined)[];
+}> = ({ title, account, status, mark, facts }) => (
+    <Box sx={{ px: { xs: 1.5, sm: 2 }, pt: 1.5, pb: 1.25 }}>
+        <Stack direction="row" sx={{ gap: 1.25, alignItems: "center" }}>
+            {mark}
+            <Stack sx={{ flex: 1, minWidth: 0, gap: "1px" }}>
+                <Typography
+                    noWrap
+                    sx={{
+                        fontSize: fontSize.rowTitle,
+                        fontWeight: 650,
+                        lineHeight: "20px",
+                    }}
+                >
+                    {title}
+                </Typography>
+                {account && (
+                    <Typography
+                        noWrap
+                        sx={{
+                            fontSize: fontSize.caption,
+                            fontWeight: 500,
+                            lineHeight: "17px",
+                            color: "text.muted",
+                        }}
+                    >
+                        {account}
+                    </Typography>
+                )}
+            </Stack>
+            {/* The bubble keeps the trailing edge of every card, so the right
+                edge of the column is one line from the first card to the last. */}
+            <Stack direction="row" sx={{ ml: "auto", alignItems: "center" }}>
+                <Chip
+                    tone={chipTone(status)}
+                    dot
+                    pulse={status == "syncing"}
+                    label={syncChipLabel({ state: status })}
+                />
+            </Stack>
+        </Stack>
+        <AccountFacts facts={facts} />
+    </Box>
+);
+
+/** The card's facts, on one line, in the order the caller gives them. */
+const AccountFacts: React.FC<{ facts: (string | undefined)[] }> = ({
+    facts,
+}) => {
+    const shown = facts.filter((fact): fact is string => !!fact);
+    return (
+        <Stack
+            direction="row"
+            sx={{
+                mt: 1,
+                gap: 1,
+                alignItems: "center",
+                minWidth: 0,
+                overflow: "hidden",
+            }}
+        >
+            {shown.map((fact) => (
+                <Typography
+                    key={fact}
+                    noWrap
+                    sx={{
+                        fontSize: fontSize.micro,
+                        fontWeight: 600,
+                        lineHeight: "15px",
+                        color: "text.faint",
+                        fontVariantNumeric: "tabular-nums",
+                        "& + &": {
+                            "&::before": {
+                                content: '"·"',
+                                mr: 1,
+                            },
+                        },
+                    }}
+                >
+                    {fact}
+                </Typography>
+            ))}
+        </Stack>
+    );
+};
+
+/**
+ * The card's controls: one line at the trailing edge, under the facts. It is
+ * the same line on both cards, so the buttons sit on one baseline across the
+ * column, and a phone wraps them inside the card rather than widening it.
+ */
+const AccountControls: React.FC<React.PropsWithChildren> = ({ children }) => (
+    <Stack
+        direction="row"
+        sx={{
+            px: { xs: 1.5, sm: 2 },
+            pb: 1.5,
+            gap: 0.5,
+            alignItems: "center",
+            justifyContent: "flex-end",
+            flexWrap: "wrap",
+        }}
+    >
+        {children}
+    </Stack>
+);
 
 /**
  * The unlocked session already knows the vault is there; a status read that

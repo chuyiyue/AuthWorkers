@@ -236,9 +236,15 @@ export async function previewRestore(
         now?: number;
     } = {},
 ) {
-    const destination = options.destinationSourceId ?? localSourceId;
-    if (!isSourceId(destination))
+    // A destination the caller names wins for every format: the user picked
+    // where the codes go, and a sealed container that carries its own partition
+    // must not quietly land somewhere else. With no destination named, a
+    // portable format has no partition of its own and falls to the vault, while
+    // a container keeps the partitions it was backed up from.
+    const chosen = options.destinationSourceId;
+    if (chosen !== undefined && !isSourceId(chosen))
         throw new Error("Invalid restore destination");
+    const destination = chosen ?? localSourceId;
     const { format, entries, ...flags } = await decodeRestore(
         content,
         options.password,
@@ -263,8 +269,7 @@ export async function previewRestore(
         }
         return {
             ...entry,
-            sourceId:
-                entry.sourceId === undefined ? localSourceId : entry.sourceId,
+            sourceId: chosen ?? entry.sourceId ?? localSourceId,
         };
     });
     return {

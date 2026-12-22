@@ -71,13 +71,13 @@ test("normalizes what it reads, dropping fields this build does not know", () =>
 });
 
 /**
- * The card layout is the preference this round added. It is a closed set, so
- * the check is that a name travels, that a value this build does not know is
- * dropped instead of surviving, and that a record written before the choice
- * existed reads back as "no choice" — which is what makes `grid` the default.
+ * The card layout is a closed set of two names. The check is that a name
+ * travels, that a value this build does not know is dropped instead of
+ * surviving, and that a record written before the choice existed reads back as
+ * "no choice" — which is what makes `grid` the default.
  */
-test("the card layout survives as one of three names", () => {
-    for (const layout of ["grid", "large", "list"])
+test("the card layout survives as one of two names", () => {
+    for (const layout of ["grid", "large"])
         expect(normalizeSettings({ cardLayout: layout })).toEqual({
             cardLayout: layout,
         });
@@ -93,6 +93,29 @@ test("a card layout this build does not know is dropped, not kept", () => {
     expect(
         normalizeSettings({ cardLayout: "masonry", locale: "en-US" }),
     ).toEqual({ locale: "en-US" });
+});
+
+/**
+ * The layout that was removed: a record saved while the list still offered it
+ * says `list`. It has to read as `grid` — not as nothing — so the choice is not
+ * lost and the other fields in the same box are untouched. No migration runs:
+ * the next save writes `grid` back, which the assertions below the read cover.
+ */
+test("the removed compact layout reads back as the grid", () => {
+    expect(normalizeSettings({ cardLayout: "list" })).toEqual({
+        cardLayout: "grid",
+    });
+    expect(
+        normalizeSettings({
+            cardLayout: "list",
+            locale: "zh-CN",
+            sourceLabels: { ente: { name: "Personal" } },
+        }),
+    ).toEqual({
+        cardLayout: "grid",
+        locale: "zh-CN",
+        sourceLabels: { ente: { name: "Personal" } },
+    });
 });
 
 /** One fake account: settings route plus a vault that unlocks against it. */

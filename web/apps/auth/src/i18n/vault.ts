@@ -103,7 +103,6 @@ export const vaultEnUS = {
     aw_vault_layout_label: "Card layout",
     aw_vault_layout_grid: "Grid",
     aw_vault_layout_large: "Large cards",
-    aw_vault_layout_list: "Compact list",
     aw_vault_layout_unstored: "Layout not saved, showing the previous one",
 
     // Form
@@ -192,6 +191,10 @@ export const vaultEnUS = {
     aw_entry_ente_advanced: "Advanced",
     aw_datasource_accounts_title: "Accounts",
     aw_datasource_kv_name: "Vault",
+    aw_datasource_kv_count: "{{count}} codes",
+    aw_datasource_ente_count: "{{count}} codes",
+    aw_datasource_fact_mirror: "Synced to the vault",
+    aw_datasource_fact_display: "Shown only",
     aw_datasource_kv_kind: "This deployment, editable",
     aw_datasource_kv_hint:
         "Codes added here are encrypted in the browser and stored in this deployment’s vault",
@@ -329,7 +332,6 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_vault_layout_label: "卡片布局",
     aw_vault_layout_grid: "网格",
     aw_vault_layout_large: "大卡片",
-    aw_vault_layout_list: "紧凑列表",
     aw_vault_layout_unstored: "布局未保存，已回到上一布局",
 
     aw_vault_add_title: "添加验证码",
@@ -408,6 +410,10 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_entry_ente_advanced: "高级",
     aw_datasource_accounts_title: "账户",
     aw_datasource_kv_name: "保险库",
+    aw_datasource_kv_count: "{{count}} 条验证码",
+    aw_datasource_ente_count: "{{count}} 条验证码",
+    aw_datasource_fact_mirror: "已复制进保险库",
+    aw_datasource_fact_display: "只展示",
     aw_datasource_kv_kind: "本部署自有，可编辑",
     aw_datasource_kv_hint:
         "在这里添加的验证码会在浏览器内加密，存放在本部署的保险库中",
@@ -541,7 +547,6 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_vault_layout_label: "卡片版面",
     aw_vault_layout_grid: "網格",
     aw_vault_layout_large: "大卡片",
-    aw_vault_layout_list: "緊湊列表",
     aw_vault_layout_unstored: "版面未儲存，已回到上一版面",
 
     aw_vault_add_title: "新增驗證碼",
@@ -620,6 +625,10 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_entry_ente_advanced: "進階",
     aw_datasource_accounts_title: "帳戶",
     aw_datasource_kv_name: "保險庫",
+    aw_datasource_kv_count: "{{count}} 條驗證碼",
+    aw_datasource_ente_count: "{{count}} 條驗證碼",
+    aw_datasource_fact_mirror: "已複製進保險庫",
+    aw_datasource_fact_display: "只顯示",
     aw_datasource_kv_kind: "本部署自有，可編輯",
     aw_datasource_kv_hint:
         "在這裡新增的驗證碼會在瀏覽器內加密，存放於本部署的保險庫",

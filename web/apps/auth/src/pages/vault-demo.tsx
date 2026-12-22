@@ -18,13 +18,13 @@ import React, { useEffect, useState } from "react";
 const enabled = process.env.NEXT_PUBLIC_VAULT_DEMO == "1";
 
 /**
- * `?layout=grid|large|list` seeds the harness account's settings record with
- * that layout, so one capture per layout opens the real screen already in it.
- * An unknown value is ignored and the account keeps `grid`.
+ * `?layout=grid|large` seeds the harness account's settings record with that
+ * layout, so one capture per layout opens the real screen already in it. An
+ * unknown value is ignored and the account keeps `grid`.
  */
 const layoutFromQuery = (): CardLayout => {
     const value = new URLSearchParams(window.location.search).get("layout");
-    return value == "large" || value == "list" ? value : "grid";
+    return value == "large" ? value : "grid";
 };
 
 const DemoVaultPage: React.FC = () => {

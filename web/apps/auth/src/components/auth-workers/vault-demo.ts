@@ -214,6 +214,19 @@ const entries: VaultEntry[] = [
             trashedAt: t0,
         },
     ),
+    // Counter-based and Steam codes have no next code at all, so the card must
+    // draw nothing where a TOTP card draws its next code. Both are here so that
+    // "no placeholder" is a thing a capture can check.
+    entry("kv-hotp", LOCAL_SOURCE_ID, {
+        ...otp({ issuer: "Example HOTP", account: "hotp@example.com" }),
+        type: "hotp",
+        counter: 3,
+    }),
+    entry("kv-steam", LOCAL_SOURCE_ID, {
+        ...otp({ issuer: "Example Steam", account: "steam@example.com" }),
+        type: "steam",
+        digits: 5,
+    }),
 ];
 
 const sources = [
@@ -306,8 +319,8 @@ const remoteGymIcon =
  * vault, so the harness serves them the same way the Worker does: one sealed
  * box and a revision. `uiSettings` is set here rather than read from a URL by
  * the capture script, because there is no browser-side setting to write any
- * more. `cardLayout` is the one part a capture chooses, because each layout is
- * shot separately.
+ * more. `cardLayout` is the one part a capture chooses, because each of the two
+ * layouts is shot separately.
  */
 export const demoUiSettings = (cardLayout: CardLayout = "grid") => ({
     locale: "zh-CN",
@@ -381,7 +394,7 @@ const snapshot = (built: Built, sourceId?: string) => {
 
 /** Installs the harness over `fetch`; other paths fall through to the network.
  *
- * `cardLayout` seeds the account's settings record with one of the three
+ * `cardLayout` seeds the account's settings record with one of the two
  * layouts, so a capture opens the list already in the layout it is shooting.
  */
 export const installVaultDemo = async (

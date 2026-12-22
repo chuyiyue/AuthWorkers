@@ -21,6 +21,7 @@ test("settings is the one list of destinations, and each function appears once",
     expect(settingsDestinations.map((entry) => entry.href)).toEqual([
         "/data-sources",
         "/export",
+        "/cloud-sync",
         "/vault?panel=trash",
     ]);
 });
@@ -31,6 +32,8 @@ test("every back control goes one level up, and that level is home", () => {
     expect(backTargetFor("/settings")).toBe("/vault");
     expect(backTargetFor("/data-sources")).toBe("/vault");
     expect(backTargetFor("/export")).toBe("/vault");
+    // Cloud sync is one level down from settings, not from home.
+    expect(backTargetFor("/cloud-sync")).toBe("/settings");
     expect(backTargetFor("/about")).toBeUndefined();
     // The old settings URL is not a level of its own any more.
     expect(backTargetFor("/welcome")).toBeUndefined();

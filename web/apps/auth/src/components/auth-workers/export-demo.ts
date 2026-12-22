@@ -105,6 +105,49 @@ const demoEntries: ExportEntry[] = [
     },
 ];
 
+/** A bound Ente source: a v4 UUID is a valid partition id, as `isSourceId` asks. */
+const demoEnteSourceId = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
+
+/**
+ * Two partitions, because the backup scope and the restore destination are both
+ * choices between sources: one vault and one bound Ente account is the smallest
+ * fixture that renders those choices as more than a single row.
+ */
+const demoEnteEntries: ExportEntry[] = [
+    {
+        id: "demo-ente-1",
+        sourceId: demoEnteSourceId,
+        issuer: "Dev Console",
+        account: "demo.user@example.com",
+        secret,
+        type: "totp",
+        digits: 6,
+        period: 30,
+        algorithm: "SHA1",
+        tags: ["work"],
+        pinned: false,
+        createdAt: t0,
+        updatedAt: t0,
+        syncWithEnte: true,
+    },
+    {
+        id: "demo-ente-2",
+        sourceId: demoEnteSourceId,
+        issuer: "Example Mail",
+        account: "demo.user@example.com",
+        secret,
+        type: "totp",
+        digits: 6,
+        period: 30,
+        algorithm: "SHA1",
+        tags: [],
+        pinned: false,
+        createdAt: t0,
+        updatedAt: t0,
+        syncWithEnte: true,
+    },
+];
+
 export const demoReadings = (): ExportSourceReading[] => [
     {
         sourceId: "kv",
@@ -112,6 +155,13 @@ export const demoReadings = (): ExportSourceReading[] => [
         label: "kv",
         status: "ready",
         entries: demoEntries,
+    },
+    {
+        sourceId: demoEnteSourceId,
+        kind: "ente",
+        label: "Ente Auth",
+        status: "ready",
+        entries: demoEnteEntries,
     },
 ];
 
