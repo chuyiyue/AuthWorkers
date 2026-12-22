@@ -1,10 +1,27 @@
 import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
-import { Box, Menu, MenuItem, Stack } from "@mui/material";
-import { AppButton } from "./ui";
+import {
+    Box,
+    Menu,
+    MenuItem,
+    Stack,
+    useMediaQuery,
+    useTheme,
+} from "@mui/material";
 import { t } from "i18next";
 import React, { useState } from "react";
 import { islandSurfaceLight } from "../AuthLayout";
 import { DataSourceIcon } from "./DataSourceIdentity";
+import { AppButton } from "./ui";
+
+/**
+ * A bound source's own name, cut to fit a phone's toolbar.
+ *
+ * The names come from the user ("Ente Auth", "Bitwarden"), so the short form
+ * is the first word rather than a translation: it stays recognisable, and the
+ * menu it opens still lists the full name.
+ */
+const shortSourceLabel = (label: string) =>
+    label.trim().split(/\s+/)[0] ?? label;
 
 export interface SourceFilterOption {
     /** `all` is the aggregate; the rest are real sources. */
@@ -37,6 +54,13 @@ interface SourceFilterProps {
  * every option carries its own mark, so the two sources are told apart by shape
  * before the label is read. A long explanation lives in the button's tooltip
  * only: repeating it under the control was the duplication Roye flagged.
+ *
+ * The button is a toolbar control (`size="bar"`), so it shares the search
+ * field's and the layout switch's height and corner. The aggregate reads
+ * `aw_source_all_short` at every width: `全部数据源` did not fit the button at
+ * 390 px and was being cut to `全部…`, and the menu it opens already repeats
+ * the full name of every choice. A single bound source still shows its own
+ * name, shortened the same way when the row is narrow.
  */
 export const SourceFilter: React.FC<SourceFilterProps> = ({
     value,
@@ -46,8 +70,15 @@ export const SourceFilter: React.FC<SourceFilterProps> = ({
 }) => {
     const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
     const disabled = !!disabledReason;
+    const narrow = useMediaQuery(useTheme().breakpoints.down("sm"));
 
     const selected = sources.find((s) => s.id == value) ?? sources[0];
+    const isAll = !selected || selected.id == "all";
+    const label = isAll
+        ? t("aw_source_all_short")
+        : narrow
+          ? shortSourceLabel(selected.label)
+          : selected.label;
 
     return (
         <Stack sx={{ gap: 0.5 }}>
@@ -60,7 +91,8 @@ export const SourceFilter: React.FC<SourceFilterProps> = ({
                     aria-label={t("aw_source_filter_label")}
                     title={disabledReason ?? selected?.label}
                     onClick={(event) => setAnchorEl(event.currentTarget)}
-                    label={selected?.label ?? t("aw_source_all")}
+                    label={label}
+                    size="bar"
                     endIcon={ArrowDown01Icon}
                     sx={{ maxWidth: { xs: 112, sm: 220 } }}
                 />

@@ -91,6 +91,7 @@ export const zhCN = {
     aw_grid_empty_not_bound: "暂无验证码，绑定 Ente 数据源后即可加载",
     aw_source_filter_label: "按数据源筛选",
     aw_source_all: "全部数据源",
+    aw_source_all_short: "全部",
     aw_source_ente: "Ente Auth",
     aw_state_ready: "就绪",
     aw_state_syncing: "同步中",

@@ -1,4 +1,3 @@
-import { islandSurfaceDark, islandSurfaceLight } from "../auth-layout-styles";
 import {
     allTags,
     entryMatchesQuery,
@@ -40,18 +39,18 @@ import {
     ShieldKeyIcon,
     SquareArrowExpand01Icon,
 } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Box, InputBase, Stack, Typography } from "@mui/material";
+import { Box, Stack, Typography } from "@mui/material";
 import log from "ente-base/log";
 import { t } from "i18next";
 import { useRouter } from "next/router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { TagChip } from "./DataSourceIdentity";
 import {
-    codeLayouts,
-    fontSize,
-    pageMaxWidth,
-} from "./design";
+    controlGap,
+    islandSurfaceDark,
+    islandSurfaceLight,
+} from "../auth-layout-styles";
+import { TagChip } from "./DataSourceIdentity";
+import { codeLayouts, fontSize, pageMaxWidth } from "./design";
 import { groupEntriesForDisplay } from "./entry-grouping";
 import { IssuerIcon } from "./IssuerIcon";
 import { sourceIconSrc } from "./source-icons";
@@ -65,6 +64,7 @@ import {
     Notice,
     PageShell,
     SegmentedControl,
+    SearchField as SharedSearchField,
 } from "./ui";
 import { VaultCodeCard } from "./VaultCodeCard";
 import { VaultEmptyState } from "./VaultEmptyState";
@@ -418,6 +418,7 @@ const VaultPage: React.FC = () => {
         <AppButton
             label={t("aw_vault_add_short")}
             tone="primary"
+            size="bar"
             startIcon={Add01Icon}
             onClick={() => {
                 setSection("codes");
@@ -658,7 +659,7 @@ const VaultToolbar: React.FC<VaultFiltersProps> = ({
     onLayoutChange,
 }) => (
     <Stack sx={{ gap: 1 }}>
-        <Stack direction="row" sx={{ gap: 0.75, alignItems: "center" }}>
+        <Stack direction="row" sx={{ gap: controlGap, alignItems: "center" }}>
             <SearchField value={query} onChange={onQuery} />
             <SourceFilter
                 value={source}
@@ -765,32 +766,12 @@ const SearchField: React.FC<{
     value: string;
     onChange: (value: string) => void;
 }> = ({ value, onChange }) => (
-    <Stack
-        direction="row"
-        sx={{
-            flex: 1,
-            minWidth: 0,
-            height: 40,
-            px: 1.5,
-            gap: 1,
-            alignItems: "center",
-            border: "1px solid",
-            borderColor: "transparent",
-            bgcolor: "background.paper",
-            "&:focus-within": { borderColor: "stroke.muted" },
-            borderRadius: "12px",
-        }}
-    >
-        <HugeiconsIcon icon={Search01Icon} size={18} strokeWidth={1.8} />
-        <InputBase
-            value={value}
-            onChange={(event) => onChange(event.target.value)}
-            placeholder={t("aw_vault_search_placeholder")}
-            fullWidth
-            inputProps={{ "aria-label": t("aw_vault_search_placeholder") }}
-            sx={{ typography: "small", minWidth: 0 }}
-        />
-    </Stack>
+    <SharedSearchField
+        value={value}
+        onChange={onChange}
+        placeholder={t("aw_vault_search_placeholder")}
+        placeholderShort={t("aw_vault_search_placeholder_short")}
+    />
 );
 
 interface DeleteConfirmProps {
@@ -837,7 +818,9 @@ const DeleteConfirm: React.FC<DeleteConfirmProps> = ({
                 borderColor: "stroke.faint",
                 backgroundColor: islandSurfaceLight,
                 boxShadow: "0 20px 48px rgba(0, 0, 0, 0.2)",
-                ...theme.applyStyles("dark", { backgroundColor: islandSurfaceDark }),
+                ...theme.applyStyles("dark", {
+                    backgroundColor: islandSurfaceDark,
+                }),
             })}
         >
             <Stack sx={{ gap: 0.5 }}>

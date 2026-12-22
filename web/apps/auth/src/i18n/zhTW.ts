@@ -91,6 +91,7 @@ export const zhTW = {
     aw_grid_empty_not_bound: "尚無驗證碼，綁定 Ente 資料來源後即可載入",
     aw_source_filter_label: "依資料來源篩選",
     aw_source_all: "全部資料來源",
+    aw_source_all_short: "全部",
     aw_source_ente: "Ente Auth",
     aw_state_ready: "就緒",
     aw_state_syncing: "同步中",

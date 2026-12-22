@@ -1,0 +1,108 @@
+# onme 顶栏控件统一
+
+顶栏与工具栏控件收敛到一组令牌：一档高度、一档圆角、一档间距。添加按钮、菜单按钮、搜索框、来源下拉、布局切换现在同高同圆角，基线一致；窄屏不再截断搜索占位与来源标签。功能逻辑、同步/MCP/WebDAV、数据层均未改动。
+
+## 盘点清单
+
+改动前顶栏/工具栏控件存在三套互不相干的高度与圆角：
+
+| 控件 | 改动前 | 位置 |
+| --- | --- | --- |
+| 添加（主色）按钮 | 44 px 高 / 4 px 圆角 | `VaultPage.tsx` `addAction`，走 `AppButton` 默认 `size="page"` |
+| 右上三点菜单 | 36 px 高 / 10 px 圆角 | `AppMenu.tsx`，`toolbarButtonSx` |
+| 返回箭头 | 36 px 高 / 10 px 圆角 | `ui.tsx` `ToolButton`，`toolbarButtonSx` |
+| 扩展锁按钮 | 36 px 高 / 10 px 圆角 | `AuthLayout.tsx` `ExtensionLock` |
+| 主页搜索框 | 40 px 高 / 12 px 圆角 | `VaultPage.tsx` 本地 `SearchField` |
+| 扩展搜索框 | 40 px 高 / 12 px 圆角 | `AuthLayout.tsx` 本地 `SearchField`（第二份实现） |
+| 来源下拉「全部数据源」 | 44 px 高 / 4 px 圆角 | `SourceFilter.tsx`，`AppButton` 默认 `size="page"` |
+| 布局切换分段控件 | 外框 36 px（28+2×4）/ 8 px，内钮 28 px / 6 px | `ui.tsx` `SegmentedControl` |
+
+另外扫到的同类不一致（本次未改，见「未做/风险」）：`McpPage.tsx` 自带一份分段控件（内钮 26 px、字面量底色），`ExportControls.tsx` 第三个搜索框（38 px），`EntePasskeyHandoff.tsx` 两个按钮内联覆盖成 32 px，`VaultEntryForm.tsx` 同步目标行 40 px / 10 px。
+
+同一行三个控件原本是 40 / 44 / 36 三种高度、12 / 4 / 8 三种圆角，这是 Roye 截图里最刺眼的一处。
+
+## 令牌取值
+
+全部定义在 `web/apps/auth/src/components/auth-layout-styles.ts`（该文件原本就是 `toolbarButtonSx` 的家，继续在此扩展，未新建平行系统）。
+
+| 令牌 | 值 | 理由 |
+| --- | --- | --- |
+| `controlHeight` | `40` px | 手机触控不小于 40；正是搜索框原有高度，所以统一是让其他控件补内边距，而不是把搜索框压扁 |
+| `controlRadiusPx` | `12` px | 搜索框原本就是 12 px，且是这一行最宽的控件，按它对齐可让整条控件带圆角平行；也与账号菜单 `accountMenuPaperSx` 一致，控件与其弹出的菜单切口相同 |
+| `controlInset` | `4` px | 分段控件外框内边距，`40 - 4×2 = 32` 正好容纳 18 px 图标 |
+| `controlInnerRadius` | `8` px | `controlRadiusPx - controlInset`，内外圆角同心 |
+| `segmentWidth` | `32` px | `controlHeight - controlInset×2`，图标钮为正方形 |
+| `controlGap` | `1`（8 px） | 同排控件统一一档间距 |
+| `controlIconSize` | `18` px | 图标按钮内字形统一尺寸 |
+| `controlPaddingX` | `1.5`（12 px） | 控件横向内边距统一一档 |
+
+圆角与既有语言的关系：卡片/验证码卡片 20 px、标签 `codeCardRadius` 20 px 未动；控件 12 px 落在「比卡片紧、比按钮松」这一层，`AppButton` 的 `page`/`row` 两档仍是 4 px（表单内密集按钮），只有顶栏/工具栏新增的 `bar` 一档用 12 px。
+
+## 改动文件
+
+- `web/apps/auth/src/components/auth-layout-styles.ts`：新增令牌组；`toolbarButtonSx` 由 36/10 改为 `controlHeight`/`controlRadius`。
+- `web/apps/auth/src/components/auth-workers/ui.tsx`：新增共用 `SearchField`（取代两处手写搜索框）；`ButtonSize` 增加 `bar` 一档（40 px / 12 px / 图标 18），`page`/`row` 数值不变；`SegmentedControl` 外框改用 `controlRadius` + `controlInset`，内钮 `controlInnerRadius`，图标钮宽度取 `segmentWidth`；`ToolButton` 图标尺寸取 `controlIconSize`。
+- `web/apps/auth/src/components/auth-workers/VaultPage.tsx`：本地 `SearchField` 改为转调共用组件并传短占位；工具行间距取 `controlGap`；添加按钮加 `size="bar"`。
+- `web/apps/auth/src/components/auth-workers/AppMenu.tsx`：图标尺寸取令牌；触发按钮增补 `title`，其余（三项菜单、顺序）未动。
+- `web/apps/auth/src/components/auth-workers/SourceFilter.tsx`：触发按钮改 `size="bar"`；汇总项标签改用 `aw_source_all_short`（「全部」），单个数据源在窄屏取首个词，菜单内仍是全名。
+- `web/apps/auth/src/components/AuthLayout.tsx`：扩展顶栏搜索框与锁按钮改用令牌，几何与主页一致。
+- `web/apps/auth/src/i18n/{vault,zhCN,zhTW,enUS}.ts`：新增 `aw_source_all_short`（全部/全部/All）、`aw_vault_search_placeholder_short`（搜索/搜尋/Search）。
+
+## 验证结果
+
+- **两包 tsc**：`npx tsc --noEmit -p apps/auth/tsconfig.json` 零错误；`apps/worker` `npx tsc --noEmit` 零错误。（首轮 auth 曾报 `packages/wasm/*` 找不到模块，是 wasm 未构建所致，先跑 `build:prelogin-wasm` 与 `build:auth-wasm` 后消失。）
+- **Auth Vitest**：`28` 个文件、`206` 项，`205` 通过，`1` 失败。
+- **Worker Vitest**：`7` 个文件、`114` 项全部通过。
+- **`ente-contacts`**：`14` 项全部通过。
+- **extension-cache 基线既有失败**：失败项为 `tests/extension-cache.test.ts:135`，断言 `issuer` 期望 `updated`、实际 `saved`。复现方式：`git worktree add --detach /tmp/toolbar-baseline origin/feat/auth-workers-v0.1`（即未改动的集成支尖端 `ca8064cea3`），把本工作树的 `node_modules` 以符号链接接入后单跑 `npx vitest --run tests/extension-cache.test.ts`，同一文件同一断言同样失败（`1 failed | 8 passed`）。确认与本次改动无关。
+- **生产构建**：`npm run build:auth` 通过，导出 37 个静态页面。（截图用的那份以 `NEXT_PUBLIC_VAULT_DEMO=1` 重新构建并另起本地静态服务，未连任何真实账号。）
+- **prettier**：本次改动的 6 个源文件格式通过（`apps/auth/src/i18n/mcp.ts` 在改动前就未通过格式检查，属既有状态，未触碰）。
+- **eslint**：仅对本 6 个文件跑，新增代码零错误；`VaultPage.tsx` 仍报 2 个错误（第 334、408 行），均为本次未触及的既有代码。全仓 lint 有大量既有失败（测试文件、未构建的 wasm 包），未作为门禁。
+
+## 截图与实测尺寸
+
+`toolbar-shots/` 共 16 张 PNG，覆盖 1280×900 与 390×844、深色与浅色，页面为主页（grid/large 两种布局）、设置、数据源，全部使用本地 demo 合成账号，验证码字段为占位符。
+
+- `toolbar-shots/vault-1280-light.png` / `vault-1280-dark.png`
+- `toolbar-shots/vault-390-light.png` / `vault-390-dark.png`
+- `toolbar-shots/vault-large-1280-light.png` / `vault-large-1280-dark.png`
+- `toolbar-shots/vault-large-390-light.png` / `vault-large-390-dark.png`
+- `toolbar-shots/settings-1280-light.png` / `settings-1280-dark.png`
+- `toolbar-shots/settings-390-light.png` / `settings-390-dark.png`
+- `toolbar-shots/sources-1280-light.png` / `sources-1280-dark.png`
+- `toolbar-shots/sources-390-light.png` / `sources-390-dark.png`
+- 原始实测数据：`toolbar-shots/measure.json`，脚本 `toolbar-shots/measure.cjs`。
+
+Chromium 实测（16 组屏幕/主题组合结果一致）：
+
+| 控件 | 高 | 圆角 | 中心线 | 宽度（1280 / 390） |
+| --- | --- | --- | --- | --- |
+| 搜索框 | 40 px | 12 px | 与同排一致 | 902 / 188 px |
+| 来源下拉 | 40 px | 12 px | 与同排一致 | 78 px（两档相同） |
+| 分段控件外框 | 40 px | 12 px | 与同排一致 | 76 px |
+| 分段控件内钮 | 32 px | 8 px | 与外框同心 | 32 px |
+| 添加按钮 | 40 px | 12 px | 顶栏内一致 | 78 px |
+| 三点菜单 | 40×40 px | 12 px | 顶栏内一致 | 40 px |
+| 返回箭头 | 40×40 px | 12 px | 顶栏内一致 | 40 px |
+
+- **同排中心线**：工具行四个控件 `centerY` 完全相等（1280 为 92，390 为 84）；顶栏添加与菜单 `centerY` 相等（1280 为 36，390 为 32）。
+- **零横向溢出**：16 组 `documentElement.scrollWidth - clientWidth` 全部为 `0`。
+- **文字不截断**：390 宽度下搜索占位实测为「搜索」、来源实测为「全部」，`scrollWidth == clientWidth`，`clipped: false`；1280 下占位为全文案「搜索发行方、账号或标签」，同样未截断。
+- **深浅色一致**：控件底色层次同档（浅色搜索框 `#fff`、下拉 `#f5f5f5`、分段外框 `rgba(0,0,0,0.04)`；深色对应 `#212121`、`#2b2b2b`、`rgba(255,255,255,0.12)`），添加按钮保留主色 `rgb(150,16,214)`，仅高度圆角与同排一致。
+- **console**：16 组均无页面错误。
+
+## 硬约束核对
+
+- 功能逻辑零改动：只动了样式令牌、标签文案与 `size` 取值；同步/MCP/WebDAV 与数据层未触碰。
+- 设置页白卡灰底图标三列布局未动（截图确认）。
+- 右上菜单仍是回收站/设置/退出登录三项且顺序未变（测试 `ui-settings-screens.test.ts` 亦通过）。
+- 主页标签圆角仍走 `codeCardRadius`（20 px），与验证码卡片一致，未改回。
+- 沿用上游 Ente 的 `RowButton`/`focus-visible` 语言，只在其上收敛数值，未另起体系。
+
+## 未做 / 风险
+
+- **未改的子页控件**：`McpPage.tsx` 自带的分段控件（内钮 26 px）与标签胶囊（30 px）、`ExportControls.tsx` 第三个搜索框（38 px）、`EntePasskeyHandoff.tsx` 两处内联 32 px 按钮、`VaultEntryForm.tsx` 同步目标行（40 px / 10 px）、`SourceIconPicker` 图块（66 px / 10 px）、`EnteBindingParts` 返回按钮（32 px / 10 px）。这些不在顶栏/工具栏同一行，改动会牵到表单与卡片内部节奏，按「只统一顶栏与工具栏」的范围留待后续；若要彻底收口，建议下一轮把 `McpPage` 的分段控件替换为共用 `SegmentedControl`。
+- **`AuthLayout` 仍是第二套外壳**（扩展与 `/auth`），搜索框保留了自己的 Cmd/Ctrl-K 快捷键与清除按钮实现，只对齐了令牌；未合并成同一个组件以免动到快捷键行为。
+- **短标签取舍**：汇总项一律显示「全部」而不是仅在窄屏缩短，因为 390 下按钮仅有 78 px，任何全名都会截断。菜单内仍是全名，`aria-label` 与 `title` 也仍是全文案，读屏不受影响。
+- 生产构建所需的 wasm 与 `apps/worker` 依赖已在本地构建/安装，`rust/target` 与 Playwright 自下载浏览器均未保留（磁盘仅余约 0.8 GB），复验时需重建。
+- 未合并集成支、未打 deploy 标签、未部署，按简报交由协调员独立复验。

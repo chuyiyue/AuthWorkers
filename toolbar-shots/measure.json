@@ -1,0 +1,1274 @@
+[
+  {
+    "name": "vault-1280-light",
+    "width": 1280,
+    "scheme": "light",
+    "route": "vault-demo",
+    "geometry": {
+      "controls": [
+        {
+          "label": "search",
+          "height": 40,
+          "width": 901.98,
+          "top": 72,
+          "centerY": 92,
+          "radius": "12px",
+          "background": "rgb(255, 255, 255)",
+          "borderColor": "rgba(0, 0, 0, 0)",
+          "text": ""
+        },
+        {
+          "label": "source",
+          "height": 40,
+          "width": 78.02,
+          "top": 72,
+          "centerY": 92,
+          "radius": "12px",
+          "background": "rgb(245, 245, 245)",
+          "borderColor": "rgb(0, 0, 0)",
+          "text": "全部"
+        },
+        {
+          "label": "segmented-outer",
+          "height": 40,
+          "width": 76,
+          "top": 72,
+          "centerY": 92,
+          "radius": "12px",
+          "background": "rgba(0, 0, 0, 0.04)",
+          "borderColor": "rgb(0, 0, 0)",
+          "text": ""
+        },
+        {
+          "label": "segmented-inner",
+          "height": 32,
+          "width": 32,
+          "top": 76,
+          "centerY": 92,
+          "radius": "8px",
+          "background": "rgb(255, 255, 255)",
+          "borderColor": "rgb(0, 0, 0)",
+          "text": ""
+        }
+      ],
+      "appBar": [
+        {
+          "label": "appbar-button-0:添加",
+          "height": 40,
+          "width": 78.02,
+          "top": 16,
+          "centerY": 36,
+          "radius": "12px",
+          "background": "rgb(150, 16, 214)",
+          "borderColor": "rgb(255, 255, 255)",
+          "text": "添加"
+        },
+        {
+          "label": "appbar-button-1:更多",
+          "height": 40,
+          "width": 40,
+          "top": 16,
+          "centerY": 36,
+          "radius": "12px",
+          "background": "rgb(255, 255, 255)",
+          "borderColor": "rgb(0, 0, 0)",
+          "text": ""
+        }
+      ],
+      "appBarHeight": 72
+    },
+    "clipping": [
+      {
+        "label": "source-label",
+        "text": "全部",
+        "clientWidth": 78,
+        "scrollWidth": 78,
+        "clipped": false
+      },
+      {
+        "label": "search-placeholder",
+        "text": "搜索发行方、账号或标签",
+        "placeholderClipped": false,
+        "clientWidth": 858,
+        "scrollWidth": 858
+      }
+    ],
+    "overflow": {
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "widest": []
+    },
+    "errors": []
+  },
+  {
+    "name": "vault-large-1280-light",
+    "width": 1280,
+    "scheme": "light",
+    "route": "vault-demo?layout=large",
+    "geometry": {
+      "controls": [
+        {
+          "label": "search",
+          "height": 40,
+          "width": 741.98,
+          "top": 72,
+          "centerY": 92,
+          "radius": "12px",
+          "background": "rgb(255, 255, 255)",
+          "borderColor": "rgba(0, 0, 0, 0)",
+          "text": ""
+        },
+        {
+          "label": "source",
+          "height": 40,
+          "width": 78.02,
+          "top": 72,
+          "centerY": 92,
+          "radius": "12px",
+          "background": "rgb(245, 245, 245)",
+          "borderColor": "rgb(0, 0, 0)",
+          "text": "全部"
+        },
+        {
+          "label": "segmented-outer",
+          "height": 40,
+          "width": 76,
+          "top": 72,
+          "centerY": 92,
+          "radius": "12px",
+          "background": "rgba(0, 0, 0, 0.04)",
+          "borderColor": "rgb(0, 0, 0)",
+          "text": ""
+        },
+        {
+          "label": "segmented-inner",
+          "height": 32,
+          "width": 32,
+          "top": 76,
+          "centerY": 92,
+          "radius": "8px",
+          "background": "rgba(0, 0, 0, 0)",
+          "borderColor": "rgba(0, 0, 0, 0.6)",
+          "text": ""
+        }
+      ],
+      "appBar": [
+        {
+          "label": "appbar-button-0:添加",
+          "height": 40,
+          "width": 78.02,
+          "top": 16,
+          "centerY": 36,
+          "radius": "12px",
+          "background": "rgb(150, 16, 214)",
+          "borderColor": "rgb(255, 255, 255)",
+          "text": "添加"
+        },
+        {
+          "label": "appbar-button-1:更多",
+          "height": 40,
+          "width": 40,
+          "top": 16,
+          "centerY": 36,
+          "radius": "12px",
+          "background": "rgb(255, 255, 255)",
+          "borderColor": "rgb(0, 0, 0)",
+          "text": ""
+        }
+      ],
+      "appBarHeight": 72
+    },
+    "clipping": [
+      {
+        "label": "source-label",
+        "text": "全部",
+        "clientWidth": 78,
+        "scrollWidth": 78,
+        "clipped": false
+      },
+      {
+        "label": "search-placeholder",
+        "text": "搜索发行方、账号或标签",
+        "placeholderClipped": false,
+        "clientWidth": 698,
+        "scrollWidth": 698
+      }
+    ],
+    "overflow": {
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "widest": []
+    },
+    "errors": []
+  },
+  {
+    "name": "settings-1280-light",
+    "width": 1280,
+    "scheme": "light",
+    "route": "settings-demo",
+    "geometry": {
+      "controls": [
+        {
+          "label": "search",
+          "missing": true
+        },
+        {
+          "label": "source",
+          "missing": true
+        },
+        {
+          "label": "segmented-outer",
+          "missing": true
+        },
+        {
+          "label": "segmented-inner",
+          "missing": true
+        }
+      ],
+      "appBar": [
+        {
+          "label": "appbar-button-0:Go back",
+          "height": 40,
+          "width": 40,
+          "top": 16,
+          "centerY": 36,
+          "radius": "12px",
+          "background": "rgb(255, 255, 255)",
+          "borderColor": "rgb(0, 0, 0)",
+          "text": ""
+        },
+        {
+          "label": "appbar-button-1:更多",
+          "height": 40,
+          "width": 40,
+          "top": 16,
+          "centerY": 36,
+          "radius": "12px",
+          "background": "rgb(255, 255, 255)",
+          "borderColor": "rgb(0, 0, 0)",
+          "text": ""
+        }
+      ],
+      "appBarHeight": 72
+    },
+    "clipping": [],
+    "overflow": {
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "widest": []
+    },
+    "errors": []
+  },
+  {
+    "name": "sources-1280-light",
+    "width": 1280,
+    "scheme": "light",
+    "route": "data-sources-demo",
+    "geometry": {
+      "controls": [
+        {
+          "label": "search",
+          "missing": true
+        },
+        {
+          "label": "source",
+          "missing": true
+        },
+        {
+          "label": "segmented-outer",
+          "missing": true
+        },
+        {
+          "label": "segmented-inner",
+          "missing": true
+        }
+      ],
+      "appBar": [
+        {
+          "label": "appbar-button-0:Go back",
+          "height": 40,
+          "width": 40,
+          "top": 16,
+          "centerY": 36,
+          "radius": "12px",
+          "background": "rgb(255, 255, 255)",
+          "borderColor": "rgb(0, 0, 0)",
+          "text": ""
+        },
+        {
+          "label": "appbar-button-1:更多",
+          "height": 40,
+          "width": 40,
+          "top": 16,
+          "centerY": 36,
+          "radius": "12px",
+          "background": "rgb(255, 255, 255)",
+          "borderColor": "rgb(0, 0, 0)",
+          "text": ""
+        }
+      ],
+      "appBarHeight": 72
+    },
+    "clipping": [],
+    "overflow": {
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "widest": []
+    },
+    "errors": []
+  },
+  {
+    "name": "vault-1280-dark",
+    "width": 1280,
+    "scheme": "dark",
+    "route": "vault-demo",
+    "geometry": {
+      "controls": [
+        {
+          "label": "search",
+          "height": 40,
+          "width": 901.98,
+          "top": 72,
+          "centerY": 92,
+          "radius": "12px",
+          "background": "rgb(33, 33, 33)",
+          "borderColor": "rgba(0, 0, 0, 0)",
+          "text": ""
+        },
+        {
+          "label": "source",
+          "height": 40,
+          "width": 78.02,
+          "top": 72,
+          "centerY": 92,
+          "radius": "12px",
+          "background": "rgb(43, 43, 43)",
+          "borderColor": "rgb(255, 255, 255)",
+          "text": "全部"
+        },
+        {
+          "label": "segmented-outer",
+          "height": 40,
+          "width": 76,
+          "top": 72,
+          "centerY": 92,
+          "radius": "12px",
+          "background": "rgba(255, 255, 255, 0.12)",
+          "borderColor": "rgb(255, 255, 255)",
+          "text": ""
+        },
+        {
+          "label": "segmented-inner",
+          "height": 32,
+          "width": 32,
+          "top": 76,
+          "centerY": 92,
+          "radius": "8px",
+          "background": "rgb(27, 27, 27)",
+          "borderColor": "rgb(255, 255, 255)",
+          "text": ""
+        }
+      ],
+      "appBar": [
+        {
+          "label": "appbar-button-0:添加",
+          "height": 40,
+          "width": 78.02,
+          "top": 16,
+          "centerY": 36,
+          "radius": "12px",
+          "background": "rgb(150, 16, 214)",
+          "borderColor": "rgb(255, 255, 255)",
+          "text": "添加"
+        },
+        {
+          "label": "appbar-button-1:更多",
+          "height": 40,
+          "width": 40,
+          "top": 16,
+          "centerY": 36,
+          "radius": "12px",
+          "background": "rgb(33, 33, 33)",
+          "borderColor": "rgb(255, 255, 255)",
+          "text": ""
+        }
+      ],
+      "appBarHeight": 72
+    },
+    "clipping": [
+      {
+        "label": "source-label",
+        "text": "全部",
+        "clientWidth": 78,
+        "scrollWidth": 78,
+        "clipped": false
+      },
+      {
+        "label": "search-placeholder",
+        "text": "搜索发行方、账号或标签",
+        "placeholderClipped": false,
+        "clientWidth": 858,
+        "scrollWidth": 858
+      }
+    ],
+    "overflow": {
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "widest": []
+    },
+    "errors": []
+  },
+  {
+    "name": "vault-large-1280-dark",
+    "width": 1280,
+    "scheme": "dark",
+    "route": "vault-demo?layout=large",
+    "geometry": {
+      "controls": [
+        {
+          "label": "search",
+          "height": 40,
+          "width": 741.98,
+          "top": 72,
+          "centerY": 92,
+          "radius": "12px",
+          "background": "rgb(33, 33, 33)",
+          "borderColor": "rgba(0, 0, 0, 0)",
+          "text": ""
+        },
+        {
+          "label": "source",
+          "height": 40,
+          "width": 78.02,
+          "top": 72,
+          "centerY": 92,
+          "radius": "12px",
+          "background": "rgb(43, 43, 43)",
+          "borderColor": "rgb(255, 255, 255)",
+          "text": "全部"
+        },
+        {
+          "label": "segmented-outer",
+          "height": 40,
+          "width": 76,
+          "top": 72,
+          "centerY": 92,
+          "radius": "12px",
+          "background": "rgba(255, 255, 255, 0.12)",
+          "borderColor": "rgb(255, 255, 255)",
+          "text": ""
+        },
+        {
+          "label": "segmented-inner",
+          "height": 32,
+          "width": 32,
+          "top": 76,
+          "centerY": 92,
+          "radius": "8px",
+          "background": "rgba(0, 0, 0, 0)",
+          "borderColor": "rgba(255, 255, 255, 0.7)",
+          "text": ""
+        }
+      ],
+      "appBar": [
+        {
+          "label": "appbar-button-0:添加",
+          "height": 40,
+          "width": 78.02,
+          "top": 16,
+          "centerY": 36,
+          "radius": "12px",
+          "background": "rgb(150, 16, 214)",
+          "borderColor": "rgb(255, 255, 255)",
+          "text": "添加"
+        },
+        {
+          "label": "appbar-button-1:更多",
+          "height": 40,
+          "width": 40,
+          "top": 16,
+          "centerY": 36,
+          "radius": "12px",
+          "background": "rgb(33, 33, 33)",
+          "borderColor": "rgb(255, 255, 255)",
+          "text": ""
+        }
+      ],
+      "appBarHeight": 72
+    },
+    "clipping": [
+      {
+        "label": "source-label",
+        "text": "全部",
+        "clientWidth": 78,
+        "scrollWidth": 78,
+        "clipped": false
+      },
+      {
+        "label": "search-placeholder",
+        "text": "搜索发行方、账号或标签",
+        "placeholderClipped": false,
+        "clientWidth": 698,
+        "scrollWidth": 698
+      }
+    ],
+    "overflow": {
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "widest": []
+    },
+    "errors": []
+  },
+  {
+    "name": "settings-1280-dark",
+    "width": 1280,
+    "scheme": "dark",
+    "route": "settings-demo",
+    "geometry": {
+      "controls": [
+        {
+          "label": "search",
+          "missing": true
+        },
+        {
+          "label": "source",
+          "missing": true
+        },
+        {
+          "label": "segmented-outer",
+          "missing": true
+        },
+        {
+          "label": "segmented-inner",
+          "missing": true
+        }
+      ],
+      "appBar": [
+        {
+          "label": "appbar-button-0:Go back",
+          "height": 40,
+          "width": 40,
+          "top": 16,
+          "centerY": 36,
+          "radius": "12px",
+          "background": "rgb(33, 33, 33)",
+          "borderColor": "rgb(255, 255, 255)",
+          "text": ""
+        },
+        {
+          "label": "appbar-button-1:更多",
+          "height": 40,
+          "width": 40,
+          "top": 16,
+          "centerY": 36,
+          "radius": "12px",
+          "background": "rgb(33, 33, 33)",
+          "borderColor": "rgb(255, 255, 255)",
+          "text": ""
+        }
+      ],
+      "appBarHeight": 72
+    },
+    "clipping": [],
+    "overflow": {
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "widest": []
+    },
+    "errors": []
+  },
+  {
+    "name": "sources-1280-dark",
+    "width": 1280,
+    "scheme": "dark",
+    "route": "data-sources-demo",
+    "geometry": {
+      "controls": [
+        {
+          "label": "search",
+          "missing": true
+        },
+        {
+          "label": "source",
+          "missing": true
+        },
+        {
+          "label": "segmented-outer",
+          "missing": true
+        },
+        {
+          "label": "segmented-inner",
+          "missing": true
+        }
+      ],
+      "appBar": [
+        {
+          "label": "appbar-button-0:Go back",
+          "height": 40,
+          "width": 40,
+          "top": 16,
+          "centerY": 36,
+          "radius": "12px",
+          "background": "rgb(33, 33, 33)",
+          "borderColor": "rgb(255, 255, 255)",
+          "text": ""
+        },
+        {
+          "label": "appbar-button-1:更多",
+          "height": 40,
+          "width": 40,
+          "top": 16,
+          "centerY": 36,
+          "radius": "12px",
+          "background": "rgb(33, 33, 33)",
+          "borderColor": "rgb(255, 255, 255)",
+          "text": ""
+        }
+      ],
+      "appBarHeight": 72
+    },
+    "clipping": [],
+    "overflow": {
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "widest": []
+    },
+    "errors": []
+  },
+  {
+    "name": "vault-390-light",
+    "width": 390,
+    "scheme": "light",
+    "route": "vault-demo",
+    "geometry": {
+      "controls": [
+        {
+          "label": "search",
+          "height": 40,
+          "width": 187.98,
+          "top": 64,
+          "centerY": 84,
+          "radius": "12px",
+          "background": "rgb(255, 255, 255)",
+          "borderColor": "rgba(0, 0, 0, 0)",
+          "text": ""
+        },
+        {
+          "label": "source",
+          "height": 40,
+          "width": 78.02,
+          "top": 64,
+          "centerY": 84,
+          "radius": "12px",
+          "background": "rgb(245, 245, 245)",
+          "borderColor": "rgb(0, 0, 0)",
+          "text": "全部"
+        },
+        {
+          "label": "segmented-outer",
+          "height": 40,
+          "width": 76,
+          "top": 64,
+          "centerY": 84,
+          "radius": "12px",
+          "background": "rgba(0, 0, 0, 0.04)",
+          "borderColor": "rgb(0, 0, 0)",
+          "text": ""
+        },
+        {
+          "label": "segmented-inner",
+          "height": 32,
+          "width": 32,
+          "top": 68,
+          "centerY": 84,
+          "radius": "8px",
+          "background": "rgb(255, 255, 255)",
+          "borderColor": "rgb(0, 0, 0)",
+          "text": ""
+        }
+      ],
+      "appBar": [
+        {
+          "label": "appbar-button-0:添加",
+          "height": 40,
+          "width": 78.02,
+          "top": 12,
+          "centerY": 32,
+          "radius": "12px",
+          "background": "rgb(150, 16, 214)",
+          "borderColor": "rgb(255, 255, 255)",
+          "text": "添加"
+        },
+        {
+          "label": "appbar-button-1:更多",
+          "height": 40,
+          "width": 40,
+          "top": 12,
+          "centerY": 32,
+          "radius": "12px",
+          "background": "rgb(255, 255, 255)",
+          "borderColor": "rgb(0, 0, 0)",
+          "text": ""
+        }
+      ],
+      "appBarHeight": 64
+    },
+    "clipping": [
+      {
+        "label": "source-label",
+        "text": "全部",
+        "clientWidth": 78,
+        "scrollWidth": 78,
+        "clipped": false
+      },
+      {
+        "label": "search-placeholder",
+        "text": "搜索",
+        "placeholderClipped": false,
+        "clientWidth": 144,
+        "scrollWidth": 144
+      }
+    ],
+    "overflow": {
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "widest": []
+    },
+    "errors": []
+  },
+  {
+    "name": "vault-large-390-light",
+    "width": 390,
+    "scheme": "light",
+    "route": "vault-demo?layout=large",
+    "geometry": {
+      "controls": [
+        {
+          "label": "search",
+          "height": 40,
+          "width": 187.98,
+          "top": 64,
+          "centerY": 84,
+          "radius": "12px",
+          "background": "rgb(255, 255, 255)",
+          "borderColor": "rgba(0, 0, 0, 0)",
+          "text": ""
+        },
+        {
+          "label": "source",
+          "height": 40,
+          "width": 78.02,
+          "top": 64,
+          "centerY": 84,
+          "radius": "12px",
+          "background": "rgb(245, 245, 245)",
+          "borderColor": "rgb(0, 0, 0)",
+          "text": "全部"
+        },
+        {
+          "label": "segmented-outer",
+          "height": 40,
+          "width": 76,
+          "top": 64,
+          "centerY": 84,
+          "radius": "12px",
+          "background": "rgba(0, 0, 0, 0.04)",
+          "borderColor": "rgb(0, 0, 0)",
+          "text": ""
+        },
+        {
+          "label": "segmented-inner",
+          "height": 32,
+          "width": 32,
+          "top": 68,
+          "centerY": 84,
+          "radius": "8px",
+          "background": "rgba(0, 0, 0, 0)",
+          "borderColor": "rgba(0, 0, 0, 0.6)",
+          "text": ""
+        }
+      ],
+      "appBar": [
+        {
+          "label": "appbar-button-0:添加",
+          "height": 40,
+          "width": 78.02,
+          "top": 12,
+          "centerY": 32,
+          "radius": "12px",
+          "background": "rgb(150, 16, 214)",
+          "borderColor": "rgb(255, 255, 255)",
+          "text": "添加"
+        },
+        {
+          "label": "appbar-button-1:更多",
+          "height": 40,
+          "width": 40,
+          "top": 12,
+          "centerY": 32,
+          "radius": "12px",
+          "background": "rgb(255, 255, 255)",
+          "borderColor": "rgb(0, 0, 0)",
+          "text": ""
+        }
+      ],
+      "appBarHeight": 64
+    },
+    "clipping": [
+      {
+        "label": "source-label",
+        "text": "全部",
+        "clientWidth": 78,
+        "scrollWidth": 78,
+        "clipped": false
+      },
+      {
+        "label": "search-placeholder",
+        "text": "搜索",
+        "placeholderClipped": false,
+        "clientWidth": 144,
+        "scrollWidth": 144
+      }
+    ],
+    "overflow": {
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "widest": []
+    },
+    "errors": []
+  },
+  {
+    "name": "settings-390-light",
+    "width": 390,
+    "scheme": "light",
+    "route": "settings-demo",
+    "geometry": {
+      "controls": [
+        {
+          "label": "search",
+          "missing": true
+        },
+        {
+          "label": "source",
+          "missing": true
+        },
+        {
+          "label": "segmented-outer",
+          "missing": true
+        },
+        {
+          "label": "segmented-inner",
+          "missing": true
+        }
+      ],
+      "appBar": [
+        {
+          "label": "appbar-button-0:Go back",
+          "height": 40,
+          "width": 40,
+          "top": 12,
+          "centerY": 32,
+          "radius": "12px",
+          "background": "rgb(255, 255, 255)",
+          "borderColor": "rgb(0, 0, 0)",
+          "text": ""
+        },
+        {
+          "label": "appbar-button-1:更多",
+          "height": 40,
+          "width": 40,
+          "top": 12,
+          "centerY": 32,
+          "radius": "12px",
+          "background": "rgb(255, 255, 255)",
+          "borderColor": "rgb(0, 0, 0)",
+          "text": ""
+        }
+      ],
+      "appBarHeight": 64
+    },
+    "clipping": [],
+    "overflow": {
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "widest": []
+    },
+    "errors": []
+  },
+  {
+    "name": "sources-390-light",
+    "width": 390,
+    "scheme": "light",
+    "route": "data-sources-demo",
+    "geometry": {
+      "controls": [
+        {
+          "label": "search",
+          "missing": true
+        },
+        {
+          "label": "source",
+          "missing": true
+        },
+        {
+          "label": "segmented-outer",
+          "missing": true
+        },
+        {
+          "label": "segmented-inner",
+          "missing": true
+        }
+      ],
+      "appBar": [
+        {
+          "label": "appbar-button-0:Go back",
+          "height": 40,
+          "width": 40,
+          "top": 12,
+          "centerY": 32,
+          "radius": "12px",
+          "background": "rgb(255, 255, 255)",
+          "borderColor": "rgb(0, 0, 0)",
+          "text": ""
+        },
+        {
+          "label": "appbar-button-1:更多",
+          "height": 40,
+          "width": 40,
+          "top": 12,
+          "centerY": 32,
+          "radius": "12px",
+          "background": "rgb(255, 255, 255)",
+          "borderColor": "rgb(0, 0, 0)",
+          "text": ""
+        }
+      ],
+      "appBarHeight": 64
+    },
+    "clipping": [],
+    "overflow": {
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "widest": []
+    },
+    "errors": []
+  },
+  {
+    "name": "vault-390-dark",
+    "width": 390,
+    "scheme": "dark",
+    "route": "vault-demo",
+    "geometry": {
+      "controls": [
+        {
+          "label": "search",
+          "height": 40,
+          "width": 187.98,
+          "top": 64,
+          "centerY": 84,
+          "radius": "12px",
+          "background": "rgb(33, 33, 33)",
+          "borderColor": "rgba(0, 0, 0, 0)",
+          "text": ""
+        },
+        {
+          "label": "source",
+          "height": 40,
+          "width": 78.02,
+          "top": 64,
+          "centerY": 84,
+          "radius": "12px",
+          "background": "rgb(43, 43, 43)",
+          "borderColor": "rgb(255, 255, 255)",
+          "text": "全部"
+        },
+        {
+          "label": "segmented-outer",
+          "height": 40,
+          "width": 76,
+          "top": 64,
+          "centerY": 84,
+          "radius": "12px",
+          "background": "rgba(255, 255, 255, 0.12)",
+          "borderColor": "rgb(255, 255, 255)",
+          "text": ""
+        },
+        {
+          "label": "segmented-inner",
+          "height": 32,
+          "width": 32,
+          "top": 68,
+          "centerY": 84,
+          "radius": "8px",
+          "background": "rgb(27, 27, 27)",
+          "borderColor": "rgb(255, 255, 255)",
+          "text": ""
+        }
+      ],
+      "appBar": [
+        {
+          "label": "appbar-button-0:添加",
+          "height": 40,
+          "width": 78.02,
+          "top": 12,
+          "centerY": 32,
+          "radius": "12px",
+          "background": "rgb(150, 16, 214)",
+          "borderColor": "rgb(255, 255, 255)",
+          "text": "添加"
+        },
+        {
+          "label": "appbar-button-1:更多",
+          "height": 40,
+          "width": 40,
+          "top": 12,
+          "centerY": 32,
+          "radius": "12px",
+          "background": "rgb(33, 33, 33)",
+          "borderColor": "rgb(255, 255, 255)",
+          "text": ""
+        }
+      ],
+      "appBarHeight": 64
+    },
+    "clipping": [
+      {
+        "label": "source-label",
+        "text": "全部",
+        "clientWidth": 78,
+        "scrollWidth": 78,
+        "clipped": false
+      },
+      {
+        "label": "search-placeholder",
+        "text": "搜索",
+        "placeholderClipped": false,
+        "clientWidth": 144,
+        "scrollWidth": 144
+      }
+    ],
+    "overflow": {
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "widest": []
+    },
+    "errors": []
+  },
+  {
+    "name": "vault-large-390-dark",
+    "width": 390,
+    "scheme": "dark",
+    "route": "vault-demo?layout=large",
+    "geometry": {
+      "controls": [
+        {
+          "label": "search",
+          "height": 40,
+          "width": 187.98,
+          "top": 64,
+          "centerY": 84,
+          "radius": "12px",
+          "background": "rgb(33, 33, 33)",
+          "borderColor": "rgba(0, 0, 0, 0)",
+          "text": ""
+        },
+        {
+          "label": "source",
+          "height": 40,
+          "width": 78.02,
+          "top": 64,
+          "centerY": 84,
+          "radius": "12px",
+          "background": "rgb(43, 43, 43)",
+          "borderColor": "rgb(255, 255, 255)",
+          "text": "全部"
+        },
+        {
+          "label": "segmented-outer",
+          "height": 40,
+          "width": 76,
+          "top": 64,
+          "centerY": 84,
+          "radius": "12px",
+          "background": "rgba(255, 255, 255, 0.12)",
+          "borderColor": "rgb(255, 255, 255)",
+          "text": ""
+        },
+        {
+          "label": "segmented-inner",
+          "height": 32,
+          "width": 32,
+          "top": 68,
+          "centerY": 84,
+          "radius": "8px",
+          "background": "rgba(0, 0, 0, 0)",
+          "borderColor": "rgba(255, 255, 255, 0.7)",
+          "text": ""
+        }
+      ],
+      "appBar": [
+        {
+          "label": "appbar-button-0:添加",
+          "height": 40,
+          "width": 78.02,
+          "top": 12,
+          "centerY": 32,
+          "radius": "12px",
+          "background": "rgb(150, 16, 214)",
+          "borderColor": "rgb(255, 255, 255)",
+          "text": "添加"
+        },
+        {
+          "label": "appbar-button-1:更多",
+          "height": 40,
+          "width": 40,
+          "top": 12,
+          "centerY": 32,
+          "radius": "12px",
+          "background": "rgb(33, 33, 33)",
+          "borderColor": "rgb(255, 255, 255)",
+          "text": ""
+        }
+      ],
+      "appBarHeight": 64
+    },
+    "clipping": [
+      {
+        "label": "source-label",
+        "text": "全部",
+        "clientWidth": 78,
+        "scrollWidth": 78,
+        "clipped": false
+      },
+      {
+        "label": "search-placeholder",
+        "text": "搜索",
+        "placeholderClipped": false,
+        "clientWidth": 144,
+        "scrollWidth": 144
+      }
+    ],
+    "overflow": {
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "widest": []
+    },
+    "errors": []
+  },
+  {
+    "name": "settings-390-dark",
+    "width": 390,
+    "scheme": "dark",
+    "route": "settings-demo",
+    "geometry": {
+      "controls": [
+        {
+          "label": "search",
+          "missing": true
+        },
+        {
+          "label": "source",
+          "missing": true
+        },
+        {
+          "label": "segmented-outer",
+          "missing": true
+        },
+        {
+          "label": "segmented-inner",
+          "missing": true
+        }
+      ],
+      "appBar": [
+        {
+          "label": "appbar-button-0:Go back",
+          "height": 40,
+          "width": 40,
+          "top": 12,
+          "centerY": 32,
+          "radius": "12px",
+          "background": "rgb(33, 33, 33)",
+          "borderColor": "rgb(255, 255, 255)",
+          "text": ""
+        },
+        {
+          "label": "appbar-button-1:更多",
+          "height": 40,
+          "width": 40,
+          "top": 12,
+          "centerY": 32,
+          "radius": "12px",
+          "background": "rgb(33, 33, 33)",
+          "borderColor": "rgb(255, 255, 255)",
+          "text": ""
+        }
+      ],
+      "appBarHeight": 64
+    },
+    "clipping": [],
+    "overflow": {
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "widest": []
+    },
+    "errors": []
+  },
+  {
+    "name": "sources-390-dark",
+    "width": 390,
+    "scheme": "dark",
+    "route": "data-sources-demo",
+    "geometry": {
+      "controls": [
+        {
+          "label": "search",
+          "missing": true
+        },
+        {
+          "label": "source",
+          "missing": true
+        },
+        {
+          "label": "segmented-outer",
+          "missing": true
+        },
+        {
+          "label": "segmented-inner",
+          "missing": true
+        }
+      ],
+      "appBar": [
+        {
+          "label": "appbar-button-0:Go back",
+          "height": 40,
+          "width": 40,
+          "top": 12,
+          "centerY": 32,
+          "radius": "12px",
+          "background": "rgb(33, 33, 33)",
+          "borderColor": "rgb(255, 255, 255)",
+          "text": ""
+        },
+        {
+          "label": "appbar-button-1:更多",
+          "height": 40,
+          "width": 40,
+          "top": 12,
+          "centerY": 32,
+          "radius": "12px",
+          "background": "rgb(33, 33, 33)",
+          "borderColor": "rgb(255, 255, 255)",
+          "text": ""
+        }
+      ],
+      "appBarHeight": 64
+    },
+    "clipping": [],
+    "overflow": {
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "widest": []
+    },
+    "errors": []
+  }
+]

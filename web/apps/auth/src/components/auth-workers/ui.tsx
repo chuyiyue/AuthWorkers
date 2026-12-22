@@ -4,6 +4,7 @@ import {
     ArrowRight01Icon,
     InformationCircleIcon,
     Loading03Icon,
+    Search01Icon,
     Tick02Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -12,12 +13,15 @@ import {
     Alert,
     Box,
     CircularProgress,
+    InputBase,
     Menu,
     MenuItem,
     Paper,
     Stack,
     Tooltip,
     Typography,
+    useMediaQuery,
+    useTheme,
     type Theme,
 } from "@mui/material";
 import { CustomHead } from "ente-base/components/Head";
@@ -25,7 +29,21 @@ import { FocusVisibleButton } from "ente-base/components/mui/FocusVisibleButton"
 import { t } from "i18next";
 import { useRouter } from "next/router";
 import React, { useState } from "react";
-import { accountMenuItemSx, accountMenuPaperSx, toolbarButtonSx } from "../auth-layout-styles";
+import {
+    accountMenuItemSx,
+    accountMenuPaperSx,
+    controlDark,
+    controlGap,
+    controlHeight,
+    controlIconSize,
+    controlInnerRadius,
+    controlInset,
+    controlPaddingX,
+    controlRadius,
+    islandSurfaceLight,
+    segmentWidth,
+    toolbarButtonSx,
+} from "../auth-layout-styles";
 import { AppMenu } from "./AppMenu";
 import { BrandLogo } from "./BrandLogo";
 import { BrandWordmark, WordmarkVariant } from "./BrandWordmark";
@@ -258,9 +276,88 @@ export const ToolButton: React.FC<
             ...sx,
         })}
     >
-        <HugeiconsIcon icon={icon} size={18} strokeWidth={2} />
+        <HugeiconsIcon icon={icon} size={controlIconSize} strokeWidth={2} />
     </FocusVisibleButton>
 );
+
+interface SearchFieldProps {
+    value: string;
+    onChange: (value: string) => void;
+    /** The full prompt: shown where the row is wide, and always the a11y name. */
+    placeholder: string;
+    /**
+     * The same prompt cut to a word, for a phone. The toolbar row also holds the
+     * source dropdown and the layout switch, and the long prompt was the first
+     * thing to lose its tail at 390 px. Omit it and the full prompt is used at
+     * every width.
+     */
+    placeholderShort?: string;
+    /** Fills the line, as the vault's search does. */
+    grow?: boolean;
+    sx?: Style;
+}
+
+/**
+ * The app's one search control: the vault's filter and the extension's search
+ * are the same box, so the row they sit in can hold a `ToolButton` and a
+ * dropdown without the three disagreeing on height or corner.
+ *
+ * The prompt is shortened rather than clipped: below `sm` the box shows
+ * `placeholderShort` when the caller has one, which is what stops the text
+ * being cut mid-word on a phone. One input carries it, so there is a single
+ * text field in the tree and a single accessible name, and that name is always
+ * the full prompt so a screen reader never hears the abbreviation.
+ */
+export const SearchField: React.FC<SearchFieldProps> = ({
+    value,
+    onChange,
+    placeholder,
+    placeholderShort,
+    grow = true,
+    sx,
+}) => {
+    const narrow = useMediaQuery(useTheme().breakpoints.down("sm"));
+    return (
+        <Stack
+            direction="row"
+            sx={(theme) => ({
+                ...(grow ? { flex: 1 } : { width: { xs: "100%", sm: 488 } }),
+                minWidth: 0,
+                height: controlHeight,
+                boxSizing: "border-box",
+                pl: controlPaddingX,
+                pr: 0.5,
+                gap: controlGap,
+                alignItems: "center",
+                borderRadius: controlRadius,
+                border: "1px solid transparent",
+                transition: "border-color 150ms ease-in-out",
+                backgroundColor: islandSurfaceLight,
+                "&:focus-within": { borderColor: "stroke.muted" },
+                ...theme.applyStyles("dark", { backgroundColor: controlDark }),
+                ...sx,
+            })}
+        >
+            <Box sx={{ display: "flex", flexShrink: 0, color: "text.muted" }}>
+                <HugeiconsIcon
+                    icon={Search01Icon}
+                    size={controlIconSize}
+                    strokeWidth={1.8}
+                />
+            </Box>
+            <InputBase
+                value={value}
+                onChange={(event) => onChange(event.target.value)}
+                placeholder={
+                    narrow && placeholderShort ? placeholderShort : placeholder
+                }
+                fullWidth
+                inputProps={{ "aria-label": placeholder }}
+                sx={{ typography: "small", minWidth: 0 }}
+            />
+        </Stack>
+    );
+};
 
 /** A spinner sized for the inside of a button. */
 export const Spinner: React.FC<{ size?: number }> = ({ size = 13 }) => (
@@ -463,10 +560,7 @@ export const ListIcon: React.FC<{ icon: IconType; color?: string }> = ({
     icon,
     color = "text.muted",
 }) => (
-    <Box
-        aria-hidden
-        sx={{ display: "flex", flexShrink: 0, color }}
-    >
+    <Box aria-hidden sx={{ display: "flex", flexShrink: 0, color }}>
         <HugeiconsIcon icon={icon} size={rowIconSize} strokeWidth={1.8} />
     </Box>
 );
@@ -639,8 +733,12 @@ export const ListRow: React.FC<ListRowProps> = ({
                                 "&:hover": { bgcolor: "rgba(0, 0, 0, 0.03)" },
                                 "&:active": { bgcolor: "rgba(0, 0, 0, 0.06)" },
                                 ...theme.applyStyles("dark", {
-                                    "&:hover": { bgcolor: "rgba(255, 255, 255, 0.03)" },
-                                    "&:active": { bgcolor: "rgba(255, 255, 255, 0.06)" },
+                                    "&:hover": {
+                                        bgcolor: "rgba(255, 255, 255, 0.03)",
+                                    },
+                                    "&:active": {
+                                        bgcolor: "rgba(255, 255, 255, 0.06)",
+                                    },
                                 }),
                             }),
                             "&.Mui-focusVisible": {
@@ -823,18 +921,39 @@ export const Tags: React.FC<{ tags: string[]; max?: number }> = ({
 
 export type ButtonTone = "primary" | "secondary" | "danger";
 
+/**
+ * How tall a button is, and what that costs in padding.
+ *
+ * `page` is a screen's own action, at the 44 px that reads as a call rather
+ * than a control. `bar` is `controlHeight`: the same button when it lines up
+ * with the search field, the source dropdown and the overflow menu. `row` is a
+ * button inside a list row, where the row already sets the rhythm.
+ */
+export type ButtonSize = "page" | "bar" | "row";
+
+const buttonSizeSx = {
+    page: { minHeight: 44, px: 2, py: 1.5, iconSize: 20 },
+    bar: {
+        minHeight: controlHeight,
+        px: controlPaddingX,
+        py: 0,
+        iconSize: controlIconSize,
+    },
+    row: { minHeight: 32, px: 1.25, py: 0.75, iconSize: 16 },
+} as const;
+
 /** Shared sizing for actions that render as a button, anchor or file label. */
 export const buttonSx =
-    (tone: ButtonTone = "secondary", size: "page" | "row" = "page") =>
+    (tone: ButtonTone = "secondary", size: ButtonSize = "page") =>
     (theme: Theme) => ({
         ...theme.typography[size === "row" ? "small" : "body"],
         minWidth: 0,
-        minHeight: size === "row" ? 32 : 44,
+        minHeight: buttonSizeSx[size].minHeight,
         maxWidth: "100%",
-        px: size === "row" ? 1.25 : 2,
-        py: size === "row" ? 0.75 : 1.5,
+        px: buttonSizeSx[size].px,
+        py: buttonSizeSx[size].py,
         gap: 0.5,
-        borderRadius: "4px",
+        borderRadius: size === "bar" ? controlRadius : "4px",
         fontWeight: "medium",
         textTransform: "none" as const,
         whiteSpace: "nowrap" as const,
@@ -871,7 +990,7 @@ interface AppButtonProps extends Omit<
 > {
     label: string;
     tone?: ButtonTone;
-    size?: "page" | "row";
+    size?: ButtonSize;
     startIcon?: IconType;
     endIcon?: IconType;
     leading?: React.ReactNode;
@@ -895,7 +1014,7 @@ export const AppButton: React.FC<AppButtonProps> = ({
     ...props
 }) => {
     const style = buttonSx(tone, size);
-    const iconSize = size === "row" ? 16 : 20;
+    const iconSize = buttonSizeSx[size].iconSize;
     return (
         <FocusVisibleButton
             {...props}
@@ -907,7 +1026,7 @@ export const AppButton: React.FC<AppButtonProps> = ({
             sx={(theme) => ({
                 ...style(theme),
                 position: "relative",
-                ...(iconOnly && { width: size === "row" ? 32 : 44, px: 0 }),
+                ...(iconOnly && { width: buttonSizeSx[size].minHeight, px: 0 }),
                 ...sx,
             })}
         >
@@ -1012,8 +1131,8 @@ export const SegmentedControl = <T extends string>({
         sx={{
             flexShrink: 0,
             gap: 0.5,
-            p: 0.5,
-            borderRadius: 1,
+            p: `${controlInset}px`,
+            borderRadius: controlRadius,
             bgcolor: "fill.faint",
             ...sx,
         }}
@@ -1036,12 +1155,12 @@ export const SegmentedControl = <T extends string>({
                         justifyContent: "center",
                         gap: 0.5,
                         flex: iconsOnly ? "0 0 auto" : 1,
-                        width: iconsOnly ? 34 : "auto",
+                        width: iconsOnly ? segmentWidth : "auto",
                         minWidth: 0,
-                        height: 28,
+                        height: controlHeight - controlInset * 2,
                         px: iconsOnly ? 0 : 1,
                         border: "none",
-                        borderRadius: "6px",
+                        borderRadius: controlInnerRadius,
                         font: "inherit",
                         fontSize: fontSize.caption,
                         fontWeight: "medium",
