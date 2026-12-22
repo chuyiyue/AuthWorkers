@@ -165,10 +165,7 @@ export const VaultRecoveryCard: React.FC<{ onRetry?: () => void }> = ({
 }) => (
     <Card>
         <Stack sx={{ gap: 1 }}>
-            <SectionHeader
-                title={t("aw_vault_rebuild_title")}
-                description={t("aw_vault_rebuild_body")}
-            />
+            <SectionHeader title={t("aw_vault_rebuild_title")} />
             <VaultRebuildActions onRetry={onRetry} />
         </Stack>
     </Card>

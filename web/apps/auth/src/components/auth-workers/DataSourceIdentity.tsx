@@ -3,6 +3,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Box, Stack, Typography } from "@mui/material";
 import type { Theme } from "@mui/material";
 import React, { useEffect, useState } from "react";
+import { AppButton } from "./ui";
 import { tileBacking, tileBackingDark, tileRing } from "./icon-shape";
 
 /**
@@ -116,7 +117,9 @@ export const DataSourceIcon: React.FC<{
                 color: active ? "accent.main" : "text.faint",
                 backgroundColor: tileBacking,
                 boxShadow: tileRing,
-                ...theme.applyStyles("dark", { backgroundColor: tileBackingDark }),
+                ...theme.applyStyles("dark", {
+                    backgroundColor: tileBackingDark,
+                }),
             })}
         >
             <HugeiconsIcon
@@ -136,7 +139,11 @@ export const DataSourceLabel: React.FC<{
     markSrc?: string;
 }> = ({ source, label, active, markSrc }) => (
     <Stack direction="row" sx={{ gap: 1, alignItems: "center", minWidth: 0 }}>
-        <DataSourceIcon {...{ source, active }} size="inline" {...{ markSrc }} />
+        <DataSourceIcon
+            {...{ source, active }}
+            size="inline"
+            {...{ markSrc }}
+        />
         <Typography noWrap sx={{ fontSize: 14, fontWeight: 600 }}>
             {label}
         </Typography>
@@ -194,15 +201,14 @@ export const TagChip: React.FC<{
     });
 
     return onClick ? (
-        <Box
-            component="button"
-            type="button"
+        <AppButton
+            label={`# ${label}`}
+            size="row"
+            tone={selected ? "primary" : "secondary"}
             onClick={onClick}
             aria-pressed={!!selected}
-            sx={sx}
-        >
-            {contents}
-        </Box>
+            sx={{ maxWidth: "100%" }}
+        />
     ) : (
         <Box component="span" sx={sx}>
             {contents}

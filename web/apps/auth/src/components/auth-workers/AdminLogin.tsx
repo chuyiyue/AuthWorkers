@@ -1,5 +1,4 @@
 import { Box, Stack, Typography } from "@mui/material";
-import { Button } from "ente-accounts/components/auth/Button";
 import { Form } from "ente-accounts/components/auth/Form";
 import { FormFields } from "ente-accounts/components/auth/FormFields";
 import { ScreenHeader } from "ente-accounts/components/auth/ScreenHeader";
@@ -13,7 +12,7 @@ import { AuthShell } from "../AuthShell";
 import { APIError, loginAdmin } from "./api";
 import { BrandLogo } from "./BrandLogo";
 import { appBrandName, appVersion, sourceRepoURL } from "./brand";
-import { Notice } from "./ui";
+import { AppButton, Notice } from "./ui";
 
 type Failure = "invalid" | "throttled" | "network" | "unknown";
 
@@ -88,10 +87,7 @@ export const AdminLoginScreen: React.FC = () => {
                     void submit();
                 }}
             >
-                <ScreenHeader
-                    title={t("aw_login_title")}
-                    subtitle={t("aw_login_subtitle")}
-                />
+                <ScreenHeader title={t("aw_login_title")} />
                 {/* The sign-in panel carries the project logo at the same size
                     the top bar uses, with the squircle base the rest of the app
                     now draws, so the first screen and the app look related. */}
@@ -99,7 +95,11 @@ export const AdminLoginScreen: React.FC = () => {
                     direction="row"
                     sx={{ alignItems: "center", gap: 1.25, mb: 0.5 }}
                 >
-                    <BrandLogo size={34} alt={appBrandName} lightVariant="light" />
+                    <BrandLogo
+                        size={34}
+                        alt={appBrandName}
+                        lightVariant="light"
+                    />
                     <Typography
                         component="span"
                         sx={{ fontSize: 15, fontWeight: 700 }}
@@ -131,31 +131,14 @@ export const AdminLoginScreen: React.FC = () => {
                         ariaLabel={t("password")}
                     />
                 </FormFields>
-                <Stack sx={{ gap: 1.5 }}>
-                    <Button
-                        type="submit"
-                        fullWidth
-                        loading={isSubmitting}
-                        loadingMessage={t("aw_login_signing_in")}
-                        disabled={!canSubmit}
-                    >
-                        {t("aw_login_submit")}
-                    </Button>
-                    <Box sx={{ textAlign: "center" }}>
-                        <Typography
-                            component="p"
-                            sx={{
-                                m: 0,
-                                fontSize: 12,
-                                fontWeight: 500,
-                                lineHeight: "18px",
-                                color: "text.faint",
-                            }}
-                        >
-                            {t("aw_login_no_ente_hint")}
-                        </Typography>
-                    </Box>
-                </Stack>
+                <AppButton
+                    type="submit"
+                    fullWidth
+                    tone="primary"
+                    label={t("aw_login_submit")}
+                    busy={isSubmitting}
+                    disabled={!canSubmit}
+                />
             </Form>
             <LoginFooter />
         </AuthShell>
@@ -169,9 +152,6 @@ const LoginFooter: React.FC = () => (
     >
         <Typography sx={{ fontSize: 12, fontWeight: 500, color: "text.faint" }}>
             {`${appBrandName} ${appVersion}`}
-        </Typography>
-        <Typography sx={{ fontSize: 12, fontWeight: 500, color: "text.faint" }}>
-            {t("aw_login_independent_notice")}
         </Typography>
         <Box
             component="a"

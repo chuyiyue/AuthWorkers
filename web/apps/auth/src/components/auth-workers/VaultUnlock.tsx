@@ -48,10 +48,7 @@ export const VaultPrepareFailed: React.FC<{ onRetry: () => void }> = ({
 }) => (
     <Card>
         <Stack sx={{ gap: 1.5 }}>
-            <SectionHeader
-                title={t("aw_vault_prepare_failed_title")}
-                description={t("aw_vault_prepare_failed_body")}
-            />
+            <SectionHeader title={t("aw_vault_prepare_failed_title")} />
             <VaultRebuildActions onRetry={onRetry} />
         </Stack>
     </Card>
@@ -111,11 +108,7 @@ export const VaultMigration: React.FC<{ onMigrated: () => void }> = ({
                 mx: "auto",
             })}
         >
-            <SectionHeader
-                title={t("aw_vault_migrate_title")}
-                description={t("aw_vault_migrate_body")}
-                hint={t("aw_vault_migrate_hint")}
-            />
+            <SectionHeader title={t("aw_vault_migrate_title")} />
 
             <TextField
                 type="password"
@@ -165,10 +158,7 @@ export const VaultMigration: React.FC<{ onMigrated: () => void }> = ({
 export const VaultUnreadable: React.FC = () => (
     <Card>
         <Stack sx={{ gap: 1.5 }}>
-            <SectionHeader
-                title={t("aw_vault_unreadable_title")}
-                description={t("aw_vault_unreadable_body")}
-            />
+            <SectionHeader title={t("aw_vault_unreadable_title")} />
             <VaultRebuildActions />
         </Stack>
     </Card>

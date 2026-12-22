@@ -10,29 +10,11 @@ import React, { useEffect, useState } from "react";
  * admin session, a config snapshot with every flag off, and an unlocked vault
  * of made-up codes whose secret is a placeholder.
  *
- * Gated on `NEXT_PUBLIC_EXPORT_DEMO=1`, which only the screenshot run sets. In a
- * deployed build the route renders one line saying so, and cannot be talked into
- * a signed-in vault by opening a URL.
+ * The export fixture is available in dedicated export or vault demo builds.
  */
-const enabled = process.env.NEXT_PUBLIC_EXPORT_DEMO == "1";
-
-/**
- * The app picks its language from `localStorage.locale` before the first render
- * (`packages/base/i18n.ts`), so the harness has to say what it wants before
- * `_app` mounts. `?locale=zh-CN` is what the capture script passes; without it
- * the run would silently capture the English fallback, which is exactly the
- * mistake a screenshot set is supposed to catch.
- */
-const LocaleHint: React.FC = () => {
-    useEffect(() => {
-        if (!enabled || typeof window == "undefined") return;
-        const requested = new URLSearchParams(window.location.search).get(
-            "locale",
-        );
-        if (requested) localStorage.setItem("locale", requested);
-    }, []);
-    return null;
-};
+const enabled =
+    process.env.NEXT_PUBLIC_VAULT_DEMO === "1" ||
+    process.env.NEXT_PUBLIC_EXPORT_DEMO === "1";
 
 const DemoExportPage: React.FC = () => {
     const [ready, setReady] = useState(false);
@@ -51,12 +33,7 @@ const DemoExportPage: React.FC = () => {
     if (!enabled)
         return <p style={{ padding: 24 }}>Screenshot harness, not available</p>;
 
-    return ready ? (
-        <>
-            <LocaleHint />
-            <ExportPage />
-        </>
-    ) : null;
+    return ready ? <ExportPage /> : null;
 };
 
 export default DemoExportPage;

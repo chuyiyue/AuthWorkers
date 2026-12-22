@@ -22,7 +22,6 @@ import {
     Card,
     Chip,
     EmptyState,
-    InfoHint,
     ListRow,
     Notice,
     SectionHeader,
@@ -79,7 +78,6 @@ export const SyncHistorySection: React.FC = () => {
         <Stack id="sync-history" sx={{ gap: 1, minWidth: 0 }}>
             <SectionHeader
                 title={t("aw_sync_history_title")}
-                hint={t("aw_sync_history_hint")}
                 end={
                     <AppButton
                         label={t("aw_sync_history_refresh")}
@@ -169,7 +167,9 @@ const SyncHistoryRow: React.FC<{
                 >
                     <Chip
                         tone={entry.ok ? "success" : "critical"}
-                        icon={entry.ok ? CheckmarkCircle02Icon : AlertCircleIcon}
+                        icon={
+                            entry.ok ? CheckmarkCircle02Icon : AlertCircleIcon
+                        }
                         label={
                             entry.ok
                                 ? t("aw_sync_history_ok")
@@ -190,9 +190,6 @@ const SyncHistoryRow: React.FC<{
                     >
                         {at.toLocaleString()}
                     </Typography>
-                    <InfoHint
-                        text={t("aw_sync_history_counts", { ...entry.counts })}
-                    />
                 </Stack>
             }
             actions={
@@ -208,8 +205,7 @@ const SyncHistoryRow: React.FC<{
                             textAlign: "left",
                         }}
                     >
-                        {t(failure.key, failure.params)}{" "}
-                        ·{" "}
+                        {t(failure.key, failure.params)} ·{" "}
                         {t("aw_sync_history_counts", { ...entry.counts })}
                     </Typography>
                 ) : undefined

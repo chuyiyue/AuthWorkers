@@ -15,7 +15,6 @@ import {
     Typography,
     type Theme,
 } from "@mui/material";
-import { FocusVisibleButton } from "ente-base/components/mui/FocusVisibleButton";
 import { t } from "i18next";
 import React, { useMemo, useState } from "react";
 import { islandControlDark, islandControlLight } from "../AuthLayout";
@@ -26,7 +25,7 @@ import {
     passwordScore,
     strengthLabels,
 } from "./password-strength";
-import { buttonSx, InfoHint } from "./ui";
+import { AppButton, DisabledNote } from "./ui";
 
 /**
  * The pieces the export, backup and restore panels share.
@@ -121,60 +120,30 @@ export const ActionStatusLine: React.FC<{ status: ActionStatus }> = ({
 
 interface ActionButtonProps {
     label: string;
-    workingLabel: string;
     status: ActionStatus;
     onClick: () => void;
-    /** Extra reason the action cannot run, shown even when `status` is idle. */
     blockedReason?: string;
     primary?: boolean;
     disabled?: boolean;
 }
 
-/**
- * The action itself. The label changes to the working label while the promise
- * is in flight, the button stays reachable but not clickable, and a spinner
- * replaces the text so a slow Argon2id derivation does not look like a dead
- * button.
- */
 export const ActionButton: React.FC<ActionButtonProps> = ({
     label,
-    workingLabel,
     status,
     onClick,
     blockedReason,
     primary,
     disabled,
-}) => {
-    const working = status.state == "working";
-    const isDisabled = disabled || working || !!blockedReason;
-    return (
-        <FocusVisibleButton
-            color="secondary"
-            onClick={onClick}
-            disabled={isDisabled}
-            aria-disabled={isDisabled}
-            aria-busy={working}
-            sx={primary ? pagePrimary : pageButton}
-        >
-            <Stack direction="row" sx={{ gap: 1, alignItems: "center" }}>
-                {working && <CircularProgress size={13} color="inherit" />}
-                <Box component="span">{working ? workingLabel : label}</Box>
-            </Stack>
-        </FocusVisibleButton>
-    );
-};
-
-// ---------------------------------------------------------------- headings
-
-export const GroupLabel: React.FC<{ title: string; hint?: string }> = ({
-    title,
-    hint,
 }) => (
-    <Stack direction="row" sx={{ gap: 0.5, alignItems: "center" }}>
-        <Typography sx={{ fontSize: 13, fontWeight: 700, lineHeight: "20px" }}>
-            {title}
-        </Typography>
-        {hint && <InfoHint text={hint} />}
+    <Stack sx={{ alignItems: "flex-start", gap: 0.5 }}>
+        <AppButton
+            label={label}
+            tone={primary ? "primary" : "secondary"}
+            onClick={onClick}
+            busy={status.state === "working"}
+            disabled={disabled || !!blockedReason}
+        />
+        {blockedReason && <DisabledNote reason={blockedReason} />}
     </Stack>
 );
 
@@ -222,7 +191,6 @@ export const FormatRadioGroup: React.FC<FormatRadioGroupProps> = ({
                     disabledReason={reason}
                     onSelect={() => onChange(option.id)}
                     label={t(formatLabelKey(option.id))}
-                    description={t(`${formatLabelKey(option.id)}_body`)}
                     tag={
                         option.experimental
                             ? t("aw_export_format_experimental")
@@ -462,27 +430,17 @@ export const PasswordField: React.FC<PasswordFieldProps> = ({
                             sx={{ gap: 0.25, alignItems: "center" }}
                         >
                             {endAdornment}
-                            <FocusVisibleButton
-                                color="secondary"
-                                onClick={() => setRevealed((v) => !v)}
-                                aria-label={
+                            <AppButton
+                                size="row"
+                                iconOnly
+                                label={t(
                                     revealed
-                                        ? t("aw_backup_password_hide")
-                                        : t("aw_backup_password_show")
-                                }
-                                title={
-                                    revealed
-                                        ? t("aw_backup_password_hide")
-                                        : t("aw_backup_password_show")
-                                }
-                                sx={revealButtonSx}
-                            >
-                                <HugeiconsIcon
-                                    icon={revealed ? ViewOffIcon : ViewIcon}
-                                    size={16}
-                                    strokeWidth={1.8}
-                                />
-                            </FocusVisibleButton>
+                                        ? "aw_backup_password_hide"
+                                        : "aw_backup_password_show",
+                                )}
+                                startIcon={revealed ? ViewOffIcon : ViewIcon}
+                                onClick={() => setRevealed((value) => !value)}
+                            />
                         </Stack>
                     ),
                 },
@@ -522,7 +480,6 @@ export const BackupPasswordPanel: React.FC<BackupPasswordPanelProps> = ({
                 <Typography sx={{ fontSize: 13, fontWeight: 700 }}>
                     {t("aw_backup_password_title")}
                 </Typography>
-                <InfoHint text={t("aw_backup_password_hint")} />
             </Stack>
             <Stack direction={{ xs: "column", sm: "row" }} sx={{ gap: 1.25 }}>
                 <PasswordField
@@ -574,17 +531,6 @@ export const BackupPasswordPanel: React.FC<BackupPasswordPanelProps> = ({
                         {password ? t(strengthLabels[score]) : ""}
                     </Typography>
                 </Stack>
-                <Typography
-                    sx={{
-                        fontSize: 11.5,
-                        fontWeight: 500,
-                        lineHeight: "16px",
-                        color: "text.faint",
-                        textWrap: "pretty",
-                    }}
-                >
-                    {t("aw_backup_strength_hint")}
-                </Typography>
             </Stack>
         </Stack>
     );
@@ -631,20 +577,11 @@ export const EntrySelectionList: React.FC<EntrySelectionListProps> = ({
     return (
         <Stack sx={{ gap: 1 }}>
             <Stack direction="row" sx={{ gap: 1, alignItems: "center" }}>
-                <FocusVisibleButton
-                    color="secondary"
-                    onClick={onAll}
-                    sx={buttonSx("secondary", "row")}
-                >
-                    {t("aw_export_select_all")}
-                </FocusVisibleButton>
-                <FocusVisibleButton
-                    color="secondary"
+                <AppButton onClick={onAll} label={t("aw_export_select_all")} />
+                <AppButton
                     onClick={onNone}
-                    sx={buttonSx("secondary", "row")}
-                >
-                    {t("aw_export_select_none")}
-                </FocusVisibleButton>
+                    label={t("aw_export_select_none")}
+                />
             </Stack>
             <Box
                 component="ul"
@@ -777,17 +714,6 @@ const fieldSx = {
     },
 };
 
-const revealButtonSx = (theme: Theme) => ({
-    minWidth: 0,
-    width: 26,
-    height: 26,
-    p: 0,
-    borderRadius: "6px",
-    color: "text.muted",
-    "&:hover": { backgroundColor: islandControlLight },
-    ...theme.applyStyles("dark", { "&:hover": { backgroundColor: "#2f2f2f" } }),
-});
-
 const strengthBarSx = (score: number) => (theme: Theme) => ({
     flex: 1,
     height: 6,
@@ -804,7 +730,5 @@ const strengthBarSx = (score: number) => (theme: Theme) => ({
  * The two sizes this module's buttons take, both read from the shared button so
  * an action here matches an action on any other screen.
  */
-const pageButton = buttonSx("secondary", "page");
-const pagePrimary = buttonSx("primary", "page");
 
 export { fieldSx, plaintextTagSx, tagSx, visuallyHidden };

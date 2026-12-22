@@ -35,7 +35,10 @@ const DemoVaultPage: React.FC = () => {
         void (async () => {
             const { installVaultDemo } =
                 await import("@/components/auth-workers/vault-demo");
-            await installVaultDemo(layoutFromQuery());
+            await installVaultDemo(
+                layoutFromQuery(),
+                new URLSearchParams(window.location.search).has("empty"),
+            );
             // The same path a signed-in visitor takes; the key is synthetic.
             startSession();
             // The screens read their language from the vault's settings record,

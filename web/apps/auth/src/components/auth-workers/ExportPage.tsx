@@ -1,12 +1,10 @@
 import { Alert02Icon, DatabaseExportIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Box, Stack, Typography } from "@mui/material";
-import { FocusVisibleButton } from "ente-base/components/mui/FocusVisibleButton";
 import { t } from "i18next";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
     exportFormatOptions,
-    formatLabelKey,
     isPlaintextFormat,
     loadExportCapabilities,
     losesPartition,
@@ -28,14 +26,7 @@ import {
     FormatRadioGroup,
 } from "./ExportControls";
 import { backTargetFor } from "./navigation";
-import {
-    buttonSx,
-    Card,
-    DisabledNote,
-    InfoHint,
-    PageShell,
-    SectionHeader,
-} from "./ui";
+import { AppButton, Card, DisabledNote, PageShell, SectionHeader } from "./ui";
 import { RestorePanel } from "./RestorePanel";
 import { useAdminSession } from "./session";
 import {
@@ -70,10 +61,8 @@ const ExportPage: React.FC = () => {
     return (
         <PageShell
             title={t("aw_export_title")}
-            subtitle={t("aw_export_subtitle")}
             backTo={backTargetFor("/export")}
         >
-            <PlaintextWarning />
             <ExportPanel />
         </PageShell>
     );
@@ -114,7 +103,6 @@ const PlaintextWarning: React.FC = () => (
                     >
                         {t("aw_export_plaintext_warning_title")}
                     </Typography>
-                    <InfoHint text={t("aw_export_plaintext_warning_hint")} />
                 </Stack>
                 <Typography
                     component="p"
@@ -183,6 +171,34 @@ const ExportPanel: React.FC = () => {
         (r) => r.kind == "kv" && r.status != "ready",
     );
 
+    const action = (
+        <>
+            <ActionButton
+                primary
+                label={t(
+                    needsPassword(draft.format)
+                        ? "aw_backup_action"
+                        : "aw_export_run_action",
+                )}
+                status={exportAction.status}
+                onClick={exportAction.run}
+                blockedReason={blockedReason}
+            />
+            <ActionStatusLine status={exportAction.status} />
+            {exportAction.lastFile && (
+                <Typography
+                    sx={{
+                        fontSize: 11.5,
+                        color: "text.faint",
+                        overflowWrap: "anywhere",
+                    }}
+                >
+                    {exportAction.lastFile.filename}
+                </Typography>
+            )}
+        </>
+    );
+
     return (
         <>
             {vaultNotReady && (
@@ -190,6 +206,7 @@ const ExportPanel: React.FC = () => {
             )}
             <Card>
                 <Stack sx={{ gap: 1.5 }}>
+                    <SectionHeader title={t("aw_export_run_title")} />
                     <Stack
                         direction="row"
                         sx={{
@@ -201,27 +218,14 @@ const ExportPanel: React.FC = () => {
                         <Box sx={{ flex: 1, minWidth: 200 }}>
                             <SectionHeader
                                 title={t("aw_export_sources_title")}
-                                hint={t("aw_export_sources_hint")}
                             />
                         </Box>
-                        <FocusVisibleButton
-                            color="secondary"
+                        <AppButton
+                            label={t("aw_export_refresh")}
+                            startIcon={DatabaseExportIcon}
+                            busy={reading}
                             onClick={() => void refresh()}
-                            disabled={reading}
-                            aria-busy={reading}
-                            startIcon={
-                                <HugeiconsIcon
-                                    icon={DatabaseExportIcon}
-                                    size={15}
-                                    strokeWidth={1.8}
-                                />
-                            }
-                            sx={buttonSx("secondary", "page")}
-                        >
-                            {reading
-                                ? t("aw_export_refreshing")
-                                : t("aw_export_refresh")}
-                        </FocusVisibleButton>
+                        />
                     </Stack>
                     {readings.length == 0 && reading && (
                         <DisabledNote reason={t("aw_export_loading")} />
@@ -246,21 +250,12 @@ const ExportPanel: React.FC = () => {
                     {unreadable.length > 0 && (
                         <DisabledNote reason={t("aw_export_sources_failed")} />
                     )}
-                </Stack>
-            </Card>
-
-            <Card>
-                <Stack sx={{ gap: 1.5 }}>
-                    <SectionHeader
-                        title={t("aw_export_scope_title")}
-                        hint={t("aw_export_scope_hint")}
-                    />
+                    <SectionHeader title={t("aw_export_scope_title")} />
                     <ScopeRow
                         name="export-scope"
                         value="all"
                         current={draft.scopeKind}
                         label={t("aw_export_scope_all")}
-                        description={t("aw_export_scope_all_body")}
                         onSelect={() => patch({ scopeKind: "all" })}
                     />
                     <ScopeRow
@@ -268,7 +263,6 @@ const ExportPanel: React.FC = () => {
                         value="sources"
                         current={draft.scopeKind}
                         label={t("aw_export_scope_sources")}
-                        description={t("aw_export_scope_sources_body")}
                         disabled={readings.length < 2}
                         disabledReason={
                             readings.length < 2
@@ -282,7 +276,6 @@ const ExportPanel: React.FC = () => {
                         value="selected"
                         current={draft.scopeKind}
                         label={t("aw_export_scope_selected")}
-                        description={t("aw_export_scope_selected_body")}
                         onSelect={() => patch({ scopeKind: "selected" })}
                     />
                     {draft.scopeKind == "sources" && (
@@ -348,49 +341,15 @@ const ExportPanel: React.FC = () => {
                             onNone={() => patch({ selectedIds: new Set() })}
                         />
                     )}
-                </Stack>
-            </Card>
-
-            <Card>
-                <Stack sx={{ gap: 1.5 }}>
-                    <SectionHeader
-                        title={t("aw_export_format_title")}
-                        hint={t("aw_export_format_hint")}
-                    />
                     <FormatRadioGroup
-                        options={exportFormatOptions}
+                        options={exportFormatOptions.filter(
+                            (option) => option.plaintext,
+                        )}
                         value={draft.format}
-                        onChange={(id) => patch({ format: id })}
-                        gatedReason={(option) =>
-                            option.capability == "enteOfficialExport" &&
-                            !capabilities.enteOfficialExport.enabled
-                                ? t("aw_export_format_awaiting")
-                                : undefined
-                        }
+                        onChange={(format) => patch({ format })}
+                        gatedReason={() => undefined}
                     />
-                    {!capabilities.enteOfficialExport.enabled && (
-                        <Stack sx={{ gap: 0.5 }}>
-                            <Typography
-                                sx={{ fontSize: 12.5, fontWeight: 700 }}
-                            >
-                                {t("aw_export_format_gated_title")}
-                            </Typography>
-                            <DisabledNote
-                                reason={
-                                    capabilities.enteOfficialExport.reason ??
-                                    t("aw_export_format_gated_body")
-                                }
-                            />
-                        </Stack>
-                    )}
-                    {needsPassword(draft.format) && (
-                        <BackupPasswordPanel
-                            password={draft.password}
-                            repeat={draft.repeat}
-                            onPassword={(password) => patch({ password })}
-                            onRepeat={(repeat) => patch({ repeat })}
-                        />
-                    )}
+                    {isPlaintextFormat(draft.format) && <PlaintextWarning />}
                     {isPlaintextFormat(draft.format) && (
                         <CheckRow
                             warn
@@ -398,14 +357,11 @@ const ExportPanel: React.FC = () => {
                             onChange={(acknowledgePlaintext) =>
                                 patch({ acknowledgePlaintext })
                             }
-                            label={t("aw_export_plaintext_confirm")}
+                            label={t("aw_export_plaintext_ack")}
                         />
                     )}
                     {losesPartition(draft.format, entries) && (
                         <Stack sx={{ gap: 0.75 }}>
-                            <DisabledNote
-                                reason={t("aw_export_partition_reason")}
-                            />
                             <CheckRow
                                 warn
                                 checked={draft.acknowledgePartitionLoss}
@@ -416,60 +372,34 @@ const ExportPanel: React.FC = () => {
                             />
                         </Stack>
                     )}
+                    {isPlaintextFormat(draft.format) && action}
                 </Stack>
             </Card>
-
             <Card>
-                <Stack sx={{ gap: 1.25 }}>
-                    <SectionHeader
-                        title={t("aw_export_run_title")}
-                        hint={t("aw_export_entries_hint")}
-                    />
-                    <Stack
-                        direction="row"
-                        sx={{
-                            gap: 1.5,
-                            alignItems: "center",
-                            flexWrap: "wrap",
-                        }}
-                    >
-                        <ActionButton
-                            primary
-                            label={t("aw_export_run_action")}
-                            workingLabel={t("aw_export_run_working")}
-                            status={exportAction.status}
-                            onClick={exportAction.run}
-                            blockedReason={blockedReason}
-                        />
-                        <Typography
-                            sx={{
-                                fontSize: 12,
-                                color: "text.muted",
-                                flex: 1,
-                                minWidth: 160,
-                            }}
-                        >
-                            {t(`${formatLabelKey(draft.format)}_body`)}
-                        </Typography>
-                    </Stack>
-                    <ActionStatusLine
-                        status={
-                            blockedReason && exportAction.status.state == "idle"
-                                ? { state: "disabled", message: blockedReason }
-                                : exportAction.status
+                <Stack sx={{ gap: 1.5 }}>
+                    <SectionHeader title={t("aw_backup_title")} />
+                    <FormatRadioGroup
+                        options={exportFormatOptions.filter(
+                            (option) => !option.plaintext,
+                        )}
+                        value={draft.format}
+                        onChange={(format) => patch({ format })}
+                        gatedReason={(option) =>
+                            option.capability == "enteOfficialExport" &&
+                            !capabilities.enteOfficialExport.enabled
+                                ? t("aw_export_format_awaiting")
+                                : undefined
                         }
                     />
-                    {exportAction.lastFile && (
-                        <Typography
-                            sx={{
-                                fontSize: 11.5,
-                                color: "text.faint",
-                                overflowWrap: "anywhere",
-                            }}
-                        >
-                            {exportAction.lastFile.filename}
-                        </Typography>
+                    {needsPassword(draft.format) && (
+                        <BackupPasswordPanel
+                            password={draft.password}
+                            repeat={draft.repeat}
+                            onPassword={(password) => patch({ password })}
+                            onRepeat={(repeat) => patch({ repeat })}
+                        />
                     )}
+                    {needsPassword(draft.format) && action}
                 </Stack>
             </Card>
 
@@ -575,20 +505,10 @@ const ScopeRow: React.FC<{
     value: ExportDraft["scopeKind"];
     current: ExportDraft["scopeKind"];
     label: string;
-    description: string;
     onSelect: () => void;
     disabled?: boolean;
     disabledReason?: string;
-}> = ({
-    name,
-    value,
-    current,
-    label,
-    description,
-    onSelect,
-    disabled,
-    disabledReason,
-}) => (
+}> = ({ name, value, current, label, onSelect, disabled, disabledReason }) => (
     <Stack sx={{ gap: 0.5 }}>
         <Box
             component="label"
@@ -612,17 +532,6 @@ const ScopeRow: React.FC<{
             <Stack sx={{ minWidth: 0 }}>
                 <Typography sx={{ fontSize: 13.5, fontWeight: 650 }}>
                     {label}
-                </Typography>
-                <Typography
-                    sx={{
-                        fontSize: 12,
-                        fontWeight: 500,
-                        lineHeight: "17px",
-                        color: "text.muted",
-                        textWrap: "pretty",
-                    }}
-                >
-                    {description}
                 </Typography>
             </Stack>
         </Box>

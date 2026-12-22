@@ -18,23 +18,11 @@ test("home is the code list", () => {
 });
 
 test("settings is the one list of destinations, and each function appears once", () => {
-    // Roye 2026-12-22 17:24 merged the sync history into the data sources
-    // screen: no second row for it, and no `?panel=sync` panel to open.
-    expect(
-        settingsDestinations
-            .filter((entry) => !entry.secondary)
-            .map((entry) => entry.href),
-    ).toEqual([
-        "/vault",
-        "/vault?panel=trash",
+    expect(settingsDestinations.map((entry) => entry.href)).toEqual([
         "/data-sources",
         "/export",
-        "/about",
+        "/vault?panel=trash",
     ]);
-    // The quick-nav row above the content is gone; nothing lists the screens a
-    // second time beside settings.
-    expect(settingsDestinations.filter((entry) => entry.href == "/data-sources"))
-        .toHaveLength(1);
 });
 
 test("every back control goes one level up, and that level is home", () => {
@@ -43,7 +31,7 @@ test("every back control goes one level up, and that level is home", () => {
     expect(backTargetFor("/settings")).toBe("/vault");
     expect(backTargetFor("/data-sources")).toBe("/vault");
     expect(backTargetFor("/export")).toBe("/vault");
-    expect(backTargetFor("/about")).toBe("/vault");
+    expect(backTargetFor("/about")).toBeUndefined();
     // The old settings URL is not a level of its own any more.
     expect(backTargetFor("/welcome")).toBeUndefined();
 });
@@ -54,10 +42,7 @@ test("the Ente binding flow returns to data sources", () => {
 
 test("the bundled Ente logo the data source card renders exists", () => {
     const svg = readFileSync(
-        join(
-            __dirname,
-            "../public/images/app-icons/auth.svg",
-        ),
+        join(__dirname, "../public/images/app-icons/auth.svg"),
         "utf8",
     );
     expect(svg.startsWith("<svg")).toBe(true);

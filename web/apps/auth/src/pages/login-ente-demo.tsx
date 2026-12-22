@@ -1,3 +1,4 @@
+import { EntePasskeyHandoff } from "@/components/auth-workers/EntePasskeyHandoff";
 import { EnteBindingShell } from "@/components/auth-workers/EnteBindingShell";
 import { LoginContents } from "ente-accounts/components/LoginContents";
 import React, { useEffect, useState } from "react";
@@ -32,6 +33,27 @@ const DemoEnteLoginPage: React.FC = () => {
 
     if (!enabled)
         return <p style={{ padding: 24 }}>Screenshot harness, not available</p>;
+
+    if (ready && new URLSearchParams(window.location.search).has("passkey")) {
+        const noop = () => {};
+        return (
+            <EntePasskeyHandoff
+                email="demo@example.com"
+                verificationStatus="pending"
+                host={undefined}
+                isChecking={false}
+                passkeySessionID="demo"
+                accountsURL="https://accounts.example"
+                returnURL="https://auth.example"
+                opens={noop}
+                onRetry={noop}
+                onCheckStatus={noop}
+                onRecover={noop}
+                onChangeEmail={noop}
+                onPasskeySessionExpired={noop}
+            />
+        );
+    }
 
     return ready ? (
         <EnteBindingShell>
