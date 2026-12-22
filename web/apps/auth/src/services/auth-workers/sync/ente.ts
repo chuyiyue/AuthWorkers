@@ -21,6 +21,7 @@ import { pageEnteDiff } from "./diff";
 import {
     createSyncEngine,
     decode,
+    enteCapabilities,
     type EnteMutation,
     type EnteRecord,
     type SyncResult,
@@ -69,7 +70,10 @@ export function createVaultEnteSync(
             list: () =>
                 provider()?.mode === "display" ? [] : getSyncEntries(),
             save: saveSyncEntry,
-            mayWrite: (entry) => Boolean(entry.syncSourceEntry),
+            // A scan (open, pull, syncNow) never writes back. Roye 2026-12-22
+            // 19:21: writing to Ente is a single-entry action the user takes on
+            // one code, so the scan path opts out of every row.
+            mayWrite: () => false,
             async writeEnte(action) {
                 checkSession();
                 const target = provider();
@@ -220,7 +224,10 @@ export function createVaultEnteSync(
                 }
             },
         },
-        { enteWrite: true, enteDelete: true },
+        // The capability flag, not an override: a scan reads Ente and writes
+        // KV. `writeEnte` stays below so the single-entry channel can reuse the
+        // transport, but the scan never reaches it.
+        enteCapabilities,
     );
     let syncing: ReturnType<typeof engine.syncNow> | undefined;
     function track(
