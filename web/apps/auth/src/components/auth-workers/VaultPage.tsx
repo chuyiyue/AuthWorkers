@@ -5,12 +5,17 @@ import {
 } from "@/services/auth-workers/vault/otpauth";
 import type { VaultEntry } from "@/services/auth-workers/vault/types";
 import {
+    defaultCardLayout,
+    type CardLayout,
+} from "@/services/auth-workers/vault/ui-settings";
+import {
     advanceHotpCounter,
     deleteVaultEntry,
     ensureVaultReady,
     getUiSettings,
     getVaultStatusIfAvailable,
     isUnlocked,
+    saveUiSettings,
     updateVaultEntry,
     type VaultEntryInput,
     type VaultStatus,
@@ -29,8 +34,11 @@ import {
 import {
     Add01Icon,
     Delete02Icon,
+    LayoutListIcon,
+    LayoutTable01Icon,
     Search01Icon,
     ShieldKeyIcon,
+    SquareArrowExpand01Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Box, InputBase, Stack, Typography } from "@mui/material";
@@ -43,7 +51,13 @@ import { groupEntriesForDisplay } from "./entry-grouping";
 import { IssuerIcon } from "./IssuerIcon";
 import { sourceIconSrc } from "./source-icons";
 import { SourceFilter } from "./SourceFilter";
-import { fontSize, surfaceDark, surfaceLight } from "./design";
+import {
+    codeLayouts,
+    fontSize,
+    pageMaxWidth,
+    surfaceDark,
+    surfaceLight,
+} from "./design";
 import {
     AppButton,
     Card,
@@ -52,6 +66,7 @@ import {
     MotionKeyframes,
     Notice,
     PageShell,
+    SegmentedControl,
 } from "./ui";
 import { VaultCodeCard } from "./VaultCodeCard";
 import { VaultEmptyState } from "./VaultEmptyState";
@@ -111,6 +126,12 @@ const VaultPage: React.FC = () => {
     const [banner, setBanner] = useState<
         { tone: "ok" | "error"; text: string } | undefined
     >();
+    // How this account wants its codes drawn. The choice lives in the vault's
+    // settings, so it arrives with the unlock and follows the reader to another
+    // browser; nothing about it is kept on this device.
+    const [cardLayout, setCardLayout] = useState<CardLayout>(
+        () => getUiSettings().cardLayout ?? defaultCardLayout,
+    );
 
     const loadEntries = useCallback(async () => {
         setLoadError(false);
@@ -301,6 +322,29 @@ const VaultPage: React.FC = () => {
         }
     }, []);
 
+    /**
+     * Switch the list's layout. The swap happens at once — the selected segment
+     * is the feedback — and the choice is written to the vault behind it. A
+     * failed write puts the previous layout back and says so in the banner: a
+     * switch that quietly did not stick would come back wrong next visit.
+     */
+    const chooseLayout = useCallback(
+        (next: CardLayout) => {
+            const previous = cardLayout;
+            if (next == previous) return;
+            setCardLayout(next);
+            void saveUiSettings({ cardLayout: next }).catch((e) => {
+                log.error("Failed to save the card layout", e);
+                setCardLayout(previous);
+                setBanner({
+                    tone: "error",
+                    text: t("aw_vault_layout_unstored"),
+                });
+            });
+        },
+        [cardLayout],
+    );
+
     useEffect(() => {
         if (!banner) return;
         const timeout = setTimeout(() => setBanner(undefined), 3000);
@@ -367,6 +411,21 @@ const VaultPage: React.FC = () => {
               ? undefined
               : t("aw_vault_codes_tab");
 
+    // How wide the page may be. Only the code list spreads: the trash, the
+    // form, the empty state, the loading and failed screens are a column of
+    // text and keep the shared 760 px, so a layout switch cannot leave a wide
+    // header over a narrow body.
+    const listShowing =
+        view == "list" &&
+        form.mode == "closed" &&
+        section == "codes" &&
+        !loadError &&
+        entries.length > 0 &&
+        visible.length > 0;
+    const pageWidth = listShowing
+        ? codeLayouts[cardLayout].pageWidth
+        : pageMaxWidth;
+
     const addAction = (
         <AppButton
             label={t("aw_vault_add_short")}
@@ -397,6 +456,7 @@ const VaultPage: React.FC = () => {
                     ? addAction
                     : undefined
             }
+            width={pageWidth}
         >
             <MotionKeyframes />
             {loadError && <Notice>{t("aw_vault_load_error")}</Notice>}
@@ -456,6 +516,8 @@ const VaultPage: React.FC = () => {
                         tags={tags}
                         selectedTag={selectedTag}
                         onSelectTag={setSelectedTag}
+                        layout={cardLayout}
+                        onLayoutChange={chooseLayout}
                     />
                     {visible.length == 0 ? (
                         <EmptyState
@@ -466,16 +528,24 @@ const VaultPage: React.FC = () => {
                         <Box
                             sx={{
                                 display: "grid",
+                                // One template per layout, read from `codeLayouts`.
+                                // It has to be a single string: Emotion only
+                                // compiles a per-breakpoint object written
+                                // literally here, so a shared one is ignored.
                                 gridTemplateColumns: {
                                     xs: "1fr",
-                                    sm: "repeat(auto-fill, minmax(290px, 1fr))",
+                                    sm: codeLayouts[cardLayout].columns,
                                 },
-                                gap: { xs: 1, sm: 1.25 },
+                                gap: {
+                                    xs: 1,
+                                    sm: codeLayouts[cardLayout].gap,
+                                },
                             }}
                         >
                             {visible.map((group) => (
                                 <VaultCodeCard
                                     key={group.key}
+                                    layout={cardLayout}
                                     entry={group.primary}
                                     sourceIds={group.sourceIds}
                                     sharedCount={group.entries.length}
@@ -565,10 +635,30 @@ interface VaultFiltersProps {
     tags: string[];
     selectedTag: string | undefined;
     onSelectTag: (tag: string | undefined) => void;
+    layout: CardLayout;
+    onLayoutChange: (layout: CardLayout) => void;
 }
 
-/** The list's own controls: the source filter and the tag filter, in one
- * line on a desktop and stacked on a phone. */
+/**
+ * The three layouts in the order the switcher draws them. The labels are the
+ * segments' tooltips; the group itself is named `aw_vault_layout_label`.
+ */
+const layoutOptions = [
+    { value: "grid", label: "aw_vault_layout_grid", icon: LayoutTable01Icon },
+    {
+        value: "large",
+        label: "aw_vault_layout_large",
+        icon: SquareArrowExpand01Icon,
+    },
+    { value: "list", label: "aw_vault_layout_list", icon: LayoutListIcon },
+] as const;
+
+/**
+ * The list's own controls: the source filter, the tag filter and the layout
+ * switcher. On a desktop they share one line with the switcher on the right; on
+ * a phone the filters keep their lines and the switcher sits under them, so
+ * neither the source menu nor the tags is squeezed out at 390 px.
+ */
 const VaultToolbar: React.FC<VaultFiltersProps> = ({
     sources,
     source,
@@ -576,10 +666,16 @@ const VaultToolbar: React.FC<VaultFiltersProps> = ({
     tags,
     selectedTag,
     onSelectTag,
+    layout,
+    onLayoutChange,
 }) => (
     <Stack
         direction={{ xs: "column", md: "row" }}
-        sx={{ gap: 1, alignItems: { xs: "flex-start", md: "center" } }}
+        sx={{
+            gap: 1,
+            flexWrap: "wrap",
+            alignItems: { xs: "stretch", md: "center" },
+        }}
     >
         <SourceFilter
             value={source}
@@ -608,6 +704,21 @@ const VaultToolbar: React.FC<VaultFiltersProps> = ({
                 ))}
             </Stack>
         )}
+        <SegmentedControl
+            label={t("aw_vault_layout_label")}
+            iconsOnly
+            value={layout}
+            options={layoutOptions.map((option) => ({
+                value: option.value,
+                label: t(option.label),
+                icon: option.icon,
+            }))}
+            onChange={onLayoutChange}
+            sx={{
+                alignSelf: { xs: "flex-start", md: "auto" },
+                ml: { md: "auto" },
+            }}
+        />
     </Stack>
 );
 

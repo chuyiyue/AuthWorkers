@@ -16,6 +16,11 @@ import type { CipherBox } from "./types";
 export interface UiSettings {
     /** Locale the user picked, e.g. `zh-CN`. Absent means "follow the browser". */
     locale?: string;
+    /**
+     * How the code list draws its entries. Absent means `grid`, which is what
+     * the list looked like before the choice existed.
+     */
+    cardLayout?: CardLayout;
     /** Name this app shows for a source, keyed by that source's id. */
     sourceLabels?: Record<string, { name?: string; note?: string }>;
     /**
@@ -26,6 +31,23 @@ export interface UiSettings {
     /** When the last settings write happened, for debugging and screenshots. */
     updatedAt?: number;
 }
+
+/**
+ * The three ways the code list can be drawn: a multi-column grid, the same grid
+ * with bigger cards, and one compact row per code. The names travel inside the
+ * sealed settings box, so an older build reads them and drops what it does not
+ * know (see `normalizeSettings`).
+ */
+export const cardLayouts = ["grid", "large", "list"] as const;
+
+export type CardLayout = (typeof cardLayouts)[number];
+
+/** The layout a list with no stored choice is drawn in. */
+export const defaultCardLayout: CardLayout = "grid";
+
+export const isCardLayout = (value: unknown): value is CardLayout =>
+    typeof value === "string" &&
+    (cardLayouts as readonly string[]).includes(value);
 
 const aad = (vaultId: string) =>
     JSON.stringify(["auth-workers:ui-settings", vaultId, 1]);
@@ -49,13 +71,12 @@ const trimmed = (value: unknown, max: number): string | undefined =>
  */
 export function normalizeSettings(raw: unknown): UiSettings {
     if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return {};
-    const { locale, sourceLabels, sourceIcons, updatedAt } = raw as Record<
-        string,
-        unknown
-    >;
+    const { locale, cardLayout, sourceLabels, sourceIcons, updatedAt } =
+        raw as Record<string, unknown>;
     const settings: UiSettings = {};
     const picked = trimmed(locale, limits.locale);
     if (picked) settings.locale = picked;
+    if (isCardLayout(cardLayout)) settings.cardLayout = cardLayout;
     if (
         typeof sourceLabels === "object" &&
         sourceLabels !== null &&

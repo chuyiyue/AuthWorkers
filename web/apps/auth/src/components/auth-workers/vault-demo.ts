@@ -21,6 +21,7 @@
  * build set `NEXT_PUBLIC_VAULT_DEMO=1`.
  */
 import { createVaultEnvelope, encryptEntry } from "@/services/auth-workers/vault/crypto";
+import type { CardLayout } from "@/services/auth-workers/vault/ui-settings";
 import {
     LOCAL_SOURCE_ID,
     type CipherBox,
@@ -151,10 +152,12 @@ const remoteGymIcon =
  * vault, so the harness serves them the same way the Worker does: one sealed
  * box and a revision. `uiSettings` is set here rather than read from a URL by
  * the capture script, because there is no browser-side setting to write any
- * more.
+ * more. `cardLayout` is the one part a capture chooses, because each layout is
+ * shot separately.
  */
-export const demoUiSettings = {
+export const demoUiSettings = (cardLayout: CardLayout = "grid") => ({
     locale: "zh-CN",
+    cardLayout,
     sourceLabels: {
         ente: { name: "Ente Auth", note: "个人" },
     },
@@ -163,7 +166,7 @@ export const demoUiSettings = {
     sourceIcons: {
         [sourceB]: "onme-light",
     },
-};
+});
 
 const json = (data: unknown, status = 200) =>
     new Response(
@@ -219,8 +222,12 @@ const snapshot = (built: Built, sourceId?: string) => {
     };
 };
 
-/** Installs the harness over `fetch`; other paths fall through to the network. */
-export const installVaultDemo = async () => {
+/** Installs the harness over `fetch`; other paths fall through to the network.
+ *
+ * `cardLayout` seeds the account's settings record with one of the three
+ * layouts, so a capture opens the list already in the layout it is shooting.
+ */
+export const installVaultDemo = async (cardLayout: CardLayout = "grid") => {
     const built = await buildVault();
     const original = globalThis.fetch.bind(globalThis);
 
@@ -233,7 +240,7 @@ export const installVaultDemo = async () => {
         "@/services/auth-workers/sync/history"
     );
     const settingsBox = await encryptSettings(
-        { ...demoUiSettings, updatedAt: t0 },
+        { ...demoUiSettings(cardLayout), updatedAt: t0 },
         built.envelope.vaultId,
         masterKey,
     );

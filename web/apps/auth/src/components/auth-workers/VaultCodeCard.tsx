@@ -35,6 +35,7 @@ import {
     islandSurfaceLight,
 } from "../AuthLayout";
 import { DataSourceIcon, TagChip } from "./DataSourceIdentity";
+import { codeLayouts, rowMinHeight, type CodeLayout } from "./design";
 import { IssuerIcon } from "./IssuerIcon";
 import { sourceIconSrc } from "./source-icons";
 
@@ -52,9 +53,16 @@ import { sourceIconSrc } from "./source-icons";
  *   is persisted by the Worker, not by this component;
  * - the copy result is announced in place for the same duration the clipboard
  *   confirm lasts elsewhere in the app.
+ *
+ * One card, three layouts (see `codeLayouts` in `design.ts`): `grid` and
+ * `large` are the same card at two sizes, and `list` folds it into one compact
+ * row — the same actions, the same validity bar, the same menu, only placed
+ * where a wide, short row has room for them.
  */
 interface VaultCodeCardProps {
     entry: VaultEntry;
+    /** Which layout draws this code; `grid` when the screen does not say. */
+    layout?: CodeLayout;
     /**
      * Every source this code is visible through. One entry in two sources is
      * drawn once with both marks side by side; the storage keeps both copies.
@@ -86,6 +94,7 @@ type CopyStatus = "copied" | "failed";
 
 export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
     entry,
+    layout = "grid",
     sourceIds,
     sharedCount = 0,
     timeOffset,
@@ -161,6 +170,134 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
         action();
     };
 
+    // The same numbers across all three layouts: which column width, which
+    // padding, which code size. A layout changes these, never the actions.
+    const metrics = codeLayouts[layout];
+    const isList = layout == "list";
+
+    const copyControl = isList ? (
+        <CopyControl {...{ copyStatus, copyCode }} />
+    ) : (
+        <CopyButton {...{ copyStatus, copyCode }} />
+    );
+
+    const nextCodeLine = isCounterBased ? (
+        <Stack direction="row" sx={{ gap: 1, alignItems: "center" }}>
+            <ButtonBase
+                onClick={() => void onAdvanceCounter(entry)}
+                disabled={isAdvancing}
+                sx={hotpButtonSx}
+            >
+                <HugeiconsIcon
+                    icon={ArrowRightDoubleIcon}
+                    size={14}
+                    strokeWidth={2}
+                />
+                {t("aw_vault_next_code")}
+            </ButtonBase>
+            {!isList && (
+                <Typography
+                    sx={{
+                        fontSize: 11.5,
+                        fontWeight: 500,
+                        color: "text.faint",
+                    }}
+                >
+                    {t("aw_vault_counter_value", {
+                        counter: entry.counter ?? 0,
+                    })}
+                </Typography>
+            )}
+        </Stack>
+    ) : (
+        <Stack direction="row" sx={{ gap: 0.75, alignItems: "baseline" }}>
+            <Typography
+                sx={{ fontSize: 11.5, fontWeight: 500, color: "text.faint" }}
+            >
+                {t("aw_vault_next_code_short")}
+            </Typography>
+            <Typography
+                sx={{
+                    fontSize: 12.5,
+                    fontWeight: 500,
+                    color: "text.faint",
+                    fontVariantNumeric: "tabular-nums",
+                }}
+            >
+                {prettyFormatCode(nextOTP)}
+            </Typography>
+        </Stack>
+    );
+
+    const actionsMenu = (
+        <Menu
+            anchorEl={menuAnchor}
+            open={!!menuAnchor}
+            onClose={closeMenu}
+            anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+            transformOrigin={{ vertical: "top", horizontal: "right" }}
+            marginThreshold={8}
+            slotProps={{ paper: { sx: menuPaperSx } }}
+        >
+            <MenuItem
+                sx={menuItemSx}
+                onClick={runMenuAction(() => onEdit(entry))}
+            >
+                <HugeiconsIcon
+                    icon={PencilEdit01Icon}
+                    size={17}
+                    strokeWidth={1.8}
+                />
+                {t("aw_vault_edit_entry")}
+            </MenuItem>
+            <MenuItem
+                sx={menuItemSx}
+                onClick={runMenuAction(() => onTogglePin(entry))}
+            >
+                <HugeiconsIcon icon={Pin02Icon} size={17} strokeWidth={1.8} />
+                {entry.pinned ? t("aw_vault_unpin") : t("aw_vault_pin")}
+            </MenuItem>
+            <Divider sx={{ my: "4px !important" }} />
+            <MenuItem
+                sx={{ ...menuItemSx, color: "critical.main" }}
+                onClick={runMenuAction(() => onDelete(entry))}
+            >
+                <HugeiconsIcon
+                    icon={Delete02Icon}
+                    size={17}
+                    strokeWidth={1.8}
+                />
+                {t("aw_vault_delete_entry")}
+            </MenuItem>
+        </Menu>
+    );
+
+    const actionsButton = (
+        <FocusableIconButton
+            label={t("aw_vault_actions")}
+            onClick={(e) => setMenuAnchor(e.currentTarget)}
+            open={!!menuAnchor}
+        >
+            <HugeiconsIcon
+                icon={MoreHorizontalIcon}
+                size={18}
+                strokeWidth={2}
+            />
+        </FocusableIconButton>
+    );
+
+    const sourceMarks = (
+        <SourceMarks
+            sourceIds={sourceIds ?? [entry.sourceId]}
+            sharedCount={sharedCount}
+            masked={
+                !!sourceIds &&
+                sourceIds.length > 1 &&
+                !sourceIds.includes(entry.sourceId)
+            }
+        />
+    );
+
     if (errorMessage) {
         return (
             <Box sx={cardSurfaceSx(!!entry.pinned)}>
@@ -178,8 +315,129 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
         );
     }
 
+    // The compact row: issuer and account on the left, the code on the right,
+    // and everything that does not fit one line inside the menu. The validity
+    // bar is the row's top edge instead of a strip above it, which keeps a row
+    // two lines tall.
+    if (isList) {
+        return (
+            <Box
+                data-testid="vault-card"
+                data-layout="list"
+                sx={cardSurfaceSx(!!entry.pinned)}
+            >
+                {entry.pinned && <PinnedAside />}
+                <Box sx={{ position: "relative", zIndex: 1, px: 1.5 }}>
+                    <Box sx={{ height: 3, width: "100%", overflow: "hidden" }}>
+                        <ValidityBar entry={entry} timeOffset={timeOffset} />
+                    </Box>
+                </Box>
+                <Stack
+                    direction="row"
+                    sx={{
+                        alignItems: "center",
+                        gap: 1,
+                        px: metrics.cardX,
+                        pt: metrics.cardTop,
+                        pb: metrics.cardBottom,
+                        minHeight: rowMinHeight,
+                    }}
+                >
+                    <Stack sx={{ flex: 1, minWidth: 0, gap: "1px" }}>
+                        <Stack
+                            direction="row"
+                            sx={{
+                                alignItems: "center",
+                                gap: 0.75,
+                                minWidth: 0,
+                            }}
+                        >
+                            <IssuerIcon
+                                issuer={entry.issuer}
+                                size={metrics.issuerSize}
+                            />
+                            <Typography
+                                noWrap
+                                sx={{
+                                    fontSize: 14,
+                                    fontWeight: 650,
+                                    lineHeight: "20px",
+                                    minWidth: 0,
+                                }}
+                            >
+                                {entry.issuer}
+                            </Typography>
+                            {sourceMarks}
+                        </Stack>
+                        <Stack
+                            direction="row"
+                            sx={{ gap: 0.5, alignItems: "center", minWidth: 0 }}
+                        >
+                            <Typography
+                                noWrap
+                                sx={{
+                                    fontSize: 12,
+                                    fontWeight: 500,
+                                    lineHeight: "17px",
+                                    color: "text.muted",
+                                    minWidth: 0,
+                                }}
+                            >
+                                {entry.account}
+                            </Typography>
+                            {!!entry.tags?.length && (
+                                <Typography
+                                    noWrap
+                                    sx={{
+                                        fontSize: 11,
+                                        fontWeight: 500,
+                                        color: "text.faint",
+                                        minWidth: 0,
+                                    }}
+                                >
+                                    {entry.tags
+                                        .map((tag) => `#${tag}`)
+                                        .join(" ")}
+                                </Typography>
+                            )}
+                        </Stack>
+                    </Stack>
+                    <Stack
+                        direction="row"
+                        sx={{ alignItems: "center", gap: 0.75, flexShrink: 0 }}
+                    >
+                        <Stack sx={{ alignItems: "flex-end", gap: "1px" }}>
+                            <Typography
+                                sx={{
+                                    whiteSpace: "nowrap",
+                                    fontFamily:
+                                        '"Outfit Variable", Outfit, sans-serif',
+                                    fontSize: metrics.codeSize,
+                                    fontWeight: 700,
+                                    lineHeight: metrics.codeLineHeight,
+                                    fontVariantNumeric: "tabular-nums",
+                                    letterSpacing: "0.02em",
+                                }}
+                            >
+                                {prettyFormatCode(otp)}
+                            </Typography>
+                            {nextCodeLine}
+                        </Stack>
+                        {copyControl}
+                        {actionsButton}
+                    </Stack>
+                </Stack>
+                {actionsMenu}
+            </Box>
+        );
+    }
+
     return (
-        <Box data-testid="vault-card" sx={cardSurfaceSx(!!entry.pinned)}>
+        <Box
+            data-testid="vault-card"
+            data-layout={layout}
+            sx={cardSurfaceSx(!!entry.pinned)}
+        >
             {entry.pinned && <PinnedRibbon />}
             <Box
                 sx={{
@@ -193,10 +451,10 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
             </Box>
             <Stack
                 sx={{
-                    px: { xs: 1.75, sm: 2 },
-                    pt: { xs: 1.25, sm: 1.5 },
-                    pb: { xs: 1.25, sm: 1.5 },
-                    gap: { xs: 1, sm: 1.25 },
+                    px: metrics.cardX,
+                    pt: metrics.cardTop,
+                    pb: metrics.cardBottom,
+                    gap: metrics.cardGap,
                 }}
             >
                 <Stack
@@ -212,11 +470,14 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
                                 minWidth: 0,
                             }}
                         >
-                            <IssuerIcon issuer={entry.issuer} size={20} />
+                            <IssuerIcon
+                                issuer={entry.issuer}
+                                size={metrics.issuerSize}
+                            />
                             <Typography
                                 noWrap
                                 sx={{
-                                    fontSize: 15,
+                                    fontSize: layout == "large" ? 16 : 15,
                                     fontWeight: 600,
                                     lineHeight: "21px",
                                     letterSpacing: "-0.011em",
@@ -225,15 +486,7 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
                             >
                                 {entry.issuer}
                             </Typography>
-                            <SourceMarks
-                                sourceIds={sourceIds ?? [entry.sourceId]}
-                                sharedCount={sharedCount}
-                                masked={
-                                    !!sourceIds &&
-                                    sourceIds.length > 1 &&
-                                    !sourceIds.includes(entry.sourceId)
-                                }
-                            />
+                            {sourceMarks}
                         </Stack>
                         <Typography
                             noWrap
@@ -247,17 +500,7 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
                             {entry.account}
                         </Typography>
                     </Stack>
-                    <FocusableIconButton
-                        label={t("aw_vault_actions")}
-                        onClick={(e) => setMenuAnchor(e.currentTarget)}
-                        open={!!menuAnchor}
-                    >
-                        <HugeiconsIcon
-                            icon={MoreHorizontalIcon}
-                            size={18}
-                            strokeWidth={2}
-                        />
-                    </FocusableIconButton>
+                    {actionsButton}
                 </Stack>
 
                 <Stack
@@ -268,73 +511,19 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
                         sx={{
                             whiteSpace: "nowrap",
                             fontFamily: '"Outfit Variable", Outfit, sans-serif',
-                            fontSize: 30,
+                            fontSize: metrics.codeSize,
                             fontWeight: 700,
-                            lineHeight: "34px",
+                            lineHeight: metrics.codeLineHeight,
                             fontVariantNumeric: "tabular-nums",
                             letterSpacing: "0.02em",
                         }}
                     >
                         {prettyFormatCode(otp)}
                     </Typography>
-                    <CopyButton {...{ copyStatus, copyCode }} />
+                    {copyControl}
                 </Stack>
 
-                {isCounterBased ? (
-                    <Stack
-                        direction="row"
-                        sx={{ gap: 1, alignItems: "center" }}
-                    >
-                        <ButtonBase
-                            onClick={() => void onAdvanceCounter(entry)}
-                            disabled={isAdvancing}
-                            sx={hotpButtonSx}
-                        >
-                            <HugeiconsIcon
-                                icon={ArrowRightDoubleIcon}
-                                size={14}
-                                strokeWidth={2}
-                            />
-                            {t("aw_vault_next_code")}
-                        </ButtonBase>
-                        <Typography
-                            sx={{
-                                fontSize: 11.5,
-                                fontWeight: 500,
-                                color: "text.faint",
-                            }}
-                        >
-                            {t("aw_vault_counter_value", {
-                                counter: entry.counter ?? 0,
-                            })}
-                        </Typography>
-                    </Stack>
-                ) : (
-                    <Stack
-                        direction="row"
-                        sx={{ gap: 1, alignItems: "baseline" }}
-                    >
-                        <Typography
-                            sx={{
-                                fontSize: 11.5,
-                                fontWeight: 500,
-                                color: "text.faint",
-                            }}
-                        >
-                            {t("aw_vault_next_code_short")}
-                        </Typography>
-                        <Typography
-                            sx={{
-                                fontSize: 12.5,
-                                fontWeight: 500,
-                                color: "text.faint",
-                                fontVariantNumeric: "tabular-nums",
-                            }}
-                        >
-                            {prettyFormatCode(nextOTP)}
-                        </Typography>
-                    </Stack>
-                )}
+                {nextCodeLine}
 
                 {!!entry.tags?.length && (
                     <Stack
@@ -348,50 +537,7 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
                 )}
             </Stack>
 
-            <Menu
-                anchorEl={menuAnchor}
-                open={!!menuAnchor}
-                onClose={closeMenu}
-                anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-                transformOrigin={{ vertical: "top", horizontal: "right" }}
-                marginThreshold={8}
-                slotProps={{ paper: { sx: menuPaperSx } }}
-            >
-                <MenuItem
-                    sx={menuItemSx}
-                    onClick={runMenuAction(() => onEdit(entry))}
-                >
-                    <HugeiconsIcon
-                        icon={PencilEdit01Icon}
-                        size={17}
-                        strokeWidth={1.8}
-                    />
-                    {t("aw_vault_edit_entry")}
-                </MenuItem>
-                <MenuItem
-                    sx={menuItemSx}
-                    onClick={runMenuAction(() => onTogglePin(entry))}
-                >
-                    <HugeiconsIcon
-                        icon={Pin02Icon}
-                        size={17}
-                        strokeWidth={1.8}
-                    />
-                    {entry.pinned ? t("aw_vault_unpin") : t("aw_vault_pin")}
-                </MenuItem>
-                <Divider sx={{ my: "4px !important" }} />
-                <MenuItem
-                    sx={{ ...menuItemSx, color: "critical.main" }}
-                    onClick={runMenuAction(() => onDelete(entry))}
-                >
-                    <HugeiconsIcon
-                        icon={Delete02Icon}
-                        size={17}
-                        strokeWidth={1.8}
-                    />
-                    {t("aw_vault_delete_entry")}
-                </MenuItem>
-            </Menu>
+            {actionsMenu}
         </Box>
     );
 };
@@ -532,6 +678,72 @@ const CopyButton: React.FC<CopyButtonProps> = ({ copyStatus, copyCode }) => (
     </Box>
 );
 
+/**
+ * The copy affordance of a compact row: the icon alone, with the label in the
+ * tooltip and the result in the icon's place, so a row keeps the code and both
+ * controls on one line at 390 px.
+ */
+const CopyControl: React.FC<CopyButtonProps> = ({ copyStatus, copyCode }) => (
+    <Tooltip
+        title={
+            copyStatus == "failed"
+                ? t("auth_copy_code_failed")
+                : copyStatus == "copied"
+                  ? t("copied")
+                  : t("aw_vault_copy")
+        }
+    >
+        <Box
+            component="button"
+            type="button"
+            onClick={() => void copyCode()}
+            aria-label={t("aw_vault_copy")}
+            sx={(theme) => ({
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: 30,
+                height: 30,
+                flexShrink: 0,
+                p: 0,
+                borderRadius: "8px",
+                border: "none",
+                font: "inherit",
+                cursor: "pointer",
+                color:
+                    copyStatus == "failed"
+                        ? "critical.main"
+                        : copyStatus == "copied"
+                          ? progressColor
+                          : "text.muted",
+                backgroundColor: "transparent",
+                transition: "background-color 120ms ease-in-out, color 120ms",
+                "&:hover": { backgroundColor: islandControlLight },
+                "&:focus-visible": {
+                    outline: "2px solid",
+                    outlineColor: progressColor,
+                    outlineOffset: 1,
+                },
+                ...theme.applyStyles("dark", {
+                    "&:hover": { backgroundColor: islandControlDark },
+                }),
+            })}
+        >
+            <HugeiconsIcon
+                icon={
+                    copyStatus == "failed"
+                        ? AlertCircleIcon
+                        : copyStatus == "copied"
+                          ? Tick02Icon
+                          : Copy01Icon
+                }
+                size={17}
+                strokeWidth={1.9}
+            />
+        </Box>
+    </Tooltip>
+);
+
 interface FocusableIconButtonProps {
     label: string;
     open: boolean;
@@ -645,6 +857,25 @@ const PinnedRibbon: React.FC = () => (
             }}
         />
     </>
+);
+
+/**
+ * The compact row's pin mark: a bar down the leading edge, since the ribbon in
+ * the corner would sit on top of the code.
+ */
+const PinnedAside: React.FC = () => (
+    <Box
+        aria-hidden
+        sx={{
+            position: "absolute",
+            top: 8,
+            bottom: 8,
+            left: 0,
+            width: 3,
+            borderRadius: "0 2px 2px 0",
+            backgroundColor: progressColor,
+        }}
+    />
 );
 
 const cardSurfaceSx =

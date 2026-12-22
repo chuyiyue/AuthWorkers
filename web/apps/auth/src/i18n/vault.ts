@@ -117,6 +117,11 @@ export const vaultEnUS = {
     aw_vault_pin: "Pin to top",
     aw_vault_unpin: "Unpin",
     aw_vault_load_error: "Couldn’t read the vault, try again",
+    aw_vault_layout_label: "Card layout",
+    aw_vault_layout_grid: "Grid",
+    aw_vault_layout_large: "Large cards",
+    aw_vault_layout_list: "Compact list",
+    aw_vault_layout_unstored: "Layout not saved, showing the previous one",
 
     // Form
     aw_vault_add_title: "Add code",
@@ -386,6 +391,11 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_vault_pin: "置顶",
     aw_vault_unpin: "取消置顶",
     aw_vault_load_error: "无法读取保险库，请重试",
+    aw_vault_layout_label: "卡片布局",
+    aw_vault_layout_grid: "网格",
+    aw_vault_layout_large: "大卡片",
+    aw_vault_layout_list: "紧凑列表",
+    aw_vault_layout_unstored: "布局未保存，已回到上一布局",
 
     aw_vault_add_title: "添加验证码",
     aw_vault_add_subtitle: "加密后存放在本部署的保险库中",
@@ -636,6 +646,11 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_vault_pin: "置頂",
     aw_vault_unpin: "取消置頂",
     aw_vault_load_error: "無法讀取保險庫，請重試",
+    aw_vault_layout_label: "卡片版面",
+    aw_vault_layout_grid: "網格",
+    aw_vault_layout_large: "大卡片",
+    aw_vault_layout_list: "緊湊列表",
+    aw_vault_layout_unstored: "版面未儲存，已回到上一版面",
 
     aw_vault_add_title: "新增驗證碼",
     aw_vault_add_subtitle: "加密後存放於本部署的保險庫",
