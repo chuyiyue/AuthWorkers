@@ -36,6 +36,7 @@ import {
 import {
     ActionButton,
     ActionStatusLine,
+    BackupPasswordPanel,
     PasswordField,
     type ActionStatus,
 } from "./ExportControls";
@@ -47,6 +48,7 @@ import {
     needsPassword,
     scopedFormat,
 } from "./export-formats";
+import { minBackupPasswordLength } from "./password-strength";
 import { AppButton, Card, SectionHeader } from "./ui";
 import type { ExportDraft } from "./useExportAction";
 
@@ -513,26 +515,21 @@ const UploadDialog: React.FC<{
                 {t("aw_webdav_upload")}
             </DialogTitle>
             <DialogContent>
-                <Stack sx={{ gap: 1.5 }}>
-                    <PasswordField
-                        id="webdav-backup-password"
-                        label={t("aw_backup_password_label")}
-                        value={password}
-                        onChange={setPassword}
-                    />
-                    <PasswordField
-                        id="webdav-backup-repeat"
-                        label={t("aw_backup_password_repeat_label")}
-                        value={repeat}
-                        onChange={setRepeat}
-                    />
-                </Stack>
+                <BackupPasswordPanel
+                    password={password}
+                    repeat={repeat}
+                    onPassword={setPassword}
+                    onRepeat={setRepeat}
+                />
             </DialogContent>
             <DialogActions>
                 <AppButton label={t("aw_mcp_cancel")} onClick={onClose} />
                 <AppButton
                     label={t("aw_webdav_upload")}
-                    disabled={!password || password !== repeat}
+                    disabled={
+                        password.length < minBackupPasswordLength ||
+                        password !== repeat
+                    }
                     onClick={() => onUpload(password)}
                 />
             </DialogActions>
