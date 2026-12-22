@@ -1,4 +1,3 @@
-import { setPendingPassword } from "@/services/auth-workers/vault/vault-session";
 import { Box, Stack, Typography } from "@mui/material";
 import { Button } from "ente-accounts/components/auth/Button";
 import { Form } from "ente-accounts/components/auth/Form";
@@ -64,11 +63,9 @@ export const AdminLoginScreen: React.FC = () => {
         setFailure(undefined);
         try {
             await loginAdmin(username.trim(), password);
-            // The vault is derived from this same password, so the next screen
-            // can unlock without asking for it a second time. The handover is
-            // memory-only and is consumed by the vault session module.
-            setPendingPassword(password);
-            // Drop the password as soon as it is no longer needed.
+            // Nothing is handed to the vault any more: the sign-in is the whole
+            // credential, and the vault screen asks the Worker for the key with
+            // the cookie this call just set.
             setPassword("");
             await router.replace("/vault");
         } catch (e) {

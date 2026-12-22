@@ -2,95 +2,84 @@ import type { VaultEntry, VaultOtp } from "./types";
 import type { UiSettings } from "./ui-settings";
 import { VaultApiError, vaultApi } from "./vault-api";
 import {
-    applyLockPolicy,
+    createVault,
     getEntries,
     getSettings,
-    hasPendingPassword,
-    initialize,
     isUnlocked,
-    pinAvailable,
+    migrate,
+    prepareVault,
     refreshSettings,
-    resumeUnlocked,
     saveSettings,
     unlock,
-    unlockWithPin,
     updateEntry,
     updateMetadata,
-    whyLocked,
+    type CreateVaultFailure,
+    type MigrationFailure,
 } from "./vault-session";
 
+/**
+ * What the vault screens call.
+ *
+ * The thin layer between `/vault` and the session module: it maps service
+ * outcomes onto the four things a screen can show — the code list, the "create
+ * your vault" screen, the one-time migration prompt, and an error — and it
+ * never mentions a vault password, a PIN or a lock policy, because none of
+ * those exist any more.
+ */
 export type { VaultEntry, VaultStatus } from "./types";
-export {
-    trashEntry as deleteVaultEntry,
-    lock,
-    lockForReason,
-} from "./vault-session";
-export type { LockReason } from "./vault-session";
-export {
-    applyLockPolicy,
-    isUnlocked,
-    pinAvailable as pinAvailableNow,
-    whyLocked,
-};
+export { trashEntry as deleteVaultEntry, lock } from "./vault-session";
+export { isUnlocked };
 
 export const getVaultStatusIfAvailable = vaultApi.status;
 
 /**
- * Prepares the vault screen after a reload.
+ * Prepares the vault screen after a load.
  *
- * Order matters: the status call also tells us the administrator session is
- * still alive, so a session that ended locks the vault before anything local is
- * touched. Only then is the sealed key reopened, and only when the vault was
- * closed by a reload rather than by hand.
+ * One request decides everything: the Worker is signed in (or this call would
+ * have failed with 401 before it reached here), and the status says whether
+ * there is a vault and whether it already opens with the session. Nothing is
+ * asked of the user unless the vault predates the change.
  */
-export async function prepareVault() {
-    const status = await vaultApi.status();
-    let unlockFailed = false;
-    if (status.initialized && !isUnlocked()) {
-        if (hasPendingPassword()) {
-            try {
-                await unlock();
-            } catch {
-                unlockFailed = true;
-            }
-        } else if (whyLocked() !== "manual") {
-            const resumed = await resumeUnlocked();
-            if (!resumed.resumed) unlockFailed = false;
-        }
-    }
-    const ready = isUnlocked();
-    return {
-        status,
-        unlockFailed,
-        alreadyUnlocked: ready,
-        masterOnly: whyLocked() === "manual",
-        pinAvailable: ready ? false : await pinAvailable(),
-    };
-}
+export { prepareVault };
 
-export type VaultFailure =
-    "unknown" | "invalid" | "network" | "not_initialized";
+export type { CreateVaultFailure, MigrationFailure };
 
-export async function unlockWithPassword(password: string) {
+/** Creates an empty vault, with no password to choose or remember. */
+export async function createVaultNow(): Promise<
+    { ok: true } | { ok: false; failure: CreateVaultFailure }
+> {
     try {
-        await unlock(password);
-        return { ok: true } as const;
+        return await createVault();
     } catch (error) {
-        const failure: VaultFailure =
-            error instanceof VaultApiError && error.status === 404
-                ? "not_initialized"
-                : error instanceof Error &&
-                    error.message.startsWith("Incorrect vault password")
-                  ? "invalid"
-                  : "network";
-        return { ok: false, failure } as const;
+        return {
+            ok: false,
+            failure:
+                error instanceof VaultApiError && error.status === 401
+                    ? "network"
+                    : "conflict",
+        };
     }
 }
 
-export async function createVaultWithPassword(password: string) {
-    await initialize(password || undefined);
-    return { ok: true } as const;
+/**
+ * The one-time migration, as the screen sees it.
+ *
+ * A wrong vault password is `invalid` and costs nothing: the stored envelope is
+ * untouched, so the next attempt with the right one simply works. Everything
+ * else is retryable too, which is why the screen keeps the button enabled.
+ */
+export async function migrateVault(
+    legacyPassword: string,
+): Promise<{ ok: true } | { ok: false; failure: MigrationFailure }> {
+    try {
+        return await migrate(legacyPassword);
+    } catch {
+        return { ok: false, failure: "network" };
+    }
 }
+
+/** Re-opens the vault for this tab; the login flow calls it on first paint. */
+export const openVault = unlock;
 
 export const updateVaultEntry = updateEntry;
 
@@ -136,41 +125,3 @@ export type VaultEntryFields = Omit<VaultOtp, "secret" | "tags" | "note"> & {
     tags: NonNullable<VaultEntry["tags"]>;
     note: string;
 };
-
-export type PinFailure =
-    "invalid" | "locked" | "master_required" | "network" | "format" | "unknown";
-
-/**
- * PIN unlock for the locked screen. The session module owns the attempt
- * accounting; this only maps the outcome for the UI, and never reports a lock
- * as a wrong PIN so the copy can say what to do next.
- */
-export async function unlockWithPinCode(
-    pin: string,
-): Promise<
-    | { ok: true }
-    | {
-          ok: false;
-          failure: PinFailure;
-          attemptsRemaining?: number;
-          lockedUntil?: number;
-      }
-> {
-    try {
-        const result = await unlockWithPin(pin);
-        if (result.ok) return { ok: true };
-        return {
-            ok: false,
-            failure: result.failure,
-            ...("attemptsRemaining" in result && {
-                attemptsRemaining: result.attemptsRemaining,
-            }),
-            ...("lockedUntil" in result && { lockedUntil: result.lockedUntil }),
-        };
-    } catch (e) {
-        return {
-            ok: false,
-            failure: e instanceof VaultApiError ? "network" : "unknown",
-        };
-    }
-}

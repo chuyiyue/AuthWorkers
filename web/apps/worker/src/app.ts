@@ -1,4 +1,9 @@
-import { createVaultHandler, type VaultKV } from "./vault";
+import {
+    createVaultHandler,
+    type VaultKV,
+    type VaultKeySecrets,
+} from "./vault";
+import { forgetVaultKey } from "./vault-key";
 import { Hono } from "hono";
 import { createLogin, sameOrigin, unauthorized } from "./login";
 import { PASSWORD_ITERATIONS, base64, parsePasswordHash } from "./password";
@@ -24,6 +29,12 @@ export interface WorkerEnv {
     ADMIN_USERNAME?: string;
     ADMIN_PASSWORD_HASH?: string;
     SESSION_SECRET?: string;
+    /**
+     * The value `SESSION_SECRET` replaced, kept while a rotation is finished.
+     * The wrapped vault key is sealed with the session secret, and this is only
+     * ever read as a fallback so a rotation cannot lose the vault.
+     */
+    SESSION_SECRET_PREVIOUS?: string;
     ASSETS?: AssetsBinding;
     AUTH_KV?: VaultKV;
 }
@@ -40,6 +51,16 @@ export interface ConfigData {
     version: string;
     capabilities: ReturnType<typeof snapshotCapabilities>;
 }
+
+/**
+ * What the vault key routes seal with. It is the session secret: the Worker is
+ * the party that opens the wrapped key, by the coordinator's 09:12 ruling, so it
+ * has to be a secret the Worker already holds.
+ */
+const keySecrets = (env: WorkerEnv): VaultKeySecrets => ({
+    current: env?.SESSION_SECRET,
+    previous: env?.SESSION_SECRET_PREVIOUS,
+});
 
 export const API_PREFIX = "/api/";
 export const API_VERSION_PREFIX = "/api/v1";
@@ -215,19 +236,26 @@ const handleApi = async (
                     "/vault/sessions",
                     env.AUTH_KV,
                     session,
+                    keySecrets(env),
                 );
                 if (!cleanup.ok) return cleanup;
             }
             // The password record goes with the session: a replayed cookie must
             // not be able to talk a reload back into the vault.
             await forgetPassword(env.AUTH_KV).catch(() => undefined);
+            // And the wrapped master key goes too. Signing out is now the only
+            // lock there is, so this is the lock: with the record deleted the
+            // next sign-in has nothing to open until it asks for the vault
+            // password once — which is what a forgotten sign-in should cost.
+            if (env.AUTH_KV)
+                await forgetVaultKey(env.AUTH_KV).catch(() => undefined);
             const response = jsonResponse(success({}), 200);
             response.headers.set("Set-Cookie", sessionCookie("", 0));
             return response;
         }
 
         if (path === "/vault" || path.startsWith("/vault/")) {
-            return vault(request, path, env.AUTH_KV, session);
+            return vault(request, path, env.AUTH_KV, session, keySecrets(env));
         }
     }
 

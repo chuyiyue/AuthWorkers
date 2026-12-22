@@ -15,10 +15,10 @@ const DemoAboutPage: React.FC = () => {
     useEffect(() => {
         if (!enabled) return;
         void (async () => {
-            const { installVaultDemo, demoVaultPassword } =
+            const { installVaultDemo } =
                 await import("@/components/auth-workers/vault-demo");
             await installVaultDemo();
-            startSession({ password: demoVaultPassword });
+            startSession();
             const { getUiSettings, prepareVault } =
                 await import("@/services/auth-workers/vault/ui-session");
             await prepareVault();

@@ -18,13 +18,13 @@ const DemoDataSourcesPage: React.FC = () => {
     useEffect(() => {
         if (!enabled) return;
         void (async () => {
-            const { installVaultDemo, demoVaultPassword } =
+            const { installVaultDemo } =
                 await import("@/components/auth-workers/vault-demo");
             await installVaultDemo();
-            // Unlock the same way the vault screen does — a session holding the
-            // password, then the status read — so the page reads a real unlocked
-            // vault instead of guessing at its own state.
-            startSession({ password: demoVaultPassword });
+            // Unlock the same way the vault screen does — a session, then the
+            // key — so the page reads a real unlocked vault instead of guessing
+            // at its own state.
+            startSession();
             const { getUiSettings, prepareVault } =
                 await import("@/services/auth-workers/vault/ui-session");
             await prepareVault();

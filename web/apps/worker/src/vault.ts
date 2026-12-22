@@ -19,35 +19,24 @@ import {
     type VaultIndex,
     type VaultMetadata,
 } from "../../auth/src/services/auth-workers/vault/types";
+import { base64 } from "./password";
 import { sameOrigin } from "./login";
 import { failure, success } from "./response";
 import {
-    GuessError,
-    deletePin,
-    isDeviceName,
-    isDeviceRegistration,
-    isKeepPatch,
-    isLockPolicyBody,
-    pinWriteFields,
-    readDevice,
-    readLockPolicy,
-    touchDevice,
-    forgetUnlocks,
-    readPin,
-    runtimeFor,
-    runtimeState,
-    securitySnapshot,
-    unlockContext,
-    writeKeepState,
-    writeLockPolicy,
-    writePin,
-} from "./vault-security";
+    KEY_BYTES,
+    markMigrated,
+    readVaultKey,
+    sealVaultKey,
+    writeVaultKey,
+} from "./vault-key";
 
 const META_KEY = "vault:meta";
 const sessionKey = (id: string) => `vault:source:${id}:session`;
 const INDEX_KEY = "vault:index";
 const entryKey = (id: string) => `vault:entry:${id}`;
 const MAX_BODY_BYTES = 24 * 1024;
+/** Short enough for a 32-byte key and a uuid, room for an envelope beside it. */
+const KEY_BODY_BYTES = 4 * 1024;
 
 /**
  * The account's UI preferences, encrypted with the vault key before they leave
@@ -65,10 +54,31 @@ interface VaultMeta extends VaultMetadata {
     schemaVersion: typeof SCHEMA_VERSION;
     createdAt: number;
     settings?: EncryptedSettings;
+    /**
+     * Set only by a vault initialized after the vault password was removed:
+     * its envelope wraps a key nobody outside KV can open, and the key that
+     * actually opens the entries is the session-wrapped one. An older vault
+     * has no `migrated` and is the input to the one-time migration.
+     */
+    migrated?: { at: number; by: "session" };
 }
 
 /** Only direct key operations are needed. */
 export type VaultKV = Pick<KVNamespace, "get" | "put" | "delete">;
+
+/**
+ * What the key routes seal with, taken from the deployment's own secrets.
+ *
+ * The wrapped master key is the one thing the Worker has to be able to open, so
+ * the secret it is sealed with has to be the one the Worker already holds; the
+ * previous value is a rotation fallback, never a second long-term key.
+ */
+export interface VaultKeySecrets {
+    /** `SESSION_SECRET`: seals the key record and signs the session cookie. */
+    current: string | undefined;
+    /** `SESSION_SECRET_PREVIOUS`, while a rotation is being finished. */
+    previous?: string | undefined;
+}
 
 /**
  * The administrator session `app.ts` already verified for this request.
@@ -113,7 +123,10 @@ const conflict = (revision: number) =>
         revision,
     );
 
-async function readBody(request: Request): Promise<unknown> {
+async function readBody(
+    request: Request,
+    limit = MAX_BODY_BYTES,
+): Promise<unknown> {
     if (
         request.headers
             .get("Content-Type")
@@ -129,7 +142,7 @@ async function readBody(request: Request): Promise<unknown> {
     }
     const reader = request.body?.getReader();
     if (!reader) throw invalid();
-    const buffer = new Uint8Array(MAX_BODY_BYTES);
+    const buffer = new Uint8Array(limit);
     let offset = 0;
     try {
         for (;;) {
@@ -270,43 +283,251 @@ async function batch(
 }
 
 /* -------------------------------------------------------------------------- */
-/* Envelope rewrap                                                            */
+/* The wrapped master key                                                     */
 /* -------------------------------------------------------------------------- */
 
 /**
- * Swaps in a re-wrapped envelope after a password change.
- *
- * Entries are not touched: the data key is unchanged, only the key that wraps
- * it. The write is one record, so a failure leaves the old password working,
- * and `baseVaultId` makes a rewrap from a stale tab lose instead of silently
- * overwriting a newer one. PIN records are left alone: they wrap the data key,
- * which a password change does not touch, so a PIN keeps working and a forgotten
- * one is reset by the master password that just proved itself.
+ * What the client sends to hand the Worker a key it just unwrapped, plus the
+ * key at all. Two bodies, one shape each, so neither can be sent by accident.
  */
-async function rewrapResponse(
+interface KeyWriteBody {
+    key: string;
+    vaultId: string;
+    /** Only the one-time migration sends the old envelope and the new wrap. */
+    envelope?: VaultEnvelope;
+    wrap?: { ciphertext: string; nonce: string };
+}
+
+const UNREADABLE =
+    "The vault key cannot be read with this deployment's secret";
+
+/**
+ * The key record and the vault it belongs to.
+ *
+ * `unreadable` is a 503, not a 401: the session is valid, the record exists and
+ * the secret that should open it does not, and asking the user to sign in again
+ * would not change that.
+ */
+async function readKey(
     kv: VaultKV,
-    meta: VaultMeta | null,
-    body: unknown,
+    secrets: VaultKeySecrets,
+    vaultId: string | undefined,
 ) {
-    if (
-        !hasFields(body, "envelope", "baseVaultId") ||
-        !isVaultEnvelope(body.envelope) ||
-        !isVaultId(body.baseVaultId)
-    )
-        throw invalid();
-    if (!meta) throw uninitialized();
-    if (
-        meta.envelope.vaultId !== body.baseVaultId ||
-        body.envelope.vaultId !== body.baseVaultId
-    )
+    const stored = await readVaultKey(kv, secrets.current, secrets.previous);
+    if (stored === "unreadable")
+        throw new VaultError(503, "VAULT_KEY_UNREADABLE", UNREADABLE);
+    if (stored && vaultId !== undefined && stored.record.vaultId !== vaultId) {
+        stored.key.fill(0);
         throw new VaultError(
             409,
-            "ENVELOPE_CONFLICT",
-            "The vault password was changed elsewhere",
+            "VAULT_KEY_CONFLICT",
+            "The stored vault key belongs to another vault",
         );
-    const updated: VaultMeta = { ...meta, envelope: body.envelope };
-    await kv.put(META_KEY, JSON.stringify(updated));
-    return respond({ vaultId: body.envelope.vaultId });
+    }
+    return stored;
+}
+
+/**
+ * Hands the master key to a valid administrator session.
+ *
+ * This is the whole unlock path now: no vault password, no PIN, no lock policy.
+ * The route runs only after `app.ts` proved a session, so the account password
+ * remains the single gate, and the answer is the key in the clear for the tab to
+ * use in memory — it is never written to the browser's storage.
+ *
+ * A record sealed with the previous secret is re-wrapped here, on the first
+ * successful read after a rotation, so `SESSION_SECRET` can be changed once
+ * more without losing the vault.
+ */
+async function keyResponse(kv: VaultKV, secrets: VaultKeySecrets) {
+    const stored = await readKey(kv, secrets, undefined);
+    if (!stored)
+        throw new VaultError(
+            404,
+            "VAULT_KEY_MISSING",
+            "This vault has not been migrated to account sign-in yet",
+        );
+    try {
+        if (stored.legacySecret && secrets.current) {
+            await writeVaultKey(
+                kv,
+                await sealVaultKey(
+                    secrets.current,
+                    stored.record.vaultId,
+                    stored.key,
+                ),
+            );
+        }
+        return respond({
+            vaultId: stored.record.vaultId,
+            key: base64(stored.key),
+        });
+    } finally {
+        stored.key.fill(0);
+    }
+}
+
+function keyWriteBody(body: unknown): KeyWriteBody {
+    if (typeof body !== "object" || body === null || Array.isArray(body))
+        throw invalid();
+    const value = body as Record<string, unknown>;
+    const fields = Object.keys(value).sort().join(",");
+    const key = value.key;
+    const vaultId = value.vaultId;
+    if (typeof key !== "string" || typeof vaultId !== "string") throw invalid();
+    const bytes = keyBytes(key);
+    if (!bytes || !isVaultId(vaultId)) throw invalid();
+    if (fields === "key,vaultId") return { key, vaultId };
+    if (
+        fields === "envelope,key,vaultId,wrap" &&
+        isVaultEnvelope(value.envelope) &&
+        value.envelope.vaultId === vaultId &&
+        hasFields(value.wrap, "ciphertext", "nonce") &&
+        isBase64(value.wrap.ciphertext, 48) &&
+        isBase64(value.wrap.nonce, 24)
+    ) {
+        return {
+            key,
+            vaultId,
+            envelope: value.envelope,
+            wrap: value.wrap as KeyWriteBody["wrap"],
+        };
+    }
+    throw invalid();
+}
+
+const keyBytes = (value: string) => {
+    try {
+        const bytes = Uint8Array.from(atob(value), (char) => char.charCodeAt(0));
+        return bytes.length === KEY_BYTES && base64(bytes) === value
+            ? bytes
+            : undefined;
+    } catch {
+        return undefined;
+    }
+};
+
+const sameKey = (a: Uint8Array, b: Uint8Array) => {
+    if (a.length !== b.length) return false;
+    let diff = 0;
+    for (let i = 0; i < a.length; i++) diff |= (a[i] ?? 0) ^ (b[i] ?? 0);
+    return diff === 0;
+};
+
+/**
+ * Files the master key under the account sign-in.
+ *
+ * Two calls use it, and both are a *proposal* the Worker checks rather than a
+ * claim it trusts:
+ *
+ * - a new vault (no meta yet) — the key is filed and the vault's envelope is
+ *   written in the same request, so the entries exist only once a key that
+ *   opens them exists;
+ * - the one-time migration of an old vault — the client proved the old money by
+ *   unwrapping the envelope, and the Worker re-checks that here: the envelope it
+ *   stores is the client's new random-password wrap, the key is filed, and the
+ *   old wrapper stays until the marker below is written.
+ *
+ * Re-posting the same key is how a retry after a half-finished migration
+ * succeeds: it is idempotent when the key matches, and a 409 when it does not, so
+ * a second tab cannot replace the key under an open vault.
+ */
+async function storeKey(
+    body: unknown,
+    kv: VaultKV,
+    secrets: VaultKeySecrets,
+    meta: VaultMeta | null,
+) {
+    if (!secrets.current)
+        throw new VaultError(
+            503,
+            "VAULT_KEY_UNAVAILABLE",
+            "This deployment has no session secret to wrap the vault key with",
+        );
+    const request = keyWriteBody(body);
+    const key = keyBytes(request.key)!;
+    const creating = meta === null;
+    try {
+        if (creating) {
+            if (!request.envelope || !request.wrap)
+                throw new VaultError(
+                    400,
+                    "INVALID_REQUEST",
+                    "A new vault needs its envelope",
+                );
+        } else {
+            if (meta.migrated)
+                throw new VaultError(
+                    409,
+                    "VAULT_ALREADY_MIGRATED",
+                    "This vault already opens with the account sign-in",
+                );
+            if (
+                !request.envelope ||
+                !request.wrap ||
+                meta.envelope.vaultId !== request.vaultId
+            )
+                throw new VaultError(
+                    409,
+                    "ENVELOPE_CONFLICT",
+                    "The vault changed while the migration was running",
+                );
+        }
+        const existing = await readKey(kv, secrets, request.vaultId);
+        if (existing) {
+            const matches = sameKey(existing.key, key);
+            existing.key.fill(0);
+            if (!matches)
+                throw new VaultError(
+                    409,
+                    "VAULT_KEY_EXISTS",
+                    "A different vault key is already stored",
+                );
+            return respond({ vaultId: request.vaultId, migrated: true });
+        }
+        const record = await sealVaultKey(secrets.current, request.vaultId, key);
+        if (creating) {
+            // The marker and the key are written before the meta that makes the
+            // vault visible, so a reader never sees an initialized vault it has
+            // no key for.
+            await markMigrated(kv, request.vaultId);
+            await kv.put(
+                INDEX_KEY,
+                JSON.stringify({ vaultRevision: 0, entries: [] } satisfies VaultIndex),
+            );
+            await writeVaultKey(kv, record);
+            const initial: VaultMeta = {
+                envelope: request.envelope!,
+                schemaVersion: SCHEMA_VERSION,
+                createdAt: Date.now(),
+                migrated: { at: Date.now(), by: "session" },
+            };
+            await kv.put(META_KEY, JSON.stringify(initial));
+            return respond({ vaultId: request.vaultId, migrated: true }, 201);
+        }
+        // Migration, in the one order that has no dead end: the new envelope,
+        // then the key, then the marker. Each step is idempotent, so a failure
+        // at any of them is fixed by running the migration again, and the old
+        // envelope is the last thing replaced — the entries can always still be
+        // opened by the password the user just typed.
+        await kv.put(
+            META_KEY,
+            JSON.stringify({ ...meta, envelope: request.envelope! }),
+        );
+        await writeVaultKey(kv, record);
+        await kv.put(
+            META_KEY,
+            JSON.stringify({
+                ...meta,
+                envelope: request.envelope!,
+                migrated: { at: Date.now(), by: "session" },
+            }),
+        );
+        await markMigrated(kv, request.vaultId);
+        return respond({ vaultId: request.vaultId, migrated: true });
+    } finally {
+        key.fill(0);
+    }
 }
 
 export function createVaultHandler() {
@@ -317,7 +538,7 @@ export function createVaultHandler() {
         request: Request,
         path: string,
         kv: VaultKV,
-        session: VaultSession | undefined,
+        secrets: VaultKeySecrets,
     ) {
         const { method } = request;
         const sourceId =
@@ -328,36 +549,26 @@ export function createVaultHandler() {
         const idMatch = /^\/vault\/entries\/([^/]+)$/.exec(path);
         const sessionMatch = /^\/vault\/sources\/([^/]+)\/session$/.exec(path);
         const allSessions = path === "/vault/sessions";
-        const pinRoute = path === "/vault/pin";
-        const securityRoute = path === "/vault/security";
-        const unlockRoute = path === "/vault/unlock";
-        const policyRoute = path === "/vault/lock-policy";
+        const keyRoute = path === "/vault/key";
         const allowed =
-            path === "/vault" || path === "/vault/status" || securityRoute
+            path === "/vault" || path === "/vault/status"
                 ? ["GET"]
-                : path === "/vault/meta" ||
-                    path === "/vault/sources" ||
-                    path === "/vault/envelope"
+                : path === "/vault/meta" || path === "/vault/sources"
                   ? ["PATCH"]
                   : path === "/vault/settings"
                     ? ["GET", "PUT"]
-                    : policyRoute
-                      ? ["GET", "PATCH"]
-                      : path === "/vault/init" ||
-                          path === "/vault/entries" ||
+                    : keyRoute
+                      ? ["GET", "POST"]
+                      : path === "/vault/entries" ||
                           path === "/vault/entries/batch"
                         ? ["POST"]
-                        : pinRoute
-                          ? ["POST", "PUT", "DELETE"]
-                          : unlockRoute
-                            ? ["GET", "POST", "PUT"]
-                            : sessionMatch
-                              ? ["GET", "PUT", "DELETE"]
-                              : allSessions
-                                ? ["DELETE"]
-                                : idMatch
-                                  ? ["PUT", "DELETE"]
-                                  : undefined;
+                        : sessionMatch
+                          ? ["GET", "PUT", "DELETE"]
+                          : allSessions
+                            ? ["DELETE"]
+                            : idMatch
+                              ? ["PUT", "DELETE"]
+                              : undefined;
         if (!allowed)
             throw new VaultError(404, "NOT_FOUND", "Unknown vault API route");
         if (!allowed.includes(method)) {
@@ -381,7 +592,10 @@ export function createVaultHandler() {
             method === "GET" ||
             (method === "DELETE" && (sessionMatch || allSessions))
                 ? undefined
-                : await readBody(request);
+                : await readBody(
+                      request,
+                      path === "/vault/key" ? KEY_BODY_BYTES : MAX_BODY_BYTES,
+                  );
         const mutate = method !== "GET" && path !== "/vault/entries/batch";
         if (mutate && writing)
             throw new VaultError(
@@ -391,184 +605,23 @@ export function createVaultHandler() {
             );
         if (mutate) writing = true;
         try {
-            const accountScoped =
-                pinRoute ||
-                securityRoute ||
-                unlockRoute ||
-                policyRoute;
             if (
                 sourceId !== LOCAL_SOURCE_ID &&
                 path !== "/vault" &&
                 path !== "/vault/entries" &&
                 path !== "/vault/entries/batch" &&
-                path !== "/vault/envelope" &&
-                !accountScoped &&
                 !idMatch
             )
                 throw invalid();
             const meta = await kv.get<VaultMeta>(META_KEY, "json");
-            // The security routes answer before the initialization gate: a
-            // locked browser still has to be told what KV knows, spend an
-            // attempt and read the deadline, and a first-run deployment simply
-            // has no vault yet.
-            if (policyRoute) {
-                if (method === "GET") {
-                    const policy = await readLockPolicy(kv);
-                    return respond({ policy });
-                }
-                // The client sends the record back inside `policy`, which is
-                // also the shape the answer uses, so the stored record is
-                // everything the settings screen round-trips unharmed.
-                const next =
-                    hasFields(body, "policy") && body.policy !== undefined
-                        ? body.policy
-                        : body;
-                if (!isLockPolicyBody(next)) throw invalid();
-                const policy = await writeLockPolicy(kv, next);
-                return respond({ policy });
-            }
-            if (securityRoute) {
-                const device =
-                    new URL(request.url).searchParams.get("device") ?? "";
-                if (!isDeviceName(device) || !meta) throw invalid();
-                return respond(await securitySnapshot(kv, device));
-            }
-            if (unlockRoute) {
-                if (!meta) throw uninitialized();
-                if (method === "GET") {
-                    // Whether an account name is one KV knows.
-                    //
-                    // The client asks this after the envelope has already
-                    // opened under the typed password, which is what proves the
-                    // password; this answer only decides whether a browser that
-                    // could not be filed should be told "this password does not
-                    // match the vault" instead of failing as a network error.
-                    //
-                    // It is not a secret: the name is an HMAC under the account
-                    // key, so a caller holding the name already holds the
-                    // password. It answers yes or no and nothing else — no row,
-                    // no marker, no salt — so it cannot be used to enumerate
-                    // browsers beyond the names a caller can already compute.
-                    const device =
-                        new URL(request.url).searchParams.get("device") ?? "";
-                    if (!isDeviceName(device)) throw invalid();
-                    return respond({ known: (await readDevice(kv, device)) !== undefined });
-                }
-                if (method === "PUT") {
-                    // The keep patch is exactly `device` plus the flags the
-                    // browser may write about itself, so `isKeepPatch` is the
-                    // whole check.
-                    if (!isKeepPatch(body)) throw invalid();
-                    const device = body.device;
-                    const existing = await readDevice(kv, device);
-                    if (!existing)
-                        throw new VaultError(
-                            404,
-                            "DEVICE_UNKNOWN",
-                            "This browser has not unlocked the vault yet",
-                        );
-                    const state = await writeKeepState(kv, device, {
-                        ...(body.unlocked !== undefined && {
-                            unlocked: body.unlocked,
-                        }),
-                        ...(body.keep !== undefined && { keep: body.keep }),
-                        ...(body.masterOnly !== undefined && {
-                            masterOnly: body.masterOnly,
-                        }),
-                        ...(body.openedAt !== undefined && {
-                            openedAt: body.openedAt,
-                        }),
-                    });
-                    return respond(
-                        runtimeState(
-                            await readLockPolicy(kv),
-                            state,
-                        ),
-                    );
-                }
-                if (request.headers.get("x-auth-workers-session") === "admin") {
-                    // This header only says "this body is a registration". It is
-                    // not proof of anything: the authorization is the `session`
-                    // that `app.ts` verified before handing the request over, and
-                    // a registration without one is refused here. The body
-                    // carries the name and the marker the browser computed with
-                    // the password it just proved, plus the sealed seed; KV files
-                    // the row without ever seeing either secret.
-                    if (!session)
-                        throw new VaultError(
-                            401,
-                            "UNAUTHORIZED",
-                            "Authentication required or invalid credentials",
-                        );
-                    if (!isDeviceRegistration(body)) throw invalid();
-                    const registered = body;
-                    const row = await touchDevice(kv, registered.account, {
-                        device: registered.account,
-                        marker: registered.marker,
-                        torig: registered.torig,
-                    });
-                    return respond({
-                        device: row,
-                        runtime: await runtimeFor(kv, registered.account),
-                    });
-                }
-                if (!hasFields(body, "device", "account")) throw invalid();
-                // No session: the account proof is the device name itself, an
-                // HMAC under the account key. An unknown name is refused with
-                // the same answer as a wrong password.
-                const { account, device } = body;
-                if (
-                    typeof account !== "string" ||
-                    typeof device !== "string" ||
-                    account !== device ||
-                    !isDeviceName(account) ||
-                    !(await readDevice(kv, account))
-                )
-                    throw new VaultError(
-                        401,
-                        "ACCOUNT_MISMATCH",
-                        "This password does not match the vault",
-                    );
-                return respond(
-                    await unlockContext(
-                        kv,
-                        account,
-                        meta.envelope,
-                        meta.envelope.vaultId,
-                    ),
-                );
-            }
-            if (pinRoute) {
-                if (method === "POST") {
-                    if (!hasFields(body, "device", "tag") || !isDeviceName(body.device) || !isBase64(body.tag, 32))
-                        throw invalid();
-                    return respond(await readPin(kv, body.device, body.tag));
-                }
-                if (method === "DELETE") {
-                    if (!hasFields(body, "device", "name") || !isDeviceName(body.device) || !isDeviceName(body.name))
-                        throw invalid();
-                    return respond(await deletePin(kv, body.device, body.name));
-                }
-                if (!pinWriteFields(body)) throw invalid();
-                if (!meta) throw uninitialized();
-                return respond(
-                    await writePin(
-                        kv,
-                        body.device,
-                        body.name,
-                        body.torig,
-                        body.pin,
-                    ),
-                );
+            // The key routes answer before the initialization gate: the key is
+            // what decides whether a vault can be opened at all, and a first-run
+            // deployment has no meta until the very request that creates it.
+            if (keyRoute) {
+                if (method === "GET") return await keyResponse(kv, secrets);
+                return await storeKey(body, kv, secrets, meta);
             }
             if (sessionMatch || allSessions) {
-                if (allSessions) {
-                    // Sign-out: the unlock records go with the session, so the
-                    // next visit always starts with the master password. Device
-                    // rows stay: they are the browser's identity, not a key.
-                    const done = await forgetUnlocks(kv);
-                    if (!done) throw unavailable();
-                }
                 const ids = (meta?.providers ?? []).map(({ id }) => id);
                 const remove = async (id: string) => {
                     const key = sessionKey(id);
@@ -648,32 +701,6 @@ export function createVaultHandler() {
                 }
                 return respond({});
             }
-            if (path === "/vault/init") {
-                if (
-                    !hasFields(body, "envelope") ||
-                    !isVaultEnvelope(body.envelope)
-                )
-                    throw invalid();
-                if (meta)
-                    throw new VaultError(
-                        409,
-                        "VAULT_ALREADY_INITIALIZED",
-                        "Vault already exists",
-                    );
-                const index: VaultIndex = { vaultRevision: 0, entries: [] };
-                const initial: VaultMeta = {
-                    envelope: body.envelope,
-                    schemaVersion: SCHEMA_VERSION,
-                    createdAt: Date.now(),
-                };
-                // The meta record marks initialization complete.
-                await kv.put(INDEX_KEY, JSON.stringify(index));
-                await kv.put(META_KEY, JSON.stringify(initial));
-                return respond(
-                    { initialized: true, entryCount: 0, vaultRevision: 0 },
-                    201,
-                );
-            }
             if (!meta) {
                 if (path === "/vault/status")
                     return respond({
@@ -682,9 +709,6 @@ export function createVaultHandler() {
                         vaultRevision: 0,
                     });
                 throw uninitialized();
-            }
-            if (path === "/vault/envelope") {
-                return await rewrapResponse(kv, meta, body);
             }
             if (path === "/vault/meta") {
                 const updated = { ...meta, ...metadataPatch(body) };
@@ -804,6 +828,11 @@ export function createVaultHandler() {
                     note: meta.note,
                     entryCount: index.entries.length,
                     vaultRevision: index.vaultRevision,
+                    // An old vault has an envelope and no key record: its
+                    // master key is still sealed under the vault password it
+                    // was created with, which is what the one-time migration
+                    // asks for. A new vault is migrated from the start.
+                    migrated: meta.migrated !== undefined,
                 });
             if (path === "/vault")
                 return respond({
@@ -839,28 +868,26 @@ export function createVaultHandler() {
         }
     }
 
+    /**
+     * The route entry `app.ts` calls. The administrator session is still an
+     * argument because it is what gets the request this far — `app.ts` answers
+     * 401 before dispatching — but the vault itself has no per-request use for
+     * it any more, so it is accepted and not read.
+     */
     return async (
         request: Request,
         path: string,
         kv: VaultKV | undefined,
-        session: VaultSession | undefined,
+        _session: VaultSession | undefined,
+        secrets: VaultKeySecrets = { current: undefined },
     ) => {
         try {
             if (!kv) throw unavailable();
-            return await route(request, path, kv, session);
+            return await route(request, path, kv, secrets);
         } catch (error) {
             const issue =
-                error instanceof VaultError
-                    ? error
-                    : error instanceof GuessError
-                      ? new VaultError(
-                            error.status,
-                            error.code,
-                            error.message,
-                        )
-                      : unavailable();
+                error instanceof VaultError ? error : unavailable();
             const body = failure(issue.code, issue.message);
-            const pin = error instanceof GuessError ? error : undefined;
             return Response.json(
                 {
                     ...body,
@@ -869,29 +896,9 @@ export function createVaultHandler() {
                         ...(issue.revision !== undefined && {
                             revision: issue.revision,
                         }),
-                        ...(pin?.lockedUntil !== undefined && {
-                            lockedUntil: pin.lockedUntil,
-                        }),
-                        ...(pin?.attemptsRemaining !== undefined && {
-                            attemptsRemaining: pin.attemptsRemaining,
-                        }),
                     },
                 },
-                {
-                    status: issue.status,
-                    ...(pin?.lockedUntil !== undefined && {
-                        headers: {
-                            "Retry-After": String(
-                                Math.max(
-                                    1,
-                                    Math.ceil(
-                                        (pin.lockedUntil - Date.now()) / 1000,
-                                    ),
-                                ),
-                            ),
-                        },
-                    }),
-                },
+                { status: issue.status },
             );
         }
     };

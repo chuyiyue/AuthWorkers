@@ -22,12 +22,11 @@ const DemoVaultPage: React.FC = () => {
     useEffect(() => {
         if (!enabled) return;
         void (async () => {
-            const { installVaultDemo, demoVaultPassword } =
+            const { installVaultDemo } =
                 await import("@/components/auth-workers/vault-demo");
             await installVaultDemo();
-            // The vault unlocks with the same password a visitor would type;
-            // nothing here is a real credential.
-            startSession({ password: demoVaultPassword });
+            // The same path a signed-in visitor takes; the key is synthetic.
+            startSession();
             // The screens read their language from the vault's settings record,
             // so it has to be unlocked (and its preferences applied) before the
             // first screen renders — the real app's order, arrived at the same

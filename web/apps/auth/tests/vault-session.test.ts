@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
     createVaultEnvelope,
     encryptEntry,
-    unwrapVaultKey,
+    newVaultKey,
 } from "../src/services/auth-workers/vault/crypto";
 import type {
     EncryptedEntry,
@@ -18,14 +18,22 @@ import {
     lock,
     purgeEntry,
     restoreEntry,
-    setPendingPassword,
     setSyncTargets,
     trashEntry,
     unlock,
     updateMetadata,
 } from "../src/services/auth-workers/vault/vault-session";
 
-const password = "synthetic session password";
+/**
+ * The session is the unlock.
+ *
+ * There is no vault password and no PIN any more, so `unlock()` sends nothing
+ * but the cookie and reads the key the Worker hands over. A refresh, a second
+ * tab and another device all take the same path, which is what these tests
+ * exercise: nothing here is stored in the browser, and nothing is derived from
+ * anything the user types.
+ */
+
 const otp: VaultOtp = {
     issuer: "Synthetic",
     account: "fixture@test.invalid",
@@ -37,8 +45,6 @@ const otp: VaultOtp = {
 };
 
 beforeEach(() => {
-    // The lock watcher subscribes on unlock, so the browser globals it uses have
-    // to exist even though these fixtures are not rendering anything.
     vi.stubGlobal("window", {
         addEventListener: vi.fn(),
         removeEventListener: vi.fn(),
@@ -51,12 +57,18 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
-test("consumes the pending password, keeps requests opaque, and reloads after unlocking", async () => {
-    const envelope = await createVaultEnvelope(password);
+test("opens on the handed-over key, keeps requests opaque and reopens without a prompt", async () => {
+    const key = newVaultKey();
+    const envelope = await createVaultEnvelope(key);
+    const handed = btoa(String.fromCharCode(...key));
+    key.fill(0);
     let encrypted: EncryptedEntry | undefined;
     const respond = (data: unknown) =>
         Promise.resolve(Response.json({ success: true, data }));
     const fetch = vi.fn<typeof globalThis.fetch>((url, init) => {
+        if (url === "api/v1/vault/key" && (init?.method ?? "GET") === "GET")
+            // A fresh object per call: `unlock` blanks the one it is given.
+            return respond({ vaultId: envelope.vaultId, key: handed });
         if (url === "api/v1/vault" && init?.method === "GET") {
             const entries = encrypted
                 ? [{ id: encrypted.id, revision: 1, updatedAt: 1 }]
@@ -70,9 +82,10 @@ test("consumes the pending password, keeps requests opaque, and reloads after un
         if (url === "api/v1/vault/entries") {
             const raw = init?.body;
             if (typeof raw !== "string") throw new Error("Expected JSON body");
+            // Nothing the user typed or the answer carried is on the wire.
             expect(raw).not.toContain(otp.issuer);
             expect(raw).not.toContain(otp.account);
-            expect(raw).not.toContain(password);
+            expect(raw).not.toContain(handed);
             const { id, ciphertext, nonce } = JSON.parse(raw) as EncryptedEntry;
             encrypted = { id, ciphertext, nonce, revision: 1, updatedAt: 1 };
             return respond({
@@ -80,12 +93,8 @@ test("consumes the pending password, keeps requests opaque, and reloads after un
                 vaultRevision: 1,
             });
         }
-        if (url === "api/v1/vault/entries/batch") {
-            return respond({
-                entries: encrypted ? [encrypted] : [],
-                missing: [],
-            });
-        }
+        if (url === "api/v1/vault/entries/batch")
+            return respond({ entries: encrypted ? [encrypted] : [], missing: [] });
         if (
             typeof url === "string" &&
             url.startsWith("api/v1/vault/entries/") &&
@@ -99,11 +108,7 @@ test("consumes the pending password, keeps requests opaque, and reloads after un
             > & { baseRevision: number };
             expect(baseRevision).toEqual(encrypted.revision);
             if (init.method === "PUT") {
-                encrypted = {
-                    ...encrypted,
-                    ...box,
-                    revision: baseRevision + 1,
-                };
+                encrypted = { ...encrypted, ...box, revision: baseRevision + 1 };
                 return respond({
                     entry: encrypted,
                     vaultRevision: encrypted.revision,
@@ -114,25 +119,24 @@ test("consumes the pending password, keeps requests opaque, and reloads after un
                 return respond({ vaultRevision: baseRevision + 1 });
             }
         }
-        throw new Error("Unexpected vault request");
+        throw new Error(`Unexpected vault request ${url}`);
     });
     vi.stubGlobal("fetch", fetch);
-    setPendingPassword(password);
+
     await unlock();
     expect(isUnlocked()).toBe(true);
+
     const entry = await addEntry(otp);
     expect(entry.secret).toBe("MY======");
+
+    // Locking drops the key; opening again asks the Worker and needs no prompt.
     lock();
     expect(isUnlocked()).toBe(false);
     expect(getEntries()).toEqual([]);
-    // The password proved earlier in this page load is still held in memory, so
-    // a lock and a reopen within one tab needs no second prompt; the page has
-    // stored nothing, which is what a real reload would prove.
     await unlock();
     expect(isUnlocked()).toBe(true);
-    lock();
-    await unlock(password);
     expect(getEntries()).toEqual([entry]);
+
     await expect(purgeEntry(entry.id)).rejects.toThrow("Trash the entry first");
     await trashEntry(entry.id);
     expect(getEntries()).toEqual([]);
@@ -144,6 +148,30 @@ test("consumes the pending password, keeps requests opaque, and reloads after un
     await purgeEntry(entry.id);
     expect(getTrashedEntries()).toEqual([]);
     expect(encrypted).toBeUndefined();
+    // One key read per open, and nothing else was ever asked for.
+    expect(
+        fetch.mock.calls.filter(([url]) => url === "api/v1/vault/key"),
+    ).toHaveLength(2);
+});
+
+test("refuses a handover whose key is not 32 bytes", async () => {
+    const envelope = await createVaultEnvelope(newVaultKey());
+    vi.stubGlobal(
+        "fetch",
+        vi.fn<typeof globalThis.fetch>((url) =>
+            Promise.resolve(
+                Response.json({
+                    success: true,
+                    data:
+                        url === "api/v1/vault/key"
+                            ? { vaultId: envelope.vaultId, key: btoa("short") }
+                            : { envelope, index: { entries: [] } },
+                }),
+            ),
+        ),
+    );
+    await expect(unlock()).rejects.toThrow("damaged");
+    expect(isUnlocked()).toBe(false);
 });
 
 test("edits vault metadata with the administrator session while locked", async () => {
@@ -166,8 +194,9 @@ test("edits vault metadata with the administrator session while locked", async (
 });
 
 test("loads source partitions and preserves source when changing the sync target", async () => {
-    const envelope = await createVaultEnvelope(password);
-    const key = await unwrapVaultKey(password, envelope);
+    const key = newVaultKey();
+    const envelope = await createVaultEnvelope(key);
+    const keyFor = btoa(String.fromCharCode(...key));
     const first = crypto.randomUUID();
     const second = crypto.randomUUID();
     const id = crypto.randomUUID();
@@ -201,6 +230,8 @@ test("loads source partitions and preserves source when changing the sync target
     vi.stubGlobal(
         "fetch",
         vi.fn<typeof globalThis.fetch>((url, init) => {
+            if (url === "api/v1/vault/key")
+                return respond({ vaultId: envelope.vaultId, key: keyFor });
             if (url === `api/v1/vault/entries/batch?sourceId=${first}`)
                 return respond({ entries: [record], missing: [] });
             if (
@@ -220,7 +251,7 @@ test("loads source partitions and preserves source when changing the sync target
                     `api/v1/vault?sourceId=${second}`,
                     "api/v1/vault",
                 ].includes(url)
-            ) {
+            )
                 return respond({
                     envelope,
                     providers,
@@ -231,11 +262,10 @@ test("loads source partitions and preserves source when changing the sync target
                                 : [],
                     },
                 });
-            }
-            throw new Error("Unexpected vault request");
+            throw new Error(`Unexpected vault request ${url}`);
         }),
     );
-    await unlock(password);
+    await unlock();
     expect(getEntries(first)).toEqual([]);
     expect(getTrashedEntries(second)).toEqual([]);
     expect(getTrashedEntries(first)).toMatchObject([{ id, sourceId: first }]);

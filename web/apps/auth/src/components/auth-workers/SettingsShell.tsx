@@ -106,9 +106,7 @@ export const SettingsShell: React.FC<SettingsShellProps> = ({
                     {title}
                 </Typography>
                 <AppMenu
-                    onDataSources={() => void router.push("/data-sources")}
-                    onExport={() => void router.push("/export")}
-                    onAbout={() => void router.push("/about")}
+                            onSettings={() => void router.push("/settings")}
                     onLogout={() => void router.push("/logout")}
                 />
             </Stack>

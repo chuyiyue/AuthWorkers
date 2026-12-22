@@ -1,12 +1,10 @@
-import { pinLength } from "@/services/auth-workers/vault/pin";
 import {
-    createVaultWithPassword,
-    unlockWithPassword,
-    unlockWithPinCode,
-    type PinFailure,
-    type VaultFailure,
+    createVaultNow,
+    migrateVault,
+    type CreateVaultFailure,
+    type MigrationFailure,
 } from "@/services/auth-workers/vault/ui-session";
-import { LockPasswordIcon, ShieldKeyIcon } from "@hugeicons/core-free-icons";
+import { Add01Icon, LockPasswordIcon, ShieldKeyIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Box, Stack, TextField, Typography, type Theme } from "@mui/material";
 import { FocusVisibleButton } from "ente-base/components/mui/FocusVisibleButton";
@@ -16,459 +14,22 @@ import React, { useCallback, useState } from "react";
 import { InfoHint } from "./primitives";
 
 /**
- * Two screens that look the same because they ask the same question:
+ * The two screens that stand between signing in and the codes.
  *
- * - `VaultLocked` is a reload or a returning tab. The vault exists and the
- *   password is gone from memory; typing it again re-derives the key.
- * - `VaultNotInitialized` is the first run. The same password creates the
- *   vault, which is why the screen says out loud that forgetting it means the
- *   codes are gone: there is no reset, by design.
+ * Neither of them was in the design before Roye removed the vault password on
+ * 2026-12-22 09:11. The old screens asked for a vault password on every load,
+ * then offered a PIN, then a lock policy — all three are gone, because the
+ * account sign-in is the only credential now.
  *
- * Both fields are uncontrolled towards the outside world: the value lives in
- * this component and is cleared the instant the request returns.
+ * What is left:
+ *
+ * - `VaultNotInitialized` — there is no vault yet. It creates one on a click.
+ *   There is no password to pick and nothing to remember, so the screen says
+ *   so instead of pretending there is.
+ * - `VaultMigration` — the vault was created before the change and its key is
+ *   still sealed under the vault password of that time. It asks for that one
+ *   password, once, and then never again.
  */
-
-const failureMessage = (failure: VaultFailure) => {
-    switch (failure) {
-        case "invalid":
-            return t("aw_vault_unlock_invalid");
-        case "not_initialized":
-            return t("aw_vault_unlock_not_initialized");
-        case "network":
-            return t("aw_vault_error_network");
-        default:
-            return t("aw_vault_unlock_failed");
-    }
-};
-
-/** A 6-digit PIN, or the master password. The PIN is offered, never forced. */
-export const VaultLocked: React.FC<{
-    /** The login screen handed over a password the vault refused. */
-    warnVaultPasswordDiffers: boolean;
-    /** This device has a PIN record and was not locked by hand. */
-    pinAvailable?: boolean;
-    /** Set when the vault was locked by hand: only the password opens it. */
-    masterOnly?: boolean;
-    onUnlocked: () => void;
-}> = ({
-    warnVaultPasswordDiffers,
-    pinAvailable = false,
-    masterOnly = false,
-    onUnlocked,
-}) => {
-    const [password, setPassword] = useState("");
-    const [busy, setBusy] = useState(false);
-    const [failure, setFailure] = useState<VaultFailure>();
-    const [withPin, setWithPin] = useState(pinAvailable && !masterOnly);
-    const [pin, setPin] = useState("");
-    const [pinFailure, setPinFailure] = useState<PinFailure>();
-    const [attemptsLeft, setAttemptsLeft] = useState<number | undefined>(
-        undefined,
-    );
-    const [lockedUntil, setLockedUntil] = useState<number | undefined>(
-        undefined,
-    );
-
-    const submitPin = useCallback(async () => {
-        if (pin.length < pinLength.min || busy) return;
-        setBusy(true);
-        setPinFailure(undefined);
-        try {
-            const result = await unlockWithPinCode(pin);
-            setPin("");
-            if (result.ok) {
-                onUnlocked();
-                return;
-            }
-            setPinFailure(result.failure);
-            setAttemptsLeft(result.attemptsRemaining);
-            setLockedUntil(result.lockedUntil);
-            if (result.failure == "master_required") setWithPin(false);
-        } catch (e) {
-            log.error("PIN unlock threw", e);
-            setPin("");
-            setPinFailure("unknown");
-        } finally {
-            setBusy(false);
-        }
-    }, [busy, onUnlocked, pin]);
-
-    const submit = useCallback(async () => {
-        if (!password || busy) return;
-        setBusy(true);
-        setFailure(undefined);
-        try {
-            const result = await unlockWithPassword(password);
-            // Whatever happened, the component stops holding the value.
-            setPassword("");
-            if (!result.ok) {
-                setFailure(result.failure);
-                return;
-            }
-            onUnlocked();
-        } catch (e) {
-            log.error("Vault unlock threw", e);
-            setPassword("");
-            setFailure("unknown");
-        } finally {
-            setBusy(false);
-        }
-    }, [busy, onUnlocked, password]);
-
-    if (withPin && !lockedUntil)
-        return (
-            <UnlockCard
-                icon={LockPasswordIcon}
-                title={t("aw_vault_locked_title")}
-                body={t("aw_vault_pin_unlock_body")}
-                hint={t("aw_vault_pin_unlock_hint")}
-                pinMode
-                footer={pinFailureText(pinFailure, attemptsLeft)}
-                {...{ password: pin, busy }}
-                setPassword={(value) => setPin(digitsOnly(value))}
-                failure={pinFailure == "invalid" ? "invalid" : undefined}
-                pinFailure={pinFailure}
-                submitLabel={t("aw_vault_pin_unlock_submit")}
-                submittingLabel={t("aw_vault_unlock_submitting")}
-                onSubmit={() => void submitPin()}
-                altLabel={t("aw_vault_pin_use_password")}
-                onAlt={() => {
-                    setPin("");
-                    setPinFailure(undefined);
-                    setWithPin(false);
-                }}
-            />
-        );
-
-    return (
-        <UnlockCard
-            icon={LockPasswordIcon}
-            title={t("aw_vault_locked_title")}
-            body={
-                masterOnly
-                    ? t("aw_vault_locked_body_manual")
-                    : t("aw_vault_locked_body")
-            }
-            hint={
-                masterOnly
-                    ? t("aw_vault_locked_hint_manual")
-                    : warnVaultPasswordDiffers
-                      ? t("aw_vault_locked_hint")
-                      : t("aw_vault_locked_hint")
-            }
-            footer={
-                lockedUntil
-                    ? t("aw_vault_pin_locked_until", {
-                          time: new Date(lockedUntil).toLocaleTimeString(),
-                      })
-                    : warnVaultPasswordDiffers
-                      ? t("aw_vault_password_differs")
-                      : undefined
-            }
-            {...{ password, setPassword, busy, failure }}
-            submitLabel={t("aw_vault_unlock_submit")}
-            submittingLabel={t("aw_vault_unlock_submitting")}
-            onSubmit={() => void submit()}
-            altLabel={
-                pinAvailable && !masterOnly
-                    ? t("aw_vault_pin_use_pin")
-                    : undefined
-            }
-            onAlt={() => {
-                setWithPin(true);
-                setLockedUntil(undefined);
-            }}
-        />
-    );
-};
-
-const digitsOnly = (value: string) => value.replace(/\D/gu, "");
-
-const pinFailureText = (
-    failure: PinFailure | undefined,
-    attemptsLeft: number | undefined,
-) => {
-    switch (failure) {
-        case "invalid":
-            return attemptsLeft === undefined
-                ? t("aw_vault_pin_invalid")
-                : t("aw_vault_pin_invalid_left", { count: attemptsLeft });
-        case "locked":
-            return t("aw_vault_pin_locked");
-        case "master_required":
-            return t("aw_vault_pin_needs_password");
-        case "network":
-            return t("aw_vault_error_network");
-        case "format":
-            return t("aw_vault_pin_format", {
-                min: pinLength.min,
-                max: pinLength.max,
-            });
-        default:
-            return undefined;
-    }
-};
-
-export const VaultNotInitialized: React.FC<{
-    /** True when the admin password was handed over and can be reused. */
-    adminPasswordAvailable: boolean;
-    onCreated: () => void;
-}> = ({ adminPasswordAvailable, onCreated }) => {
-    const [password, setPassword] = useState("");
-    const [busy, setBusy] = useState(false);
-    const [failure, setFailure] = useState<VaultFailure>();
-
-    const submit = useCallback(async () => {
-        if ((!password && !adminPasswordAvailable) || busy) return;
-        setBusy(true);
-        setFailure(undefined);
-        try {
-            await createVaultWithPassword(password);
-            setPassword("");
-            onCreated();
-        } catch (e) {
-            log.error("Vault creation threw", e);
-            setPassword("");
-            setFailure("unknown");
-        } finally {
-            setBusy(false);
-        }
-    }, [adminPasswordAvailable, busy, onCreated, password]);
-
-    return (
-        <UnlockCard
-            icon={ShieldKeyIcon}
-            title={t("aw_vault_init_title")}
-            body={t("aw_vault_init_body")}
-            hint={t("aw_vault_init_hint")}
-            warning={
-                adminPasswordAvailable
-                    ? t("aw_vault_init_same_password")
-                    : t("aw_vault_init_forget_warning")
-            }
-            {...{ password, setPassword, busy, failure }}
-            allowEmpty={adminPasswordAvailable}
-            submitLabel={t("aw_vault_init_submit")}
-            submittingLabel={t("aw_vault_init_submitting")}
-            onSubmit={() => void submit()}
-        />
-    );
-};
-
-interface UnlockCardProps {
-    icon: typeof ShieldKeyIcon;
-    title: string;
-    body: string;
-    hint: string;
-    footer?: string;
-    warning?: string;
-    password: string;
-    setPassword: (value: string) => void;
-    busy: boolean;
-    failure: VaultFailure | undefined;
-    submitLabel: string;
-    allowEmpty?: boolean;
-    submittingLabel: string;
-    onSubmit: () => void;
-    /** Renders a numeric field and hides the password affordances. */
-    pinMode?: boolean;
-    pinFailure?: PinFailure;
-    /** Optional second path, e.g. "use the PIN instead". */
-    altLabel?: string;
-    onAlt?: () => void;
-}
-
-const UnlockCard: React.FC<UnlockCardProps> = ({
-    icon,
-    title,
-    body,
-    hint,
-    footer,
-    warning,
-    password,
-    setPassword,
-    busy,
-    failure,
-    submitLabel,
-    allowEmpty = false,
-    submittingLabel,
-    onSubmit,
-    pinMode = false,
-    pinFailure,
-    altLabel,
-    onAlt,
-}) => (
-    <Stack
-        component="form"
-        onSubmit={(e) => {
-            e.preventDefault();
-            onSubmit();
-        }}
-        sx={(theme) => ({
-            my: { xs: 3, sm: 6 },
-            mx: "auto",
-            width: "100%",
-            maxWidth: 440,
-            p: 2.5,
-            gap: 2,
-            borderRadius: "18px",
-            border: "1px solid",
-            borderColor: "stroke.faint",
-            backgroundColor: "#fff",
-            ...theme.applyStyles("dark", { backgroundColor: "#212121" }),
-        })}
-    >
-        <Stack direction="row" sx={{ gap: 1.5, alignItems: "flex-start" }}>
-            <Box
-                aria-hidden
-                sx={(theme) => ({
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    width: 44,
-                    height: 44,
-                    flexShrink: 0,
-                    borderRadius: "13px",
-                    color: "accent.main",
-                    backgroundColor: "rgba(150, 16, 214, 0.09)",
-                    ...theme.applyStyles("dark", {
-                        backgroundColor: "rgba(199, 108, 255, 0.16)",
-                    }),
-                })}
-            >
-                <HugeiconsIcon icon={icon} size={22} strokeWidth={1.7} />
-            </Box>
-            <Stack sx={{ gap: 0.5, minWidth: 0 }}>
-                <Stack direction="row" sx={{ gap: 0.5, alignItems: "center" }}>
-                    <Typography sx={{ fontSize: 16, fontWeight: 700 }}>
-                        {title}
-                    </Typography>
-                    <InfoHint text={hint} />
-                </Stack>
-                <Typography
-                    sx={{
-                        fontSize: 13,
-                        fontWeight: 500,
-                        lineHeight: "20px",
-                        color: "text.muted",
-                        textWrap: "pretty",
-                    }}
-                >
-                    {body}
-                </Typography>
-            </Stack>
-        </Stack>
-
-        {warning && (
-            <Typography
-                sx={{
-                    px: 1.25,
-                    py: 1,
-                    borderRadius: "9px",
-                    fontSize: 12,
-                    fontWeight: 500,
-                    lineHeight: "18px",
-                    color: "#b54708",
-                    backgroundColor: "rgba(247, 144, 9, 0.09)",
-                    textWrap: "pretty",
-                }}
-            >
-                {warning}
-            </Typography>
-        )}
-
-        <TextField
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            label={
-                pinMode ? t("aw_vault_pin_label") : t("aw_vault_password_label")
-            }
-            size="small"
-            fullWidth
-            autoFocus
-            autoComplete={pinMode ? "off" : "current-password"}
-            disabled={busy || (!pinMode && pinFailure == "locked")}
-            error={!!failure || !!pinFailure}
-            helperText={
-                failure
-                    ? failureMessage(failure)
-                    : pinMode && pinFailure
-                      ? pinFailureText(pinFailure, undefined)
-                      : undefined
-            }
-            slotProps={{
-                htmlInput: pinMode
-                    ? {
-                          inputMode: "numeric",
-                          maxLength: pinLength.max,
-                          pattern: "[0-9]*",
-                      }
-                    : {},
-                inputLabel: { shrink: true },
-            }}
-            sx={{
-                "& .MuiFormHelperText-root": {
-                    mx: 0,
-                    mt: 0.5,
-                    fontSize: 11.5,
-                    fontWeight: 500,
-                },
-            }}
-        />
-
-        <FocusVisibleButton
-            color="primary"
-            type="submit"
-            disabled={(!password && !allowEmpty) || busy}
-            sx={primaryButtonSx}
-        >
-            {busy ? submittingLabel : submitLabel}
-        </FocusVisibleButton>
-
-        {altLabel && onAlt && (
-            <Box
-                component="button"
-                type="button"
-                onClick={onAlt}
-                disabled={busy}
-                sx={{
-                    border: "none",
-                    background: "transparent",
-                    font: "inherit",
-                    fontSize: 12.5,
-                    fontWeight: 600,
-                    color: "accent.main",
-                    cursor: "pointer",
-                    p: 0,
-                    textAlign: "center",
-                    "&:focus-visible": {
-                        outline: "2px solid",
-                        outlineColor: "accent.main",
-                        outlineOffset: 2,
-                    },
-                }}
-            >
-                {altLabel}
-            </Box>
-        )}
-
-        {footer && (
-            <Typography
-                role="alert"
-                sx={{
-                    fontSize: 12,
-                    fontWeight: 500,
-                    lineHeight: "18px",
-                    color: "critical.main",
-                    textWrap: "pretty",
-                }}
-            >
-                {footer}
-            </Typography>
-        )}
-    </Stack>
-);
 
 const primaryButtonSx = (theme: Theme) => ({
     minWidth: 0,
@@ -488,3 +49,322 @@ const primaryButtonSx = (theme: Theme) => ({
         outlineOffset: 2,
     },
 });
+
+const cardSx = (theme: Theme) => ({
+    my: { xs: 3, sm: 6 },
+    mx: "auto",
+    width: "100%",
+    maxWidth: 440,
+    p: 2.5,
+    gap: 2,
+    borderRadius: "18px",
+    border: "1px solid",
+    borderColor: "stroke.faint",
+    backgroundColor: "#fff",
+    ...theme.applyStyles("dark", { backgroundColor: "#212121" }),
+});
+
+const iconSx = (theme: Theme) => ({
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    width: 44,
+    height: 44,
+    flexShrink: 0,
+    borderRadius: "13px",
+    color: "accent.main",
+    backgroundColor: "rgba(150, 16, 214, 0.09)",
+    ...theme.applyStyles("dark", {
+        backgroundColor: "rgba(199, 108, 255, 0.16)",
+    }),
+});
+
+const createFailureText = (failure: CreateVaultFailure) => {
+    switch (failure) {
+        case "conflict":
+            return t("aw_vault_create_conflict");
+        case "unreadable":
+            return t("aw_vault_key_unreadable");
+        default:
+            return t("aw_vault_error_network");
+    }
+};
+
+const migrationFailureText = (failure: MigrationFailure) => {
+    switch (failure) {
+        case "invalid":
+            return t("aw_vault_migrate_invalid");
+        case "conflict":
+            return t("aw_vault_migrate_conflict");
+        default:
+            return t("aw_vault_error_network");
+    }
+};
+
+/**
+ * First run: no vault exists yet.
+ *
+ * One button, because there is nothing to fill in. The button shows what it is
+ * doing while it works, and the screen reports a failure in place rather than
+ * navigating away.
+ */
+export const VaultNotInitialized: React.FC<{ onCreated: () => void }> = ({
+    onCreated,
+}) => {
+    const [busy, setBusy] = useState(false);
+    const [failure, setFailure] = useState<CreateVaultFailure>();
+
+    const create = useCallback(async () => {
+        if (busy) return;
+        setBusy(true);
+        setFailure(undefined);
+        try {
+            const result = await createVaultNow();
+            if (!result.ok) {
+                setFailure(result.failure);
+                return;
+            }
+            onCreated();
+        } catch (e) {
+            log.error("Vault creation threw", e);
+            setFailure("network");
+        } finally {
+            setBusy(false);
+        }
+    }, [busy, onCreated]);
+
+    return (
+        <Stack sx={cardSx}>
+            <Stack direction="row" sx={{ gap: 1.5, alignItems: "flex-start" }}>
+                <Box aria-hidden sx={iconSx}>
+                    <HugeiconsIcon
+                        icon={ShieldKeyIcon}
+                        size={22}
+                        strokeWidth={1.7}
+                    />
+                </Box>
+                <Stack sx={{ gap: 0.5, minWidth: 0 }}>
+                    <Stack
+                        direction="row"
+                        sx={{ gap: 0.5, alignItems: "center" }}
+                    >
+                        <Typography sx={{ fontSize: 16, fontWeight: 700 }}>
+                            {t("aw_vault_init_title")}
+                        </Typography>
+                        <InfoHint text={t("aw_vault_init_hint")} />
+                    </Stack>
+                    <Typography
+                        sx={{
+                            fontSize: 13,
+                            fontWeight: 500,
+                            lineHeight: "20px",
+                            color: "text.muted",
+                            textWrap: "pretty",
+                        }}
+                    >
+                        {t("aw_vault_init_body")}
+                    </Typography>
+                </Stack>
+            </Stack>
+
+            <FocusVisibleButton
+                color="primary"
+                onClick={() => void create()}
+                disabled={busy}
+                startIcon={
+                    <Box component="span" sx={{ display: "flex" }}>
+                        <HugeiconsIcon
+                            icon={Add01Icon}
+                            size={16}
+                            strokeWidth={2.4}
+                        />
+                    </Box>
+                }
+                sx={primaryButtonSx}
+            >
+                {busy
+                    ? t("aw_vault_init_submitting")
+                    : t("aw_vault_init_submit")}
+            </FocusVisibleButton>
+
+            {failure && (
+                <Typography
+                    role="alert"
+                    sx={{
+                        fontSize: 12,
+                        fontWeight: 500,
+                        lineHeight: "18px",
+                        color: "critical.main",
+                        textWrap: "pretty",
+                    }}
+                >
+                    {createFailureText(failure)}
+                </Typography>
+            )}
+        </Stack>
+    );
+};
+
+/**
+ * The one-time migration prompt.
+ *
+ * It says what it is asking for and why, because this is the last time anyone
+ * types a vault password: the vault was created under one, and its key cannot
+ * be opened without it. A wrong password reports itself and leaves the vault
+ * exactly as it was, so the user can try again; the stored old wrap is only
+ * replaced after the new one is filed.
+ */
+export const VaultMigration: React.FC<{ onMigrated: () => void }> = ({
+    onMigrated,
+}) => {
+    const [password, setPassword] = useState("");
+    const [busy, setBusy] = useState(false);
+    const [failure, setFailure] = useState<MigrationFailure>();
+
+    const submit = useCallback(async () => {
+        if (!password || busy) return;
+        setBusy(true);
+        setFailure(undefined);
+        try {
+            const result = await migrateVault(password);
+            // Whatever happened, the field stops holding the value: it is the
+            // last time it is ever needed.
+            setPassword("");
+            if (!result.ok) {
+                setFailure(result.failure);
+                return;
+            }
+            onMigrated();
+        } catch (e) {
+            log.error("Vault migration threw", e);
+            setPassword("");
+            setFailure("network");
+        } finally {
+            setBusy(false);
+        }
+    }, [busy, onMigrated, password]);
+
+    return (
+        <Stack
+            component="form"
+            onSubmit={(e) => {
+                e.preventDefault();
+                void submit();
+            }}
+            sx={cardSx}
+        >
+            <Stack direction="row" sx={{ gap: 1.5, alignItems: "flex-start" }}>
+                <Box aria-hidden sx={iconSx}>
+                    <HugeiconsIcon
+                        icon={LockPasswordIcon}
+                        size={22}
+                        strokeWidth={1.7}
+                    />
+                </Box>
+                <Stack sx={{ gap: 0.5, minWidth: 0 }}>
+                    <Stack
+                        direction="row"
+                        sx={{ gap: 0.5, alignItems: "center" }}
+                    >
+                        <Typography sx={{ fontSize: 16, fontWeight: 700 }}>
+                            {t("aw_vault_migrate_title")}
+                        </Typography>
+                        <InfoHint text={t("aw_vault_migrate_hint")} />
+                    </Stack>
+                    <Typography
+                        sx={{
+                            fontSize: 13,
+                            fontWeight: 500,
+                            lineHeight: "20px",
+                            color: "text.muted",
+                            textWrap: "pretty",
+                        }}
+                    >
+                        {t("aw_vault_migrate_body")}
+                    </Typography>
+                </Stack>
+            </Stack>
+
+            <TextField
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                label={t("aw_vault_migrate_label")}
+                size="small"
+                fullWidth
+                autoFocus
+                autoComplete="current-password"
+                disabled={busy}
+                error={!!failure}
+                helperText={
+                    failure ? migrationFailureText(failure) : undefined
+                }
+                slotProps={{ inputLabel: { shrink: true } }}
+                sx={{
+                    "& .MuiFormHelperText-root": {
+                        mx: 0,
+                        mt: 0.5,
+                        fontSize: 11.5,
+                        fontWeight: 500,
+                    },
+                }}
+            />
+
+            <FocusVisibleButton
+                color="primary"
+                type="submit"
+                disabled={!password || busy}
+                sx={primaryButtonSx}
+            >
+                {busy
+                    ? t("aw_vault_migrate_submitting")
+                    : t("aw_vault_migrate_submit")}
+            </FocusVisibleButton>
+        </Stack>
+    );
+};
+
+/**
+ * The key record exists but this deployment cannot open it.
+ *
+ * That happens when `SESSION_SECRET` was rotated and the old value was not kept
+ * as `SESSION_SECRET_PREVIOUS`, or when the record was damaged. Nothing the
+ * user can type fixes it, so the screen says what happened and stops instead of
+ * offering a password field that would fail forever.
+ */
+export const VaultUnreadable: React.FC = () => (
+    <Stack sx={cardSx}>
+        <Stack direction="row" sx={{ gap: 1.5, alignItems: "flex-start" }}>
+            <Box
+                aria-hidden
+                sx={(theme) => ({
+                    ...iconSx(theme),
+                    color: "critical.main",
+                    backgroundColor: "rgba(220, 38, 38, 0.09)",
+                })}
+            >
+                <HugeiconsIcon
+                    icon={ShieldKeyIcon}
+                    size={22}
+                    strokeWidth={1.7}
+                />
+            </Box>
+            <Stack sx={{ gap: 0.5, minWidth: 0 }}>
+                <Typography sx={{ fontSize: 16, fontWeight: 700 }}>
+                    {t("aw_vault_unreadable_title")}
+                </Typography>
+                <Typography
+                    sx={{
+                        fontSize: 13,
+                        fontWeight: 500,
+                        lineHeight: "20px",
+                        color: "text.muted",
+                        textWrap: "pretty",
+                    }}
+                >
+                    {t("aw_vault_unreadable_body")}
+                </Typography>
+            </Stack>
+        </Stack>
+    </Stack>
+);

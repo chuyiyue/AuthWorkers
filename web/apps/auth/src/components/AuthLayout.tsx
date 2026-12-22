@@ -225,17 +225,15 @@ const ExtensionLock = () => {
 /**
  * The toolbar overflow is this app's menu, not an Ente account menu: codes come
  * from a bound data source, so there is no Ente identity to show or manage
- * here. The destinations are the flat ones — data sources, export, about and
- * signing out — with no settings hub in between.
+ * here. It keeps the fewest entries — the code list, settings and signing out —
+ * and everything else lives in settings, which is what Roye asked for at 09:13.
  */
 const ToolbarMenu: React.FC = () => {
     const router = useRouter();
 
     return (
         <AppMenu
-            onDataSources={() => void router.push("/data-sources")}
-            onExport={() => void router.push("/export")}
-            onAbout={() => void router.push("/about")}
+            onSettings={() => void router.push("/settings")}
             onLogout={() => void router.push("/logout")}
         />
     );

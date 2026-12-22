@@ -6,17 +6,13 @@ import {
 import type { VaultEntry } from "@/services/auth-workers/vault/types";
 import {
     advanceHotpCounter,
-    applyLockPolicy,
     deleteVaultEntry,
     getUiSettings,
     getVaultStatusIfAvailable,
     isUnlocked,
     lock,
-    lockForReason,
-    pinAvailableNow,
     prepareVault,
     updateVaultEntry,
-    whyLocked,
     type VaultEntryInput,
     type VaultStatus,
 } from "@/services/auth-workers/vault/ui-session";
@@ -26,7 +22,6 @@ import {
     getEntries,
     getProviders,
     getTrashedEntries,
-    hasPendingPassword,
     purgeEntry,
     restoreEntry,
     setSyncTargets,
@@ -35,11 +30,7 @@ import {
 import { groupEntriesForDisplay } from "./entry-grouping";
 import {
     Add01Icon,
-    ArrowLeft01Icon,
-    Delete02Icon,
-    Refresh03Icon,
     Search01Icon,
-    ShieldKeyIcon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -68,21 +59,40 @@ import { VaultCodeCard } from "./VaultCodeCard";
 import { VaultEmptyState } from "./VaultEmptyState";
 import { VaultEntryForm, type VaultFormSubmission } from "./VaultEntryForm";
 import { VaultSyncControls } from "./VaultSyncControls";
-import { VaultLocked, VaultNotInitialized } from "./VaultUnlock";
+import {
+    VaultMigration,
+    VaultNotInitialized,
+    VaultUnreadable,
+} from "./VaultUnlock";
 
-type View = "loading" | "uninitialized" | "locked" | "list";
+/**
+ * What the screen is showing.
+ *
+ * `migration` and `unreadable` are the only two states that exist because of
+ * something outside this tab: a vault created before the vault password was
+ * removed, and a key record this deployment's secret no longer opens. There is
+ * no `locked`: the sign-in is the lock.
+ */
+type View = "loading" | "uninitialized" | "migration" | "unreadable" | "list";
 
 const VaultPage: React.FC = () => {
     const router = useRouter();
     const { logout } = useAdminLogout();
     const [view, setView] = useState<View>("loading");
     const [, setStatus] = useState<VaultStatus | undefined>();
-    const [unlockFailed, setUnlockFailed] = useState(false);
-    const [pinAvailable, setPinAvailable] = useState(false);
-    const [masterOnly, setMasterOnly] = useState(false);
     const [entries, setEntries] = useState<VaultEntry[]>([]);
     const [loadError, setLoadError] = useState(false);
+    // Which of the vault's three sections is showing. It used to be a menu in
+    // the header; that menu's entries are rows in settings now, and they arrive
+    // here as `?panel=`. Switching sections is also a history replace, so the
+    // back control never walks through them.
     const [section, setSection] = useState<"codes" | "trash" | "sync">("codes");
+    useEffect(() => {
+        if (!router.isReady) return;
+        const panel = String(router.query.panel ?? "");
+        if (panel === "trash" || panel === "sync") setSection(panel);
+        else if (router.query.panel !== undefined) setSection("codes");
+    }, [router.isReady, router.query.panel]);
     const [query, setQuery] = useState("");
     const [sourceFilter, setSourceFilter] = useState("all");
     const [selectedTag, setSelectedTag] = useState<string>();
@@ -112,31 +122,33 @@ const VaultPage: React.FC = () => {
         }
     }, []);
 
-    // First paint: status, then either unlock with the handed-over password or
-    // show the prompt.
+    // First paint: one call decides. The session is already proved by the time
+    // this screen renders, so the only questions are whether a vault exists and
+    // whether it still needs its old password once.
     useEffect(() => {
         let cancelled = false;
         const run = async () => {
             try {
                 const prepared = await prepareVault();
                 if (cancelled) return;
-                setStatus(prepared.status);
-                setUnlockFailed(prepared.unlockFailed);
-                setPinAvailable(prepared.pinAvailable);
-                setMasterOnly(prepared.masterOnly);
-                if (!prepared.status?.initialized) {
+                setStatus(await getVaultStatusIfAvailable().catch(() => undefined));
+                if (prepared.status === "missing") {
                     setView("uninitialized");
                     return;
                 }
-                setView(
-                    prepared.unlockFailed || !prepared.alreadyUnlocked
-                        ? "locked"
-                        : "list",
-                );
-                if (prepared.alreadyUnlocked) void loadEntries();
+                if (prepared.status === "migration") {
+                    setView("migration");
+                    return;
+                }
+                if (prepared.status === "unreadable") {
+                    setView("unreadable");
+                    return;
+                }
+                setView("list");
+                void loadEntries();
             } catch (e) {
                 log.error("Failed to read vault status", e);
-                if (!cancelled) setView("locked");
+                if (!cancelled) setView("unreadable");
             }
         };
         void run();
@@ -284,25 +296,6 @@ const VaultPage: React.FC = () => {
         }
     }, []);
 
-    // The hidden-tab rule is a page-level event: the session module exposes the
-    // decision so the rule and its storage stay in one place.
-    useEffect(() => {
-        if (!isUnlocked()) return;
-        const onVisibility = () => {
-            if (document.visibilityState != "hidden") return;
-            void applyLockPolicy().then(async () => {
-                if (isUnlocked()) return;
-                setMasterOnly(whyLocked() == "manual");
-                setPinAvailable(await pinAvailableNow());
-                setMasterOnly(whyLocked() == "manual");
-                setView("locked");
-            });
-        };
-        document.addEventListener("visibilitychange", onVisibility);
-        return () =>
-            document.removeEventListener("visibilitychange", onVisibility);
-    }, [view]);
-
     useEffect(() => {
         if (!banner) return;
         const timeout = setTimeout(() => setBanner(undefined), 3000);
@@ -388,19 +381,11 @@ const VaultPage: React.FC = () => {
                 })}
             >
                 <VaultToolbar
-                    section={section}
-                    onSection={setSection}
                     onAdd={() => {
                         setSection("codes");
                         setForm({ mode: "add" });
                     }}
                     onSettings={() => void router.push("/settings")}
-                    onLock={() => {
-                        void lockForReason("manual");
-                        setMasterOnly(true);
-                        setPinAvailable(false);
-                        setView("locked");
-                    }}
                     onLogout={() => {
                         lock();
                         void logout();
@@ -424,21 +409,16 @@ const VaultPage: React.FC = () => {
                     {view == "loading" ? (
                         <VaultLoading />
                     ) : view == "uninitialized" ? (
-                        <VaultNotInitialized
-                            adminPasswordAvailable={hasPendingPassword()}
-                            onCreated={() => void onCreated()}
-                        />
-                    ) : view == "locked" ? (
-                        <VaultLocked
-                            warnVaultPasswordDiffers={unlockFailed}
-                            pinAvailable={pinAvailable}
-                            masterOnly={masterOnly}
-                            onUnlocked={() => {
-                                setUnlockFailed(false);
+                        <VaultNotInitialized onCreated={() => void onCreated()} />
+                    ) : view == "migration" ? (
+                        <VaultMigration
+                            onMigrated={() => {
                                 setView("list");
-                                void loadEntries();
+                                void onCreated();
                             }}
                         />
+                    ) : view == "unreadable" ? (
+                        <VaultUnreadable />
                     ) : form.mode != "closed" ? (
                         <VaultEntryForm
                             mode={form.mode}
@@ -633,12 +613,9 @@ const conflictMessage = (e: unknown, t: typeof import("i18next").t) => {
 
 const VaultToolbar: React.FC<{
     onAdd: () => void;
-    section: "codes" | "trash" | "sync";
-    onSection: (section: "codes" | "trash" | "sync") => void;
     onSettings: () => void;
-    onLock: () => void;
     onLogout: () => void;
-}> = ({ onAdd, section, onSection, onSettings, onLock, onLogout }) => {
+}> = ({ onAdd, onSettings, onLogout }) => {
     const [adding, setAdding] = useState(false);
     return (
         <Stack
@@ -711,13 +688,7 @@ const VaultToolbar: React.FC<{
                     {t("aw_vault_add_short")}
                 </Box>
             </FocusVisibleButton>
-            <VaultSectionMenu
-                section={section}
-                onSection={onSection}
-                onSettings={onSettings}
-                onLock={onLock}
-                onLogout={onLogout}
-            />
+            <AppMenu onSettings={onSettings} onLogout={onLogout} />
         </Stack>
     );
 };
@@ -728,60 +699,6 @@ const VaultLoading: React.FC = () => (
             {t("aw_vault_loading")}
         </Typography>
     </Stack>
-);
-
-/**
- * The vault's own sections and the app-wide entries, in one menu under the
- * header.
- *
- * The previous build had a row of tabs here *and* a settings menu next to it,
- * which is the "duplicated, mismatched" pair Roye flagged. The list is the only
- * screen with content; the trash and the sync controls are both rare, so they
- * ride in the same menu as data sources, export, about and sign-out instead of
- * occupying a second toolbar.
- */
-const VaultSectionMenu: React.FC<{
-    section: "codes" | "trash" | "sync";
-    onSection: (section: "codes" | "trash" | "sync") => void;
-    onSettings: () => void;
-    onLock: () => void;
-    onLogout: () => void;
-}> = ({ section, onSection, onSettings, onLock, onLogout }) => (
-    <AppMenu
-        onDataSources={onSettings}
-        onExport={onSettings}
-        onAbout={onSettings}
-        onLock={onLock}
-        onLogout={onLogout}
-        extra={[
-            // Selecting the active section returns to the list, so the menu is
-            // a switch and not a trap.
-            {
-                label: t("aw_vault_codes_tab"),
-                icon: ShieldKeyIcon,
-                onSelect: () => onSection("codes"),
-            },
-            ...(section === "codes"
-                ? []
-                : ([
-                      {
-                          label: t("aw_vault_back_to_list"),
-                          icon: ArrowLeft01Icon,
-                          onSelect: () => onSection("codes"),
-                      },
-                  ] as const)),
-            {
-                label: t("aw_vault_trash"),
-                icon: Delete02Icon,
-                onSelect: () => onSection("trash"),
-            },
-            {
-                label: t("aw_vault_sync_now"),
-                icon: Refresh03Icon,
-                onSelect: () => onSection("sync"),
-            },
-        ]}
-    />
 );
 
 /** Trash: the entries the user deleted, with restore and purge next to each. */

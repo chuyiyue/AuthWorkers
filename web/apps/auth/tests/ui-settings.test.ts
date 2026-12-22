@@ -10,15 +10,14 @@ import {
     getSettings,
     lock,
     saveSettings,
-    setPendingPassword,
     unlock,
 } from "../src/services/auth-workers/vault/vault-session";
 
 /**
- * The unlock installs the idle-lock watcher, which touches `window` and
- * `document`; this suite only exercises the settings round-trip, so the two are
- * stubbed per test rather than mounted. `afterEach` unstubs everything, so the
- * stub has to be reinstalled for each test.
+ * Opening the vault reads the session, which touches `window` and `document`;
+ * this suite only exercises the settings round-trip, so the two are stubbed per
+ * test rather than mounted. `afterEach` unstubs everything, so the stub has to
+ * be reinstalled for each test.
  */
 beforeEach(() => {
     vi.stubGlobal("window", {
@@ -28,9 +27,10 @@ beforeEach(() => {
     vi.stubGlobal("document", { visibilityState: "visible" });
 });
 
-const password = "synthetic settings password";
 const key = new Uint8Array(32);
 const vaultId = crypto.randomUUID();
+/** What `GET /vault/key` hands over; the settings suite never uses the bytes. */
+const handed = { vaultId, key: btoa(String.fromCharCode(...key)) };
 
 afterEach(() => {
     lock();
@@ -72,7 +72,8 @@ test("normalizes what it reads, dropping fields this build does not know", () =>
 
 /** One fake account: settings route plus a vault that unlocks against it. */
 async function fakeAccount() {
-    const envelope = await createVaultEnvelope(password);
+    const envelope = await createVaultEnvelope(key);
+    const handover = { ...handed, vaultId: envelope.vaultId };
     let stored: { box: CipherBox | null; revision: number } = {
         box: null,
         revision: 0,
@@ -84,6 +85,8 @@ async function fakeAccount() {
     vi.stubGlobal(
         "fetch",
         vi.fn<typeof globalThis.fetch>((url, init) => {
+            if (url === "api/v1/vault/key")
+                return respond({ ...handover });
             if (url === "api/v1/vault" && init?.method === "GET")
                 return respond({
                     envelope,
@@ -122,7 +125,6 @@ async function fakeAccount() {
     );
     return {
         async open() {
-            setPendingPassword(password);
             await unlock();
         },
         stored: () => stored,

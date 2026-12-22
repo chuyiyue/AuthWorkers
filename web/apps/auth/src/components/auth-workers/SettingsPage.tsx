@@ -1,5 +1,14 @@
 import { appBrandName, appVersion } from "./brand";
-import { ArrowRight01Icon, Settings01Icon } from "@hugeicons/core-free-icons";
+import {
+    ArrowRight01Icon,
+    DatabaseIcon,
+    Delete02Icon,
+    FileDownloadIcon,
+    InformationCircleIcon,
+    Refresh03Icon,
+    Settings01Icon,
+    ShieldKeyIcon,
+} from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Stack, Typography } from "@mui/material";
 import { FocusVisibleButton } from "ente-base/components/mui/FocusVisibleButton";
@@ -11,24 +20,26 @@ import { backTargetFor } from "./navigation";
 import { AuthWorkersCard, InfoHint, SettingsRow } from "./primitives";
 import { useAdminSession } from "./session";
 import { SettingsShell } from "./SettingsShell";
-import {
-    LockPolicySettings,
-    VaultPasswordSettings,
-    VaultPinSettings,
-} from "./VaultSecuritySettings";
 
 /**
- * Settings, after the flattening.
+ * Settings, now the app's only hub.
  *
- * What used to be here — data sources, export and backup, about, sign out — is
- * now in the header menu on every screen, because making the user open a page
- * to reach entries that were already one click away is the nesting Roye
- * flagged. Nothing is repeated here, and sign-out appears exactly once in the
- * app: in that menu.
+ * Roye 09:13 moved everything here: 「右上角菜单布局优化，功能折叠进设置页…设置页内
+ * 扁平列表不套娃」. So this page is one flat list — data sources, export and
+ * backup, about, the guide — each a row that leaves for its screen, with no
+ * sections nested inside sections. The header menu keeps only what a menu is
+ * for: the code list, this page, and signing out.
  *
- * `/settings` stays as a URL because it is linked and bookmarked, and because
- * the few things that are genuinely preferences rather than destinations need a
- * home: the product line (name and version) and the first-run guide.
+ * The vault's own sections are rows here too. They used to sit in the header
+ * menu of the vault screen, which made the menu a second list of destinations
+ * and left the settings list incomplete; Roye asked for the menu to keep only
+ * settings and sign-out, so the sections arrive as `?panel=` on the vault
+ * screen and nothing is offered twice.
+ *
+ * What is *not* here any more is the vault's security section. The vault
+ * password, the PIN and the lock timing went with the vault password itself
+ * (09:11), so there is nothing left to configure: signing in opens the vault,
+ * signing out closes it.
  */
 const SettingsPage: React.FC = () => {
     const router = useRouter();
@@ -36,16 +47,58 @@ const SettingsPage: React.FC = () => {
 
     if (state.status != "signed-in") return <></>;
 
+    const destinations: {
+        href: string;
+        icon: typeof ShieldKeyIcon;
+        title: string;
+        body: string;
+        hint?: string;
+    }[] = [
+        {
+            href: "/vault",
+            icon: ShieldKeyIcon,
+            title: t("aw_vault_codes_tab"),
+            body: t("aw_settings_vault_body"),
+            hint: t("aw_settings_vault_hint"),
+        },
+        {
+            href: "/vault?panel=trash",
+            icon: Delete02Icon,
+            title: t("aw_vault_trash"),
+            body: t("aw_settings_trash_body"),
+        },
+        {
+            href: "/vault?panel=sync",
+            icon: Refresh03Icon,
+            title: t("aw_vault_sync_now"),
+            body: t("aw_settings_sync_body"),
+        },
+        {
+            href: "/data-sources",
+            icon: DatabaseIcon,
+            title: t("aw_datasource_title"),
+            body: t("aw_settings_datasources_body"),
+        },
+        {
+            href: "/export",
+            icon: FileDownloadIcon,
+            title: t("aw_export_title"),
+            body: t("aw_settings_export_body"),
+            hint: t("aw_settings_export_hint"),
+        },
+        {
+            href: "/about",
+            icon: InformationCircleIcon,
+            title: t("aw_about_title"),
+            body: t("aw_settings_about_body"),
+        },
+    ];
+
     return (
         <SettingsShell
             title={t("settings")}
             backTo={backTargetFor("/settings")}
         >
-            {/* The vault's own settings sit first: they are what a signed-in
-                user looks for on this screen. */}
-            <LockPolicySettings />
-            <VaultPinSettings />
-            <VaultPasswordSettings />
             <AuthWorkersCard sx={{ p: 0, overflow: "hidden" }}>
                 <Stack
                     direction="row"
@@ -80,6 +133,109 @@ const SettingsPage: React.FC = () => {
                         </Typography>
                     </Stack>
                 </Stack>
+            </AuthWorkersCard>
+
+            {/* One card, one row per destination: the flat list, in the order a
+                reader needs it. Every row is a plain button, so keyboard users
+                get the same single stop per row as a pointer does. */}
+            <AuthWorkersCard sx={{ p: 0, overflow: "hidden" }}>
+                {destinations.map((destination, index) => (
+                    <Stack
+                        key={destination.href}
+                        sx={(theme) => ({
+                            ...(index > 0 && {
+                                borderTop: "1px solid",
+                                borderColor: "stroke.faint",
+                            }),
+                            ...theme.applyStyles("dark", {
+                                borderColor: "stroke.faint",
+                            }),
+                        })}
+                    >
+                        <FocusVisibleButton
+                            color="secondary"
+                            onClick={() => void router.push(destination.href)}
+                            aria-label={destination.title}
+                            sx={(theme) => ({
+                                ...rowSx,
+                                "&:hover": {
+                                    backgroundColor: "rgba(0, 0, 0, 0.03)",
+                                },
+                                "&:active": {
+                                    backgroundColor: "rgba(0, 0, 0, 0.06)",
+                                },
+                                "&.Mui-focusVisible": {
+                                    outline: "2px solid",
+                                    outlineColor: "accent.main",
+                                    outlineOffset: -2,
+                                },
+                                ...theme.applyStyles("dark", {
+                                    "&:hover": {
+                                        backgroundColor:
+                                            "rgba(255, 255, 255, 0.05)",
+                                    },
+                                    "&:active": {
+                                        backgroundColor:
+                                            "rgba(255, 255, 255, 0.09)",
+                                    },
+                                }),
+                            })}
+                        >
+                            <Stack
+                                sx={{
+                                    display: "flex",
+                                    color: "text.muted",
+                                    flexShrink: 0,
+                                }}
+                            >
+                                <HugeiconsIcon
+                                    icon={destination.icon}
+                                    size={19}
+                                    strokeWidth={1.8}
+                                />
+                            </Stack>
+                            <Stack sx={{ flex: 1, minWidth: 0, gap: 0.25 }}>
+                                <Stack
+                                    direction="row"
+                                    sx={{ gap: 0.5, alignItems: "center" }}
+                                >
+                                    <Typography
+                                        sx={{ fontSize: 14, fontWeight: 600 }}
+                                    >
+                                        {destination.title}
+                                    </Typography>
+                                    {destination.hint && (
+                                        <InfoHint text={destination.hint} />
+                                    )}
+                                </Stack>
+                                <Typography
+                                    sx={{
+                                        fontSize: 12,
+                                        fontWeight: 500,
+                                        lineHeight: "18px",
+                                        color: "text.muted",
+                                        textWrap: "pretty",
+                                    }}
+                                >
+                                    {destination.body}
+                                </Typography>
+                            </Stack>
+                            <Stack
+                                sx={{
+                                    display: "flex",
+                                    color: "text.faint",
+                                    flexShrink: 0,
+                                }}
+                            >
+                                <HugeiconsIcon
+                                    icon={ArrowRight01Icon}
+                                    size={16}
+                                    strokeWidth={2}
+                                />
+                            </Stack>
+                        </FocusVisibleButton>
+                    </Stack>
+                ))}
             </AuthWorkersCard>
 
             <AuthWorkersCard>
@@ -125,7 +281,23 @@ const SettingsPage: React.FC = () => {
     );
 };
 
-export default SettingsPage;
+const rowSx = (theme: import("@mui/material").Theme) => ({
+    minWidth: 0,
+    width: "100%",
+    justifyContent: "flex-start",
+    alignItems: "center",
+    gap: 1.5,
+    px: 2,
+    py: 1.5,
+    borderRadius: 0,
+    textAlign: "left",
+    textTransform: "none",
+    fontSize: 14,
+    fontWeight: 600,
+    color: "text.base",
+    backgroundColor: "transparent",
+    ...theme.applyStyles("dark", { color: "text.base" }),
+});
 
 const secondaryButtonSx = (theme: import("@mui/material").Theme) => ({
     minWidth: 0,
@@ -149,3 +321,5 @@ const secondaryButtonSx = (theme: import("@mui/material").Theme) => ({
         "&:hover": { backgroundColor: "#2b2b2b" },
     }),
 });
+
+export default SettingsPage;

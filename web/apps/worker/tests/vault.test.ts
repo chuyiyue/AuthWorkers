@@ -23,6 +23,19 @@ const envelope = {
     },
 };
 const box = { ciphertext: b64(30), nonce: b64(24) };
+/** The master key a new vault files under the account sign-in. */
+const masterKey = b64(32);
+/**
+ * The creation body: the key and the envelope that wraps it. The envelope here
+ * is a fixture — the Worker never opens it, it only checks its shape — so one
+ * random-password wrap per vault is all a test needs.
+ */
+const createBody = () => ({
+    key: masterKey,
+    vaultId: envelope.vaultId,
+    envelope,
+    wrap: { ciphertext: b64(48), nonce: b64(24) },
+});
 
 function fixture() {
     const store = new Map<string, string>();
@@ -107,8 +120,16 @@ test("initializes, creates, batches, updates and deletes with a consistent index
         status: 404,
         body: { error: { code: "VAULT_NOT_INITIALIZED" } },
     });
-    expect((await send("/init", "POST", { envelope })).status).toBe(201);
-    expect((await send("/init", "POST", { envelope })).status).toBe(409);
+    expect((await send("/key", "POST", createBody())).status).toBe(201);
+    // Creating twice is refused: the vault exists and its key is filed.
+    expect(
+        await send("/key", "POST", createBody()),
+    ).toMatchObject({ status: 409, body: { error: { code: "VAULT_ALREADY_MIGRATED" } } });
+    // And the key comes back to the signed-in tab.
+    expect(await send("/key")).toMatchObject({
+        status: 200,
+        body: { data: { vaultId: envelope.vaultId, key: masterKey } },
+    });
     expect((await send("/entries", "POST", { id, ...box })).status).toBe(201);
     expect((await send("/entries", "POST", { id, ...box })).status).toBe(409);
     expect(
@@ -163,23 +184,25 @@ test("requires a session and same origin, rejects plaintext and malformed or ove
     expect(
         (
             await send(
-                "/init",
+                "/key",
                 "POST",
-                { envelope },
+                createBody(),
                 { Origin: "https://elsewhere.test" },
             )
         ).status,
     ).toBe(403);
     expect(
         (
-            await send("/init", "POST", {
+            await send("/key", "POST", {
+                ...createBody(),
                 envelope: { ...envelope, secret: "fixture" },
             })
         ).status,
     ).toBe(400);
     expect(
         (
-            await send("/init", "POST", {
+            await send("/key", "POST", {
+                ...createBody(),
                 envelope: {
                     ...envelope,
                     kdf: { ...envelope.kdf, opsLimit: 100 },
@@ -187,7 +210,7 @@ test("requires a session and same origin, rejects plaintext and malformed or ove
             })
         ).status,
     ).toBe(400);
-    expect((await send("/init", "POST", { envelope })).status).toBe(201);
+    expect((await send("/key", "POST", createBody())).status).toBe(201);
     expect(
         (
             await send("/entries", "POST", {
@@ -230,7 +253,7 @@ test("requires a session and same origin, rejects plaintext and malformed or ove
 test("rolls back a failed create or update when the backing KV accepts recovery", async () => {
     const { send, store, failIndexWrite } = fixture();
     const id = crypto.randomUUID();
-    await send("/init", "POST", { envelope });
+    await send("/key", "POST", createBody());
     failIndexWrite();
     expect((await send("/entries", "POST", { id, ...box })).status).toBe(503);
     expect(store.has(`vault:entry:${id}`)).toBe(false);
@@ -249,7 +272,7 @@ test("patches vault labels independently and returns them from both reads", asyn
     const { send, store } = fixture();
     const patch = { displayName: "Synthetic vault", note: "Test metadata" };
     expect((await send("/meta", "PATCH", patch)).status).toBe(404);
-    await send("/init", "POST", { envelope });
+    await send("/key", "POST", createBody());
     const originalMeta = JSON.parse(store.get("vault:meta")!);
     const originalIndex = store.get("vault:index");
     expect(await send("/meta", "PATCH", patch)).toMatchObject({
@@ -276,7 +299,7 @@ test("patches vault labels independently and returns them from both reads", asyn
 
 test("guards metadata PATCH and rejects fields outside the plaintext allowlist", async () => {
     const { send, store } = fixture();
-    await send("/init", "POST", { envelope });
+    await send("/key", "POST", createBody());
     const initialMeta = store.get("vault:meta");
     const patch = { displayName: "Synthetic" };
     expect((await send("/meta", "PATCH", patch, { Cookie: "" })).status).toBe(
@@ -311,7 +334,7 @@ test("guards metadata PATCH and rejects fields outside the plaintext allowlist",
 
 test("stores UI settings as an opaque box and refuses stale writes", async () => {
     const { send, store } = fixture();
-    await send("/init", "POST", { envelope });
+    await send("/key", "POST", createBody());
     expect(await send("/settings")).toMatchObject({
         status: 200,
         body: { data: { box: null, revision: 0 } },
@@ -359,7 +382,7 @@ test("uses independent direct-read indexes and entries for Ente sources", async 
     const a = crypto.randomUUID();
     const b = crypto.randomUUID();
     const id = crypto.randomUUID();
-    await send("/init", "POST", { envelope });
+    await send("/key", "POST", createBody());
     expect((await send(`?sourceId=${a}`)).status).toBe(404);
     for (const source of [a, b]) {
         expect(
@@ -404,7 +427,7 @@ test("Ente sessions are opaque, authorized, source scoped, and removable", async
     const a = crypto.randomUUID();
     const b = crypto.randomUUID();
     const path = (id: string) => `/sources/${id}/session`;
-    await send("/init", "POST", { envelope });
+    await send("/key", "POST", createBody());
     for (const id of [a, b])
         await send("/sources", "PATCH", { id, displayName: "Fixture" });
     expect((await send(path(a), "GET", undefined, { Cookie: "" })).status).toBe(
