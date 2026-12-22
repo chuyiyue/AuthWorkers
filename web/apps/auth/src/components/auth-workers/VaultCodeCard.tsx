@@ -31,6 +31,7 @@ import {
 import { CodeCopy, useCodeCopy } from "./CodeCopy";
 import { DataSourceIcon } from "./DataSourceIdentity";
 import { codeCardRadius, codeLayouts, type CodeLayout } from "./design";
+import { showsSourceMarks } from "./entry-grouping";
 import { IssuerIcon } from "./IssuerIcon";
 import { sourceIconSrc } from "./source-icons";
 import { AppButton, Tags, ToolButton } from "./ui";
@@ -205,7 +206,13 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
         />
     );
 
-    const sourceMarks = (
+    // The card only names its source when the code is a conflict to resolve:
+    // two or more sources hold it, or several stored copies were merged into
+    // this one card. A code with a single source is still reachable through the
+    // toolbar filter and the row's own edit form, so drawing its mark here only
+    // added a purple `e` to every card. Nothing is reserved in its place — the
+    // title row closes up around the issuer name and tags.
+    const sourceMarks = showsSourceMarks(sourceIds, sharedCount) ? (
         <SourceMarks
             sourceIds={sourceIds ?? [entry.sourceId]}
             sharedCount={sharedCount}
@@ -215,7 +222,7 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
                 !sourceIds.includes(entry.sourceId)
             }
         />
-    );
+    ) : null;
 
     if (errorMessage) {
         return (
@@ -349,7 +356,7 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
  *
  * A code held by two sources gets both marks, overlapping slightly and named in
  * the accessible label, so the card says "this is the same code in both places"
- * without a second card. One source keeps the plain mark it always had.
+ * without a second card. This is drawn only for the conflict case above.
  */
 const SourceMarks: React.FC<{
     sourceIds: string[];

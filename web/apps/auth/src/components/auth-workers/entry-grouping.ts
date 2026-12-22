@@ -114,3 +114,18 @@ export function groupEntriesForDisplay(entries: readonly VaultEntry[]): EntryGro
 
 /** Sources a group is visible through, for the parallel icon row. */
 export const groupSourceIds = (group: EntryGroup): string[] => group.sourceIds;
+
+/**
+ * Whether a card draws source marks at all.
+ *
+ * Only a conflict does: the merge above puts one card in front of a code that
+ * two sources both hold, and the marks are what tells those apart. A card with
+ * nothing to tell apart stays clean — its source is still named by the toolbar
+ * filter and by the row's own edit form, so the mark on every card was noise.
+ * Both counts come out of the grouping pass, so which entries merge is
+ * unchanged.
+ */
+export const showsSourceMarks = (
+    sourceIds: readonly string[] | undefined,
+    sharedCount: number,
+): boolean => (sourceIds?.length ?? 0) > 1 || sharedCount > 1;

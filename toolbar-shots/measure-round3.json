@@ -1,0 +1,2622 @@
+[
+  {
+    "name": "vault-nosource-1280-light",
+    "width": 1280,
+    "scheme": "light",
+    "route": "vault-demo",
+    "layout": "grid",
+    "cards": [
+      {
+        "issuer": "GitHub",
+        "hasMarks": true,
+        "markCount": 2,
+        "markSizes": [
+          20,
+          20
+        ],
+        "sharedLabel": true,
+        "marksLabel": "来自 2 个数据源",
+        "gapAfterTitle": 6,
+        "nextItem": "div",
+        "titleClipped": false
+      },
+      {
+        "issuer": "GitHub",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Cycle",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example HOTP",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Steam",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Google",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Cloudflare",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Notion",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Amazon",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "GitLab",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Binance.com",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Dropbox",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Bank",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Host",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Many",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Long",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": true
+      },
+      {
+        "issuer": "Example Gym",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Discord",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      }
+    ],
+    "extra": {
+      "filter": "全部",
+      "menu": "编辑 取消置顶 删除"
+    },
+    "overflow": {
+      "scrollWidth": 1280,
+      "clientWidth": 1280
+    },
+    "errors": []
+  },
+  {
+    "name": "vault-large-nosource-1280-light",
+    "width": 1280,
+    "scheme": "light",
+    "route": "vault-demo?layout=large",
+    "layout": "large",
+    "cards": [
+      {
+        "issuer": "GitHub",
+        "hasMarks": true,
+        "markCount": 2,
+        "markSizes": [
+          20,
+          20
+        ],
+        "sharedLabel": true,
+        "marksLabel": "来自 2 个数据源",
+        "gapAfterTitle": 6,
+        "nextItem": "div",
+        "titleClipped": false
+      },
+      {
+        "issuer": "GitHub",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Cycle",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example HOTP",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Steam",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Google",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Cloudflare",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Notion",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Amazon",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "GitLab",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Binance.com",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Dropbox",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Bank",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Host",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Many",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Long",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": true
+      },
+      {
+        "issuer": "Example Gym",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Discord",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      }
+    ],
+    "extra": null,
+    "overflow": {
+      "scrollWidth": 1280,
+      "clientWidth": 1280
+    },
+    "errors": []
+  },
+  {
+    "name": "vault-edit-nosource-1280-light",
+    "width": 1280,
+    "scheme": "light",
+    "route": "vault-demo",
+    "layout": "grid",
+    "cards": [
+      {
+        "issuer": "GitHub",
+        "hasMarks": true,
+        "markCount": 2,
+        "markSizes": [
+          20,
+          20
+        ],
+        "sharedLabel": true,
+        "marksLabel": "来自 2 个数据源",
+        "gapAfterTitle": 6,
+        "nextItem": "div",
+        "titleClipped": false
+      },
+      {
+        "issuer": "GitHub",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Cycle",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example HOTP",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Steam",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Google",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Cloudflare",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Notion",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Amazon",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "GitLab",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Binance.com",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Dropbox",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Bank",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Host",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Many",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Long",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": true
+      },
+      {
+        "issuer": "Example Gym",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Discord",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      }
+    ],
+    "extra": {
+      "heading": "编辑验证码",
+      "syncLine": "同步给",
+      "namesSource": true
+    },
+    "overflow": {
+      "scrollWidth": 1280,
+      "clientWidth": 1280
+    },
+    "errors": []
+  },
+  {
+    "name": "vault-nosource-1280-dark",
+    "width": 1280,
+    "scheme": "dark",
+    "route": "vault-demo",
+    "layout": "grid",
+    "cards": [
+      {
+        "issuer": "GitHub",
+        "hasMarks": true,
+        "markCount": 2,
+        "markSizes": [
+          20,
+          20
+        ],
+        "sharedLabel": true,
+        "marksLabel": "来自 2 个数据源",
+        "gapAfterTitle": 6,
+        "nextItem": "div",
+        "titleClipped": false
+      },
+      {
+        "issuer": "GitHub",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Cycle",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example HOTP",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Steam",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Google",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Cloudflare",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Notion",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Amazon",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "GitLab",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Binance.com",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Dropbox",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Bank",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Host",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Many",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Long",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": true
+      },
+      {
+        "issuer": "Example Gym",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Discord",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      }
+    ],
+    "extra": {
+      "filter": "全部",
+      "menu": "编辑 取消置顶 删除"
+    },
+    "overflow": {
+      "scrollWidth": 1280,
+      "clientWidth": 1280
+    },
+    "errors": []
+  },
+  {
+    "name": "vault-large-nosource-1280-dark",
+    "width": 1280,
+    "scheme": "dark",
+    "route": "vault-demo?layout=large",
+    "layout": "large",
+    "cards": [
+      {
+        "issuer": "GitHub",
+        "hasMarks": true,
+        "markCount": 2,
+        "markSizes": [
+          20,
+          20
+        ],
+        "sharedLabel": true,
+        "marksLabel": "来自 2 个数据源",
+        "gapAfterTitle": 6,
+        "nextItem": "div",
+        "titleClipped": false
+      },
+      {
+        "issuer": "GitHub",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Cycle",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example HOTP",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Steam",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Google",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Cloudflare",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Notion",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Amazon",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "GitLab",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Binance.com",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Dropbox",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Bank",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Host",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Many",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Long",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": true
+      },
+      {
+        "issuer": "Example Gym",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Discord",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      }
+    ],
+    "extra": null,
+    "overflow": {
+      "scrollWidth": 1280,
+      "clientWidth": 1280
+    },
+    "errors": []
+  },
+  {
+    "name": "vault-edit-nosource-1280-dark",
+    "width": 1280,
+    "scheme": "dark",
+    "route": "vault-demo",
+    "layout": "grid",
+    "cards": [
+      {
+        "issuer": "GitHub",
+        "hasMarks": true,
+        "markCount": 2,
+        "markSizes": [
+          20,
+          20
+        ],
+        "sharedLabel": true,
+        "marksLabel": "来自 2 个数据源",
+        "gapAfterTitle": 6,
+        "nextItem": "div",
+        "titleClipped": false
+      },
+      {
+        "issuer": "GitHub",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Cycle",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example HOTP",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Steam",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Google",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Cloudflare",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Notion",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Amazon",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "GitLab",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Binance.com",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Dropbox",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Bank",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Host",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Many",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Long",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": true
+      },
+      {
+        "issuer": "Example Gym",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Discord",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      }
+    ],
+    "extra": {
+      "heading": "编辑验证码",
+      "syncLine": "同步给",
+      "namesSource": true
+    },
+    "overflow": {
+      "scrollWidth": 1280,
+      "clientWidth": 1280
+    },
+    "errors": []
+  },
+  {
+    "name": "vault-nosource-390-light",
+    "width": 390,
+    "scheme": "light",
+    "route": "vault-demo",
+    "layout": "grid",
+    "cards": [
+      {
+        "issuer": "GitHub",
+        "hasMarks": true,
+        "markCount": 2,
+        "markSizes": [
+          20,
+          20
+        ],
+        "sharedLabel": true,
+        "marksLabel": "来自 2 个数据源",
+        "gapAfterTitle": 6,
+        "nextItem": "div",
+        "titleClipped": false
+      },
+      {
+        "issuer": "GitHub",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Cycle",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example HOTP",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Steam",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Google",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Cloudflare",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Notion",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Amazon",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "GitLab",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Binance.com",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Dropbox",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Bank",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Host",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Many",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Long",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": true
+      },
+      {
+        "issuer": "Example Gym",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Discord",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      }
+    ],
+    "extra": {
+      "filter": "全部",
+      "menu": "编辑 取消置顶 删除"
+    },
+    "overflow": {
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    "errors": []
+  },
+  {
+    "name": "vault-large-nosource-390-light",
+    "width": 390,
+    "scheme": "light",
+    "route": "vault-demo?layout=large",
+    "layout": "large",
+    "cards": [
+      {
+        "issuer": "GitHub",
+        "hasMarks": true,
+        "markCount": 2,
+        "markSizes": [
+          20,
+          20
+        ],
+        "sharedLabel": true,
+        "marksLabel": "来自 2 个数据源",
+        "gapAfterTitle": 6,
+        "nextItem": "div",
+        "titleClipped": false
+      },
+      {
+        "issuer": "GitHub",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Cycle",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example HOTP",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Steam",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Google",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Cloudflare",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Notion",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Amazon",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "GitLab",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Binance.com",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Dropbox",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Bank",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Host",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Many",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Long",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": true
+      },
+      {
+        "issuer": "Example Gym",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Discord",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      }
+    ],
+    "extra": null,
+    "overflow": {
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    "errors": []
+  },
+  {
+    "name": "vault-edit-nosource-390-light",
+    "width": 390,
+    "scheme": "light",
+    "route": "vault-demo",
+    "layout": "grid",
+    "cards": [
+      {
+        "issuer": "GitHub",
+        "hasMarks": true,
+        "markCount": 2,
+        "markSizes": [
+          20,
+          20
+        ],
+        "sharedLabel": true,
+        "marksLabel": "来自 2 个数据源",
+        "gapAfterTitle": 6,
+        "nextItem": "div",
+        "titleClipped": false
+      },
+      {
+        "issuer": "GitHub",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Cycle",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example HOTP",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Steam",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Google",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Cloudflare",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Notion",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Amazon",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "GitLab",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Binance.com",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Dropbox",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Bank",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Host",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Many",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Long",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": true
+      },
+      {
+        "issuer": "Example Gym",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Discord",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      }
+    ],
+    "extra": {
+      "heading": "编辑验证码",
+      "syncLine": "同步给",
+      "namesSource": true
+    },
+    "overflow": {
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    "errors": []
+  },
+  {
+    "name": "vault-nosource-390-dark",
+    "width": 390,
+    "scheme": "dark",
+    "route": "vault-demo",
+    "layout": "grid",
+    "cards": [
+      {
+        "issuer": "GitHub",
+        "hasMarks": true,
+        "markCount": 2,
+        "markSizes": [
+          20,
+          20
+        ],
+        "sharedLabel": true,
+        "marksLabel": "来自 2 个数据源",
+        "gapAfterTitle": 6,
+        "nextItem": "div",
+        "titleClipped": false
+      },
+      {
+        "issuer": "GitHub",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Cycle",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example HOTP",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Steam",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Google",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Cloudflare",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Notion",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Amazon",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "GitLab",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Binance.com",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Dropbox",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Bank",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Host",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Many",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Long",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": true
+      },
+      {
+        "issuer": "Example Gym",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Discord",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      }
+    ],
+    "extra": {
+      "filter": "全部",
+      "menu": "编辑 取消置顶 删除"
+    },
+    "overflow": {
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    "errors": []
+  },
+  {
+    "name": "vault-large-nosource-390-dark",
+    "width": 390,
+    "scheme": "dark",
+    "route": "vault-demo?layout=large",
+    "layout": "large",
+    "cards": [
+      {
+        "issuer": "GitHub",
+        "hasMarks": true,
+        "markCount": 2,
+        "markSizes": [
+          20,
+          20
+        ],
+        "sharedLabel": true,
+        "marksLabel": "来自 2 个数据源",
+        "gapAfterTitle": 6,
+        "nextItem": "div",
+        "titleClipped": false
+      },
+      {
+        "issuer": "GitHub",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Cycle",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example HOTP",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Steam",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Google",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Cloudflare",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Notion",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Amazon",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "GitLab",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Binance.com",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Dropbox",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Bank",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Host",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Many",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Long",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": true
+      },
+      {
+        "issuer": "Example Gym",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Discord",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      }
+    ],
+    "extra": null,
+    "overflow": {
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    "errors": []
+  },
+  {
+    "name": "vault-edit-nosource-390-dark",
+    "width": 390,
+    "scheme": "dark",
+    "route": "vault-demo",
+    "layout": "grid",
+    "cards": [
+      {
+        "issuer": "GitHub",
+        "hasMarks": true,
+        "markCount": 2,
+        "markSizes": [
+          20,
+          20
+        ],
+        "sharedLabel": true,
+        "marksLabel": "来自 2 个数据源",
+        "gapAfterTitle": 6,
+        "nextItem": "div",
+        "titleClipped": false
+      },
+      {
+        "issuer": "GitHub",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Cycle",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example HOTP",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Steam",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Google",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Cloudflare",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Notion",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Amazon",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "GitLab",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Binance.com",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Dropbox",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Bank",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Host",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Many",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": false
+      },
+      {
+        "issuer": "Example Long",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": 6,
+        "nextItem": "span",
+        "titleClipped": true
+      },
+      {
+        "issuer": "Example Gym",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      },
+      {
+        "issuer": "Discord",
+        "hasMarks": false,
+        "markCount": 0,
+        "markSizes": [],
+        "sharedLabel": false,
+        "marksLabel": null,
+        "gapAfterTitle": null,
+        "nextItem": null,
+        "titleClipped": false
+      }
+    ],
+    "extra": {
+      "heading": "编辑验证码",
+      "syncLine": "同步给",
+      "namesSource": true
+    },
+    "overflow": {
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    "errors": []
+  }
+]

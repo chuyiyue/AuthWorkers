@@ -171,3 +171,70 @@ Chromium 实测（每组屏幕/主题结果一致）：
 - 设置页图标、右上三项菜单、标签 20 px 均未触碰。
 - 未登录真实账号，全部为合成 demo 数据；MCP 与导出页面用的是仓库自带的 `mcp-settings-demo` / `export-demo` 夹具。
 - 未合并、未打标签、未部署。
+
+## 卡片来源图标（第三轮）
+
+Roye 02:37 拍板：验证码卡片上的来源图标（如 Ente 紫色 `e`）默认不显示，来源只在顶部来源筛选、条目三点菜单/编辑、多来源冲突时露面。原则同前两轮：只动卡片的渲染条件，数据、去重、同步/MCP/WebDAV 逻辑零改动。
+
+### 盘点：卡片上的来源图标只有一处
+
+- `VaultCodeCard.tsx` 的 `SourceMarks` 是卡片上唯一的来源图标渲染处。`IssuerIcon` 是发行方品牌图标（GitHub/Google 等），不是来源图标，未动。
+- 网格卡与大卡片是同一个 `VaultCodeCard`，只由 `layout`（`grid` / `large`）换度量；两种布局共用这一处判断，所以一处改动两边同时生效。列表页没有来源图标，回收站 `TrashList` 也没有。
+- 多来源冲突的现有判定在 `entry-grouping.ts`：`groupEntriesForDisplay` 按 `displayIdentity`（发行方 + 账号 + 密钥 + OTP 参数）合并，合并后的组带 `sourceIds`（去重后的来源列表）与 `entries.length`（合并进来的存储行数）。卡片拿到的就是 `sourceIds` 和 `sharedCount` 这两个既有值，本轮没有新增任何判定维度。
+
+### 改动
+
+- `web/apps/auth/src/components/auth-workers/entry-grouping.ts`：新增 `showsSourceMarks(sourceIds, sharedCount)`，与去重逻辑同处一文件，读的就是上面那两个既有值——`sourceIds.length > 1 || sharedCount > 1`。
+- `web/apps/auth/src/components/auth-workers/VaultCodeCard.tsx`：`sourceMarks` 由无条件渲染改为 `showsSourceMarks(...) ? <SourceMarks …/> : null`。`null` 而不是空 `Box`，标题行不留占位、自然收拢。`SourceMarks` 本身（两个标记叠压、`来自 N 个数据源` 的可访问标签、「两个来源同一码」）一行未改。
+- `web/apps/auth/tests/entry-grouping.test.ts`：新增一项，锁住「单来源不画、两来源画、同源多行仍画」三种情形。
+
+判定放在 `entry-grouping.ts` 而不是卡片里，是为了能在测试里直接断言，也因为它描述的是「分组结果要不要标出来源」，与去重规则属于同一个概念。`SourceMarks` 在 `sourceIds.length > 1` 时把一个标记标为 `masked`（当前筛选里只看得到其中一份拷贝），这条也保留，仍然只在多来源时成立。
+
+### 第三轮验证
+
+- **两包 tsc**：`npx tsc --noEmit -p apps/auth/tsconfig.json` 零错误；`apps/worker` `npx tsc --noEmit` 零错误。
+- **Auth Vitest**：`28` 个文件、`207` 项，`206` 通过，`1` 失败——仍是既有的 `tests/extension-cache.test.ts:135`（`issuer` 期望 `updated` 实际 `saved`），基线与前两轮的复现记录一致，本轮未触碰该文件。新增的一项为 `tests/entry-grouping.test.ts`「only a conflict card draws source marks」，通过；`entry-grouping` 与 `vault-dedupe` 两个文件单跑 `14 passed`。
+- **Worker Vitest**：`7` 个文件、`114` 项全部通过。
+- **生产构建**：不带 demo 标志跑 `npm run build:auth`，`✓ Compiled successfully`，37 个静态页面导出完成。截图用的那份以 `NEXT_PUBLIC_VAULT_DEMO=1` 另建并另起本地静态服务，未连任何真实账号，导出的 `out/` 已删。
+- **prettier**：新增的测试改动格式通过。`VaultCodeCard.tsx` 与 `entry-grouping.ts` 在改动前就不通过（已 stash 回 HEAD 复现），未整文件重排以免把无关行卷进 diff。
+- **eslint**：三个文件的唯一报错是 `VaultCodeCard.tsx` 里那个既有的多余模板字符串（HEAD 上第 387 行，现第 394 行，同样是 stash 回 HEAD 复现过），本轮新增代码零错误。
+
+### 第三轮截图与实测
+
+新增 12 张 PNG（1280×900 与 390×844 × 深浅色 × 3 个场景），原始数据 `toolbar-shots/measure-round3.json`，脚本 `toolbar-shots/measure-round3.cjs`。全部使用仓库自带的 `vault-demo` 合成账号，验证码为占位符。
+
+- `toolbar-shots/vault-nosource-{1280,390}-{light,dark}.png`：主页网格布局全页
+- `toolbar-shots/vault-large-nosource-{1280,390}-{light,dark}.png`：主页大卡片布局全页
+- `toolbar-shots/vault-edit-nosource-{1280,390}-{light,dark}.png`：单来源条目的编辑表单（来源仍完整显示）
+
+「不显示」这件事截图只能间接证明，所以脚本直接读 DOM，12 组结果完全一致：
+
+| 检查项 | 实测 |
+| --- | --- |
+| 卡片总数 | 18（每页） |
+| 无来源图标的卡片 | 17 |
+| 有来源图标的卡片 | 1，即 GitHub 那条两来源同一码 |
+| 冲突卡片的标记 | 2 个，各 20 px，`aria-label` 为「来自 2 个数据源」 |
+| 冲突卡片的并列标签 | 「两个来源同一码」，保留 |
+| 单来源卡片标题行到下一项的间距 | 6 px（`gap: 0.75`），没有空出来的标记位 |
+| 标题被截断的卡片 | 0 |
+| 顶部来源筛选 | 仍是「全部」，未动 |
+| 条目三点菜单 | 仍是「编辑 / 置顶（取消置顶）/ 删除」三项，未动 |
+| 编辑表单 | 仍列出同步来源 `demo.user@example.com`，未动 |
+| 横向溢出 | 12 组 `scrollWidth - clientWidth` 全为 `0` |
+| console | 12 组均无页面错误 |
+
+- **深浅色一致**：冲突标记的 2 px 描边环跟随卡片底色（浅色 `#f4f4f4`、深色 `#212121`），两套主题下两个标记都分得开，没有并成一团。
+- **两档宽度一致**：1280 与 390 下网格卡与大卡片都是 17 张干净、1 张带标记，说明窄屏不会因为空间紧张而把标记挤掉或换成别的表示。
+
+### 硬约束核对（第三轮）
+
+- 去重与冲突逻辑不变：`displayIdentity`、`preferPrimary`、`sourceIds` 的生成都未改，只读它们的结果。
+- 顶部来源筛选、条目三点菜单、编辑/同步目标行里的来源展示全部保留（截图与 DOM 实测）。
+- 设置页图标、右上三项菜单、标签 20 px、顶栏令牌 40/12 均未触碰。
+- 未登录真实账号，全部为合成 demo 数据；未合并、未打标签、未部署。
+
+### 已知取舍
+
+- 同源多行合并（`sharedCount > 1` 但只有一个来源）仍画标记。这种情况下两条存储行无法靠来源区分，标记与「两个来源同一码」的标签是唯一提示，按简报「需区分时露面」保留。`vault-demo` 里没有这种数据，所以截图只覆盖了两来源冲突那一类。
+- 卡片不再显示来源后，想确认某条码来自哪个源，要去看顶部筛选或条目编辑表单；两者都在，且编辑表单是单条级别的准确来源。
