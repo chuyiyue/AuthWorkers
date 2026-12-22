@@ -1,3 +1,4 @@
+import { inspectDataHealth } from "../sync/data-health";
 /**
  * The vault, opened by the account sign-in.
  *
@@ -1471,6 +1472,20 @@ async function enteSessions() {
                 },
             ),
     ));
+}
+
+export async function dryRunDataHealth() {
+    const verify = bindSyncSession();
+    const rows = getSyncEntries();
+    const sources = getProviders()
+        .filter(({ type, disconnected }) => type === "ente" && !disconnected)
+        .map(({ id }) => ({ sourceId: id, name: getSourceDisplayName(id) }));
+    const store = sources.length ? await enteSessions() : undefined;
+    const result = await inspectDataHealth(rows, sources, (id) =>
+        store!.readHealth(id),
+    );
+    verify();
+    return result;
 }
 
 export const waitForEnteRestoration = () =>

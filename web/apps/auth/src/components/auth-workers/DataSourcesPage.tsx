@@ -26,12 +26,13 @@ import log from "ente-base/log";
 import { t } from "i18next";
 import { useRouter } from "next/router";
 import React, { useCallback, useEffect, useState } from "react";
+import { DataHealthSection } from "./DataHealthSection";
 import { DataSourceEdit } from "./DataSourceEdit";
 import { DataSourceIcon } from "./DataSourceIdentity";
 import { backTargetFor } from "./navigation";
 import { useAdminSession } from "./session";
-import { SourceSessionToggle } from "./SourceSessionToggle";
 import { sourceIconSrc } from "./source-icons";
+import { SourceSessionToggle } from "./SourceSessionToggle";
 import {
     syncChipLabel,
     type SyncBubbleState,
@@ -262,6 +263,7 @@ const DataSourcesPage: React.FC = () => {
             )}
 
             <SyncHistorySection />
+            {ready && <DataHealthSection />}
         </PageShell>
     );
 };

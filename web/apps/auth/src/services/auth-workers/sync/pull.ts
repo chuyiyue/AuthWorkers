@@ -54,6 +54,7 @@ export interface RawEnteEntity {
     id: string;
     /** Epoch microseconds; the diff cursor and version are both this value. */
     updatedAt: number;
+    createdAt?: number | undefined;
     /** Decrypted `otpauth://` payload, or null when decryption failed. */
     data: string | null;
     /** Ciphertext and header, absent for a row with no usable payload. */
@@ -104,7 +105,14 @@ export async function decodeDiff(
             failures.push({ id: entity.id, reason: "decrypt" });
             continue;
         }
-        const record = { id: entity.id, version: entity.updatedAt, uri: data };
+        const record = {
+            id: entity.id,
+            version: entity.updatedAt,
+            uri: data,
+            ...(entity.createdAt !== undefined && {
+                createdAt: entity.createdAt,
+            }),
+        };
         let trashed: boolean;
         try {
             trashed = decode(record).trashed;

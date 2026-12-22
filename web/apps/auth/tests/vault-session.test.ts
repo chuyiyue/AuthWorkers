@@ -11,6 +11,7 @@ import type {
 import {
     addEntry,
     confirmEnteTargetChange,
+    dryRunDataHealth,
     getEntries,
     getSyncEntries,
     getTrashedEntries,
@@ -23,6 +24,7 @@ import {
     trashEntry,
     unlock,
     updateMetadata,
+    waitForEnteRestoration,
 } from "../src/services/auth-workers/vault/vault-session";
 
 /**
@@ -95,7 +97,10 @@ test("opens on the handed-over key, keeps requests opaque and reopens without a 
             });
         }
         if (url === "api/v1/vault/entries/batch")
-            return respond({ entries: encrypted ? [encrypted] : [], missing: [] });
+            return respond({
+                entries: encrypted ? [encrypted] : [],
+                missing: [],
+            });
         if (
             typeof url === "string" &&
             url.startsWith("api/v1/vault/entries/") &&
@@ -109,7 +114,11 @@ test("opens on the handed-over key, keeps requests opaque and reopens without a 
             > & { baseRevision: number };
             expect(baseRevision).toEqual(encrypted.revision);
             if (init.method === "PUT") {
-                encrypted = { ...encrypted, ...box, revision: baseRevision + 1 };
+                encrypted = {
+                    ...encrypted,
+                    ...box,
+                    revision: baseRevision + 1,
+                };
                 return respond({
                     entry: encrypted,
                     vaultRevision: encrypted.revision,
@@ -292,14 +301,22 @@ test("a display-only source shows its codes without ever counting as KV rows", a
     // Roye 19:21 rule 2: display means show only. The codes reach the screen
     // through `replaceLiveEntries`, which is memory, and the export/KV backup
     // must not count them.
-    const { replaceLiveEntries } = await import(
-        "../src/services/auth-workers/vault/vault-session"
-    );
+    const { replaceLiveEntries } =
+        await import("../src/services/auth-workers/vault/vault-session");
     const key = newVaultKey();
     const envelope = await createVaultEnvelope(key);
     const handed = btoa(String.fromCharCode(...key));
-    key.fill(0);
+    const { encryptEnteBinding } =
+        await import("../src/services/auth-workers/vault/ente-session-storage");
     const sourceId = crypto.randomUUID();
+    const box = await encryptEnteBinding(
+        { token: "fixture-token", masterKey: handed },
+        envelope.vaultId,
+        sourceId,
+        key,
+    );
+    let bound = false;
+    key.fill(0);
     const respond = (data: unknown) =>
         Promise.resolve(Response.json({ success: true, data }));
     const fetch = vi.fn<typeof globalThis.fetch>((url, init) => {
@@ -325,6 +342,10 @@ test("a display-only source shows its codes without ever counting as KV rows", a
                 index: { vaultRevision: 0, entries: [] },
                 vaultRevision: 0,
             });
+        if (url === `api/v1/vault/sources/${sourceId}/session`)
+            return respond({ enabled: bound, box: bound ? box : null });
+        if (url instanceof URL && url.origin === "https://api.ente.com")
+            return Promise.resolve(new Response(null, { status: 401 }));
         throw new Error(`Unexpected vault request ${url} with ${init?.method}`);
     });
     vi.stubGlobal("fetch", fetch);
@@ -356,4 +377,22 @@ test("a display-only source shows its codes without ever counting as KV rows", a
     ).toEqual([]);
     expect(getSyncEntries()).toEqual([]);
     expect(getVaultBackup().entries).toEqual([]);
+
+    await waitForEnteRestoration();
+    fetch.mockClear();
+    bound = true;
+    const health = await dryRunDataHealth();
+    expect(health.kv.total).toBe(0);
+    expect(health.ente).toEqual([
+        { name: "Display", sourceId, status: "error" },
+    ]);
+    expect(
+        fetch.mock.calls.map(([url, init]) => [
+            url instanceof URL ? url.origin : url,
+            init?.method ?? "GET",
+        ]),
+    ).toEqual([
+        [`api/v1/vault/sources/${sourceId}/session`, "GET"],
+        ["https://api.ente.com", "GET"],
+    ]);
 });

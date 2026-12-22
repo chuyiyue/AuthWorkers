@@ -13,6 +13,7 @@ export interface DiffChange {
     encryptedData: string | null;
     header: string | null;
     updatedAt: number;
+    createdAt?: number | null | undefined;
     isDeleted: boolean;
 }
 
@@ -75,6 +76,9 @@ export async function pageEnteDiff(
                 live.set(change.id, {
                     id: change.id,
                     updatedAt: change.updatedAt,
+                    ...(change.createdAt != null && {
+                        createdAt: change.createdAt,
+                    }),
                     data: null,
                     ...(change.encryptedData !== null && {
                         encrypted: {

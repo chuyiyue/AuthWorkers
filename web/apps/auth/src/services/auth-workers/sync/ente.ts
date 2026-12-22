@@ -1,11 +1,6 @@
-import { decryptMetadataJSON } from "ente-auth-wasm";
 import { encryptMetadataJSON } from "ente-base/crypto";
 import { HTTPError, publicRequestHeaders } from "ente-base/http";
-import {
-    authenticatorEntityDiff,
-    authenticatorEntityDiffPage,
-    getAuthenticatorKey,
-} from "../../remote";
+import { authenticatorEntityDiff } from "../../remote";
 import {
     bindSyncSession,
     getProviders,
@@ -17,7 +12,6 @@ import {
     saveSyncEntry,
     updateProviderSyncStatus,
 } from "../vault/vault-session";
-import { pageEnteDiff } from "./diff";
 import {
     createSyncEngine,
     decode,
@@ -27,9 +21,9 @@ import {
     type SyncExportRequest,
     type SyncResult,
 } from "./engine";
+import { readEnteAccount } from "./ente-read";
 import { EnteReadError } from "./failure";
 import { syncHistoryFromResult, type SyncTrigger } from "./history";
-import { decodeDiff, emptyPullCounts } from "./pull";
 
 // All accounts share the unlocked vault's refresh and mutation session.
 let syncQueue = Promise.resolve();
@@ -147,36 +141,16 @@ export function createVaultEnteSync(
                 await refreshEntries();
                 checkSession();
                 try {
-                    const key = await getAuthenticatorKey(
-                        session.masterKey,
-                        request,
+                    const decoded = await readEnteAccount(
+                        session,
+                        signal,
+                        checkSession,
                     );
-                    authenticatorKey = key;
-                    if (key === null) {
-                        pullCounts = emptyPullCounts();
+                    authenticatorKey = decoded.authenticatorKey;
+                    if (authenticatorKey === null) {
+                        pullCounts = decoded.counts;
                         return [];
                     }
-                    const diff = await pageEnteDiff((sinceTime, limit) =>
-                        authenticatorEntityDiffPage(request, {
-                            sinceTime,
-                            limit,
-                        }),
-                    );
-                    checkSession();
-                    const decoded = await decodeDiff(
-                        diff,
-                        async ({ encrypted }) => {
-                            if (!encrypted?.header) return null;
-                            const data = await decryptMetadataJSON(
-                                {
-                                    encryptedData: encrypted.encryptedData,
-                                    decryptionHeader: encrypted.header,
-                                },
-                                key,
-                            );
-                            return typeof data === "string" ? data : null;
-                        },
-                    );
                     pullCounts = decoded.counts;
                     if (decoded.failures.length)
                         onReadError?.(decoded.failures);
