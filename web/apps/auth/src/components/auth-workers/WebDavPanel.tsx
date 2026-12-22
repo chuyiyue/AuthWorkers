@@ -226,12 +226,12 @@ export const WebDavPanel: React.FC<{
                 </Stack>
 
                 <Stack sx={{ gap: 1 }}>
-                    <Typography sx={{ fontSize: 13, fontWeight: 700 }}>
+                    <Typography sx={{ typography: "small", fontWeight: "medium" }}>
                         {t("aw_webdav_upload")}
                     </Typography>
                     <Typography
                         sx={{
-                            fontSize: 11.5,
+                            typography: "mini",
                             color: "text.muted",
                             overflowWrap: "anywhere",
                         }}
@@ -264,7 +264,7 @@ export const WebDavPanel: React.FC<{
                 <Box sx={{ height: "1px", backgroundColor: "stroke.faint" }} />
 
                 <Stack sx={{ gap: 1 }}>
-                    <Typography sx={{ fontSize: 13, fontWeight: 700 }}>
+                    <Typography sx={{ typography: "small", fontWeight: "medium" }}>
                         {t("aw_webdav_download")}
                     </Typography>
                     <Stack
@@ -333,7 +333,7 @@ const fieldSx = {
     "& .MuiFormHelperText-root": {
         mx: 0,
         mt: 0.5,
-        fontSize: 11.5,
+        typography: "mini",
         fontWeight: 500,
         lineHeight: "16px",
     },

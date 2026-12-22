@@ -163,7 +163,7 @@ export const RestorePanel: React.FC<{
             <Stack sx={{ gap: 1.5 }}>
                 <SectionHeader title={t("aw_restore_title")} />
                 <Stack sx={{ gap: 1 }}>
-                    <Typography sx={{ fontSize: 13, fontWeight: 700 }}>
+                    <Typography sx={{ typography: "small", fontWeight: "medium" }}>
                         {t("aw_restore_file_label")}
                     </Typography>
                     <Stack
@@ -177,7 +177,7 @@ export const RestorePanel: React.FC<{
                         />
                         <Typography
                             sx={{
-                                fontSize: 12,
+                                typography: "mini",
                                 color: "text.muted",
                                 overflowWrap: "anywhere",
                                 minWidth: 0,
@@ -213,7 +213,7 @@ export const RestorePanel: React.FC<{
                     write to, and every one of them is offered up front so the
                     choice is made before the preview, not after it. */}
                 <Stack sx={{ gap: 0.75 }}>
-                    <Typography sx={{ fontSize: 13, fontWeight: 700 }}>
+                    <Typography sx={{ typography: "small", fontWeight: "medium" }}>
                         {t("aw_restore_destination")}
                     </Typography>
                     <DestinationChoices
@@ -345,7 +345,7 @@ const PreviewDetails: React.FC<{
                 direction="row"
                 sx={{ gap: 0.5, alignItems: "center", flexWrap: "wrap" }}
             >
-                <Typography sx={{ fontSize: 13, fontWeight: 700 }}>
+                <Typography sx={{ typography: "small", fontWeight: "medium" }}>
                     {t("aw_restore_format")}: {format}
                 </Typography>
             </Stack>
@@ -387,7 +387,7 @@ const PreviewDetails: React.FC<{
                         direction="row"
                         sx={{ gap: 0.5, alignItems: "center" }}
                     >
-                        <Typography sx={{ fontSize: 13, fontWeight: 700 }}>
+                        <Typography sx={{ typography: "small", fontWeight: "medium" }}>
                             {t("aw_restore_strategy_label")}
                         </Typography>
                     </Stack>
@@ -422,13 +422,13 @@ const PreviewDetails: React.FC<{
 
             {plan.invalid.length > 0 && (
                 <Stack sx={{ gap: 0.5 }}>
-                    <Typography sx={{ fontSize: 12.5, fontWeight: 700 }}>
+                    <Typography sx={{ typography: "mini", fontWeight: "medium" }}>
                         {t("aw_restore_invalid_title")}
                     </Typography>
                     {plan.invalid.slice(0, 5).map((row) => (
                         <Typography
                             key={row.index}
-                            sx={{ fontSize: 11.5, color: "text.muted" }}
+                            sx={{ typography: "mini", color: "text.muted" }}
                         >
                             {t("aw_restore_invalid_row", {
                                 index: row.index + 1,
@@ -466,14 +466,14 @@ const Metric: React.FC<{ label: string; value: number }> = ({
         sx={{
             px: 1,
             py: 0.75,
-            borderRadius: "8px",
+            borderRadius: 1,
             backgroundColor: "fill.faint",
         }}
     >
-        <Typography sx={{ fontSize: 17, fontWeight: 700, lineHeight: "22px" }}>
+        <Typography sx={{ fontSize: 17, fontWeight: "medium", lineHeight: "22px" }}>
             {value}
         </Typography>
-        <Typography sx={{ fontSize: 11, fontWeight: 500, color: "text.muted" }}>
+        <Typography sx={{ typography: "mini", fontWeight: 500, color: "text.muted" }}>
             {label}
         </Typography>
     </Box>

@@ -58,7 +58,7 @@ const CloudSyncPage: React.FC = () => {
                             sx={{
                                 flex: 1,
                                 minWidth: 0,
-                                fontSize: 12,
+                                typography: "mini",
                                 fontWeight: 600,
                                 color: "text.muted",
                                 fontVariantNumeric: "tabular-nums",
@@ -170,12 +170,12 @@ const DiagnosticRow: React.FC<{
             />
         </Box>
         <Stack sx={{ flex: 1, minWidth: 0 }}>
-            <Typography noWrap sx={{ fontSize: 13.5, fontWeight: 650 }}>
+            <Typography noWrap sx={{ typography: "small", fontWeight: "medium" }}>
                 {label}
             </Typography>
             <Typography
                 sx={{
-                    fontSize: 11.5,
+                    typography: "mini",
                     fontWeight: 500,
                     color: ready ? "text.muted" : "critical.main",
                 }}

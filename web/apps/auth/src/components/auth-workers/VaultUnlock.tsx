@@ -100,13 +100,13 @@ export const VaultMigration: React.FC<{ onMigrated: () => void }> = ({
                 e.preventDefault();
                 void submit();
             }}
-            sx={(theme) => ({
-                ...cardSx(theme),
+            sx={{
+                ...cardSx,
                 gap: 1.5,
                 maxWidth: 440,
                 width: "100%",
                 mx: "auto",
-            })}
+            }}
         >
             <SectionHeader title={t("aw_vault_migrate_title")} />
 

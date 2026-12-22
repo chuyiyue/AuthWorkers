@@ -5,24 +5,28 @@ import {
     SquareLock01Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Box, IconButton, InputBase, Stack, type Theme } from "@mui/material";
+import { Box, IconButton, InputBase, Stack } from "@mui/material";
 import { FocusVisibleButton } from "ente-base/components/mui/FocusVisibleButton";
 import { useBaseContext } from "ente-base/context";
 import { t } from "i18next";
 import { useRouter } from "next/router";
 import React, { useEffect, useRef } from "react";
+import {
+    controlDark,
+    groundDark,
+    groundLight,
+    islandControlDark,
+    islandControlLight,
+    islandSurfaceDark,
+    islandSurfaceLight,
+    toolbarButtonSx,
+    topBarSx,
+} from "./auth-layout-styles";
+import { AppMenu } from "./auth-workers/AppMenu";
 import { appBrandName } from "./auth-workers/brand";
 import { BrandLogo } from "./auth-workers/BrandLogo";
-import { AppMenu } from "./auth-workers/AppMenu";
 
-export const islandSurfaceLight = "#fff";
-const islandSurfaceDark = "#212121";
-const controlDark = "#212121";
-export const islandControlLight = "#f4f4f4";
-export const islandControlDark = "#161616";
-export const groundLight = "#f4f4f4";
-export const groundDark = "#161616";
-
+export { islandControlDark, islandControlLight, islandSurfaceLight };
 interface AuthLayoutProps extends React.PropsWithChildren {
     searchTerm: string;
     onSearchTermChange: (term: string) => void;
@@ -69,17 +73,7 @@ interface TopBarProps {
 }
 
 const TopBar: React.FC<TopBarProps> = ({ searchTerm, onSearchTermChange }) => (
-    <Stack
-        component="header"
-        direction="row"
-        sx={{
-            flexShrink: 0,
-            alignItems: "center",
-            gap: 1.5,
-            px: { xs: 2, sm: 3 },
-            py: { xs: 1.5, sm: 2 },
-        }}
-    >
+    <Stack component="header" direction="row" sx={topBarSx}>
         <BrandLogo size={30} alt={appBrandName} lightVariant="light" />
         <Box sx={{ flex: 1, display: "flex", justifyContent: "flex-end" }}>
             <SearchField value={searchTerm} onChange={onSearchTermChange} />
@@ -222,35 +216,14 @@ const ExtensionLock = () => {
     );
 };
 
-/**
- * The toolbar overflow is this app's menu, not an Ente account menu: codes come
- * from a bound data source, so there is no Ente identity to show or manage
- * here. It keeps the fewest entries — the code list, settings and signing out —
- * and everything else lives in settings, which is what Roye asked for at 09:13.
- */
 const ToolbarMenu: React.FC = () => {
     const router = useRouter();
 
     return (
         <AppMenu
+            onTrash={() => void router.push("/vault?panel=trash")}
             onSettings={() => void router.push("/settings")}
             onLogout={() => void router.push("/logout")}
         />
     );
 };
-
-const toolbarButtonSx = (theme: Theme) => ({
-    minWidth: 0,
-    width: 36,
-    height: 36,
-    p: 0,
-    flexShrink: 0,
-    borderRadius: "10px",
-    color: "text.base",
-    backgroundColor: islandSurfaceLight,
-    "&:hover": { backgroundColor: "#ececec" },
-    ...theme.applyStyles("dark", {
-        backgroundColor: controlDark,
-        "&:hover": { backgroundColor: "#2b2b2b" },
-    }),
-});

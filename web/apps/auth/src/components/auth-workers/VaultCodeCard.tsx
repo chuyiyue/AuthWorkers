@@ -23,10 +23,11 @@ import {
 import { t } from "i18next";
 import React, { useCallback, useEffect, useState } from "react";
 import {
-    islandControlDark,
-    islandControlLight,
+    islandSurfaceDark,
     islandSurfaceLight,
-} from "../AuthLayout";
+    accountMenuItemSx,
+    accountMenuPaperSx,
+} from "../auth-layout-styles";
 import { CodeCopy, useCodeCopy } from "./CodeCopy";
 import { DataSourceIcon } from "./DataSourceIdentity";
 import { codeLayouts, type CodeLayout } from "./design";
@@ -161,10 +162,10 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
             anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
             transformOrigin={{ vertical: "top", horizontal: "right" }}
             marginThreshold={8}
-            slotProps={{ paper: { sx: menuPaperSx } }}
+            slotProps={{ paper: { sx: accountMenuPaperSx } }}
         >
             <MenuItem
-                sx={menuItemSx}
+                sx={accountMenuItemSx}
                 onClick={runMenuAction(() => onEdit(entry))}
             >
                 <HugeiconsIcon
@@ -175,7 +176,7 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
                 {t("aw_vault_edit_entry")}
             </MenuItem>
             <MenuItem
-                sx={menuItemSx}
+                sx={accountMenuItemSx}
                 onClick={runMenuAction(() => onTogglePin(entry))}
             >
                 <HugeiconsIcon icon={Pin02Icon} size={17} strokeWidth={1.8} />
@@ -183,7 +184,7 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
             </MenuItem>
             <Divider sx={{ my: "4px !important" }} />
             <MenuItem
-                sx={{ ...menuItemSx, color: "critical.main" }}
+                sx={{ ...accountMenuItemSx, color: "critical.main" }}
                 onClick={runMenuAction(() => onDelete(entry))}
             >
                 <HugeiconsIcon
@@ -493,34 +494,11 @@ const cardSurfaceSx =
         display: "flex",
         flexDirection: "column",
         width: "100%",
-        borderRadius: "16px",
+        borderRadius: "20px",
         overflow: "hidden",
         color: "text.base",
-        backgroundColor: islandControlLight,
+        backgroundColor: islandSurfaceLight,
         boxShadow: isPinned ? pinnedCardShadow : "none",
         transition: "box-shadow 150ms ease-in-out",
-        ...theme.applyStyles("dark", { backgroundColor: islandControlDark }),
+        ...theme.applyStyles("dark", { backgroundColor: islandSurfaceDark }),
     });
-
-const menuPaperSx = (theme: Theme) => ({
-    mt: 0.5,
-    minWidth: { xs: "min(180px, calc(100vw - 24px))", sm: 180 },
-    maxWidth: "calc(100vw - 24px)",
-    borderRadius: "12px",
-    border: "1px solid",
-    borderColor: "stroke.faint",
-    boxShadow: "0 12px 32px rgba(0, 0, 0, 0.12)",
-    backgroundImage: "none",
-    backgroundColor: islandSurfaceLight,
-    ...theme.applyStyles("dark", { backgroundColor: "#212121" }),
-});
-
-const menuItemSx = {
-    gap: 1.5,
-    mx: 0.5,
-    px: 1.5,
-    py: 1.1,
-    borderRadius: "8px",
-    fontSize: 13.5,
-    fontWeight: 600,
-};

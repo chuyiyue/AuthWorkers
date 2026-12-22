@@ -1,6 +1,7 @@
 import {
     ArrowDown01Icon,
     ArrowLeft01Icon,
+    ArrowRight01Icon,
     InformationCircleIcon,
     Loading03Icon,
     Tick02Icon,
@@ -8,10 +9,12 @@ import {
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { ButtonProps } from "@mui/material";
 import {
+    Alert,
     Box,
     CircularProgress,
     Menu,
     MenuItem,
+    Paper,
     Stack,
     Tooltip,
     Typography,
@@ -22,26 +25,21 @@ import { FocusVisibleButton } from "ente-base/components/mui/FocusVisibleButton"
 import { t } from "i18next";
 import { useRouter } from "next/router";
 import React, { useState } from "react";
+import { accountMenuItemSx, accountMenuPaperSx, toolbarButtonSx } from "../auth-layout-styles";
 import { AppMenu } from "./AppMenu";
 import { BrandLogo } from "./BrandLogo";
 import { BrandWordmark, WordmarkVariant } from "./BrandWordmark";
 import {
     appBarSx,
-    cardSx,
-    controlDark,
-    controlLight,
     fontSize,
     hiddenTagCount,
     pageColumnSx,
     pageGroundSx,
     pageMaxWidth,
-    popupPaperSx,
-    radiusControl,
     rowGap,
+    rowIconSize,
     rowMinHeight,
     shownTags,
-    surfaceDark,
-    surfaceLight,
     visibleTagCount,
 } from "./design";
 
@@ -116,11 +114,7 @@ export const PageShell: React.FC<PageShellProps> = ({
     return (
         <Stack sx={pageGroundSx}>
             <CustomHead title={title} description={t("aw_app_description")} />
-            <Stack
-                component="header"
-                direction="row"
-                sx={(theme) => appBarSx(theme, width)}
-            >
+            <Stack component="header" direction="row" sx={appBarSx(width)}>
                 {backTo ? (
                     <>
                         <ToolButton
@@ -137,13 +131,7 @@ export const PageShell: React.FC<PageShellProps> = ({
                         <Typography
                             component="h1"
                             noWrap
-                            sx={{
-                                flex: 1,
-                                minWidth: 0,
-                                fontSize: fontSize.rowTitle,
-                                fontWeight: 700,
-                                lineHeight: "20px",
-                            }}
+                            sx={{ flex: 1, minWidth: 0, typography: "h6" }}
                         >
                             {title}
                         </Typography>
@@ -154,11 +142,7 @@ export const PageShell: React.FC<PageShellProps> = ({
                 {actions}
                 {menu && (
                     <AppMenu
-                        onNavigate={
-                            backTo
-                                ? undefined
-                                : (href) => void router.push(href)
-                        }
+                        onTrash={() => void router.push("/vault?panel=trash")}
                         onSettings={() => void router.push("/settings")}
                         onLogout={() => void router.push("/logout")}
                     />
@@ -173,7 +157,7 @@ export const PageShell: React.FC<PageShellProps> = ({
                         xs: "calc(20px + env(safe-area-inset-bottom))",
                         sm: 3,
                     },
-                    gap: 1.5,
+                    gap: 2,
                 }}
             >
                 {(subtitle || centred) && (
@@ -188,13 +172,7 @@ export const PageShell: React.FC<PageShellProps> = ({
                     >
                         <Typography
                             component="h1"
-                            sx={{
-                                m: 0,
-                                fontSize: fontSize.pageTitle,
-                                fontWeight: 750,
-                                lineHeight: "26px",
-                                letterSpacing: "-0.01em",
-                            }}
+                            sx={{ m: 0, typography: "h6" }}
                         >
                             {title}
                         </Typography>
@@ -205,7 +183,7 @@ export const PageShell: React.FC<PageShellProps> = ({
                                     m: 0,
                                     maxWidth: centred ? 400 : "none",
                                     fontSize: fontSize.body,
-                                    fontWeight: 500,
+                                    fontWeight: "regular",
                                     lineHeight: "19px",
                                     color: "text.muted",
                                     textWrap: "pretty",
@@ -235,7 +213,7 @@ const AppBarBrand: React.FC = () => (
         direction="row"
         sx={{ flex: 1, minWidth: 0, alignItems: "center", gap: 1 }}
     >
-        <BrandLogo size={26} />
+        <BrandLogo size={30} />
         <Box component="h1" sx={{ display: "flex", m: 0 }}>
             <BrandWordmark variant={WordmarkVariant.Auth} />
         </Box>
@@ -266,18 +244,21 @@ export const ToolButton: React.FC<
         sx?: Style;
     } & Pick<ButtonProps, "aria-haspopup" | "aria-expanded">
 > = ({ icon, label, onClick, status, iconColor, sx, ...props }) => (
-    <AppButton
+    <FocusVisibleButton
         {...props}
-        label={label}
+        color="secondary"
+        aria-label={label}
         title={status ? `${label}, ${status}` : label}
         aria-live={status ? "polite" : undefined}
-        iconOnly
-        startIcon={icon}
         onClick={onClick}
-        // The result colour is one value in both themes: accent purple for a
-        // copy, critical red for a failure.
-        sx={{ ...(iconColor && { color: iconColor }), ...sx }}
-    />
+        sx={(theme) => ({
+            ...toolbarButtonSx(theme),
+            ...(iconColor && { color: iconColor }),
+            ...sx,
+        })}
+    >
+        <HugeiconsIcon icon={icon} size={18} strokeWidth={2} />
+    </FocusVisibleButton>
 );
 
 /** A spinner sized for the inside of a button. */
@@ -342,15 +323,17 @@ export const Card: React.FC<CardProps> = ({
     sx,
     children,
 }) => (
-    <Box
-        sx={(theme) => ({
-            ...cardSx(theme),
-            p: variant == "padded" ? 1.75 : 0,
+    <Paper
+        variant="outlined"
+        sx={{
+            p: variant == "padded" ? 2 : 0,
+            borderColor: "divider",
+            overflow: "hidden",
             ...sx,
-        })}
+        }}
     >
         {children}
-    </Box>
+    </Paper>
 );
 
 /**
@@ -375,7 +358,7 @@ export const SectionHeader: React.FC<{
                     sx={{
                         m: 0,
                         fontSize: fontSize.sectionTitle,
-                        fontWeight: 700,
+                        fontWeight: "medium",
                         lineHeight: "20px",
                     }}
                 >
@@ -389,7 +372,7 @@ export const SectionHeader: React.FC<{
                     sx={{
                         m: 0,
                         fontSize: fontSize.caption,
-                        fontWeight: 500,
+                        fontWeight: "regular",
                         lineHeight: "17px",
                         color: "text.muted",
                         textWrap: "pretty",
@@ -407,8 +390,8 @@ export const SectionHeader: React.FC<{
 
 /** The hairline between two rows of one card. */
 const rowDividerSx = (last: boolean | undefined) => ({
-    borderTop: last ? "none" : "1px solid",
-    borderColor: "stroke.faint",
+    borderBottom: last ? "none" : "1px solid",
+    borderColor: "divider",
 });
 
 interface ListRowProps extends React.PropsWithChildren {
@@ -465,8 +448,8 @@ const rowLinkSx = {
     textTransform: "none",
     color: "text.base",
     backgroundColor: "transparent",
-    "&:hover": { backgroundColor: "rgba(0, 0, 0, 0.03)" },
-    "&:active": { backgroundColor: "rgba(0, 0, 0, 0.06)" },
+    "&:hover": { backgroundColor: "fill.faintHover" },
+    "&:active": { backgroundColor: "fill.muted" },
     "&:focus-visible": {
         outline: "2px solid",
         outlineColor: "accent.main",
@@ -474,10 +457,17 @@ const rowLinkSx = {
     },
 } as const;
 
-const rowLinkDarkSx = {
-    "&:hover": { backgroundColor: "rgba(255, 255, 255, 0.05)" },
-    "&:active": { backgroundColor: "rgba(255, 255, 255, 0.09)" },
-} as const;
+export const ListIcon: React.FC<{ icon: IconType; color?: string }> = ({
+    icon,
+    color = "text.muted",
+}) => (
+    <Box
+        aria-hidden
+        sx={{ display: "flex", flexShrink: 0, color }}
+    >
+        <HugeiconsIcon icon={icon} size={rowIconSize} strokeWidth={1.8} />
+    </Box>
+);
 
 /**
  * One row of a list.
@@ -520,7 +510,7 @@ export const ListRow: React.FC<ListRowProps> = ({
                     noWrap
                     sx={{
                         fontSize: fontSize.rowTitle,
-                        fontWeight: 650,
+                        fontWeight: "medium",
                         lineHeight: "20px",
                     }}
                 >
@@ -531,7 +521,7 @@ export const ListRow: React.FC<ListRowProps> = ({
                         noWrap
                         sx={{
                             fontSize: fontSize.caption,
-                            fontWeight: 500,
+                            fontWeight: "regular",
                             lineHeight: "17px",
                             color: "text.muted",
                         }}
@@ -581,27 +571,16 @@ export const ListRow: React.FC<ListRowProps> = ({
                     {trailing}
                 </Box>
             )}
-            {onClick && !trailing && (
-                <Box
-                    aria-hidden
-                    sx={{ display: "flex", flexShrink: 0, color: "text.faint" }}
-                >
-                    <HugeiconsIcon
-                        icon={ArrowLeft01Icon}
-                        size={16}
-                        strokeWidth={2}
-                        style={{ transform: "rotate(180deg)" }}
-                    />
-                </Box>
-            )}
+            {onClick && !trailing && <ListIcon icon={ArrowRight01Icon} />}
         </Stack>
     );
 
     const inner = (
         <Stack
             sx={{
-                px: { xs: 1.5, sm: 2 },
-                py: 1,
+                pl: 2,
+                pr: 1.5,
+                py: "14px",
                 minHeight: rowMinHeight,
                 justifyContent: "center",
                 gap: 1,
@@ -622,10 +601,7 @@ export const ListRow: React.FC<ListRowProps> = ({
                         href={href}
                         target="_blank"
                         rel="noreferrer noopener"
-                        sx={(theme) => ({
-                            ...rowLinkSx,
-                            ...theme.applyStyles("dark", rowLinkDarkSx),
-                        })}
+                        sx={rowLinkSx}
                     >
                         {inner}
                     </Box>
@@ -636,15 +612,14 @@ export const ListRow: React.FC<ListRowProps> = ({
                         aria-label={
                             typeof title == "string" ? title : undefined
                         }
-                        sx={(theme) => ({
+                        sx={{
                             ...rowLinkSx,
                             "&.Mui-focusVisible": {
                                 outline: "2px solid",
                                 outlineColor: "accent.main",
                                 outlineOffset: -2,
                             },
-                            ...theme.applyStyles("dark", rowLinkDarkSx),
-                        })}
+                        }}
                     >
                         {inner}
                     </FocusVisibleButton>
@@ -755,7 +730,7 @@ export const Chip: React.FC<{
                 noWrap
                 sx={{
                     fontSize: fontSize.micro,
-                    fontWeight: 650,
+                    fontWeight: "medium",
                     lineHeight: "15px",
                     color: "inherit",
                 }}
@@ -802,7 +777,7 @@ export const Tags: React.FC<{ tags: string[]; max?: number }> = ({
                     sx={{
                         flexShrink: 0,
                         fontSize: fontSize.micro,
-                        fontWeight: 650,
+                        fontWeight: "medium",
                         lineHeight: "15px",
                         color: "text.faint",
                         whiteSpace: "nowrap",
@@ -819,70 +794,45 @@ export const Tags: React.FC<{ tags: string[]; max?: number }> = ({
 
 export type ButtonTone = "primary" | "secondary" | "danger";
 
-const buttonToneSx = (theme: Theme, tone: ButtonTone) => {
-    if (tone == "primary")
-        return {
-            color: "#fff",
-            backgroundColor: theme.vars.palette.accent.main,
-            border: "1px solid transparent",
-            "&:hover": { filter: "brightness(1.07)" },
-            "&:active": { filter: "brightness(0.94)" },
-            "&.Mui-disabled": {
-                color: "text.faint",
-                backgroundColor: controlLight,
-            },
-            ...theme.applyStyles("dark", {
-                "&.Mui-disabled": { backgroundColor: controlDark },
-            }),
-        };
-    if (tone == "danger")
-        return {
-            color: "critical.main",
-            backgroundColor: "transparent",
-            border: "1px solid transparent",
-            "&:hover": { backgroundColor: "rgba(220, 38, 38, 0.08)" },
-            "&:active": { backgroundColor: "rgba(220, 38, 38, 0.14)" },
-            ...theme.applyStyles("dark", {
-                color: "critical.main",
-                "&:hover": { backgroundColor: "rgba(248, 113, 113, 0.14)" },
-                "&:active": { backgroundColor: "rgba(248, 113, 113, 0.2)" },
-            }),
-        };
-    return {
-        color: "text.base",
-        backgroundColor: surfaceLight,
-        border: "1px solid",
-        borderColor: "stroke.faint",
-        "&:hover": { backgroundColor: controlLight },
-        "&:active": { backgroundColor: "#e6e6e6" },
-        ...theme.applyStyles("dark", {
-            backgroundColor: surfaceDark,
-            "&:hover": { backgroundColor: controlDark },
-            "&:active": { backgroundColor: "#303030" },
-        }),
-    };
-};
-
-/** The style of the shared button, exported for the two cases that need to draw
- * a non-button element (an anchor, a label) that must still look like one. */
+/** Shared sizing for actions that render as a button, anchor or file label. */
 export const buttonSx =
     (tone: ButtonTone = "secondary", size: "page" | "row" = "page") =>
     (theme: Theme) => ({
+        ...theme.typography[size === "row" ? "small" : "body"],
         minWidth: 0,
-        flexShrink: 0,
-        height: size == "row" ? 30 : 36,
-        px: size == "row" ? 1.25 : 1.75,
+        minHeight: size === "row" ? 32 : 44,
+        maxWidth: "100%",
+        px: size === "row" ? 1.25 : 2,
+        py: size === "row" ? 0.75 : 1.5,
         gap: 0.5,
-        borderRadius: size == "row" ? "8px" : radiusControl,
-        fontSize: size == "row" ? fontSize.caption : 12.5,
-        fontWeight: 700,
+        borderRadius: "4px",
+        fontWeight: "medium",
         textTransform: "none" as const,
         whiteSpace: "nowrap" as const,
-        ...buttonToneSx(theme, tone),
-        "&.Mui-focusVisible": {
-            outline: "2px solid",
-            outlineColor: "accent.main",
-            outlineOffset: 2,
+        color:
+            tone === "danger"
+                ? "critical.main"
+                : tone === "primary"
+                  ? "accent.contrastText"
+                  : "text.base",
+        bgcolor:
+            tone === "primary"
+                ? "accent.main"
+                : tone === "secondary"
+                  ? "secondary.main"
+                  : "transparent",
+        "&:hover": {
+            bgcolor:
+                tone === "primary"
+                    ? "accent.dark"
+                    : tone === "secondary"
+                      ? "secondary.dark"
+                      : "action.hover",
+        },
+        "&:active": { filter: "brightness(0.94)" },
+        "&.Mui-disabled": {
+            color: "text.disabled",
+            bgcolor: "action.disabledBackground",
         },
     });
 
@@ -916,7 +866,7 @@ export const AppButton: React.FC<AppButtonProps> = ({
     ...props
 }) => {
     const style = buttonSx(tone, size);
-    const iconSize = size === "row" ? 12 : 14;
+    const iconSize = size === "row" ? 16 : 20;
     return (
         <FocusVisibleButton
             {...props}
@@ -928,7 +878,7 @@ export const AppButton: React.FC<AppButtonProps> = ({
             sx={(theme) => ({
                 ...style(theme),
                 position: "relative",
-                ...(iconOnly ? { width: size === "row" ? 30 : 36, px: 0 } : {}),
+                ...(iconOnly && { width: size === "row" ? 32 : 44, px: 0 }),
                 ...sx,
             })}
         >
@@ -959,7 +909,11 @@ export const AppButton: React.FC<AppButtonProps> = ({
                     </Box>
                 )}
                 {endIcon && (
-                    <HugeiconsIcon icon={endIcon} size={14} strokeWidth={2} />
+                    <HugeiconsIcon
+                        icon={endIcon}
+                        size={iconSize}
+                        strokeWidth={2}
+                    />
                 )}
             </Box>
             {busy !== undefined && (
@@ -1026,15 +980,14 @@ export const SegmentedControl = <T extends string>({
         direction="row"
         role="radiogroup"
         aria-label={label}
-        sx={(theme) => ({
+        sx={{
             flexShrink: 0,
             gap: 0.5,
             p: 0.5,
-            borderRadius: radiusControl,
-            backgroundColor: controlLight,
-            ...theme.applyStyles("dark", { backgroundColor: controlDark }),
+            borderRadius: 1,
+            bgcolor: "fill.faint",
             ...sx,
-        })}
+        }}
     >
         {options.map((option) => {
             const selected = option.value == value;
@@ -1048,7 +1001,7 @@ export const SegmentedControl = <T extends string>({
                     aria-label={iconsOnly ? option.label : undefined}
                     title={iconsOnly ? option.label : undefined}
                     onClick={() => onChange(option.value)}
-                    sx={(theme) => ({
+                    sx={{
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
@@ -1062,34 +1015,22 @@ export const SegmentedControl = <T extends string>({
                         borderRadius: "6px",
                         font: "inherit",
                         fontSize: fontSize.caption,
-                        fontWeight: 700,
+                        fontWeight: "medium",
                         whiteSpace: "nowrap",
                         cursor: "pointer",
                         color: selected ? "text.base" : "text.muted",
-                        backgroundColor: selected
-                            ? surfaceLight
-                            : "transparent",
+                        bgcolor: selected ? "background.paper" : "transparent",
                         "&:hover": {
-                            backgroundColor: selected
-                                ? surfaceLight
-                                : "rgba(0, 0, 0, 0.04)",
+                            bgcolor: selected
+                                ? "background.paper"
+                                : "action.hover",
                         },
                         "&:focus-visible": {
                             outline: "2px solid",
                             outlineColor: "accent.main",
                             outlineOffset: 1,
                         },
-                        ...theme.applyStyles("dark", {
-                            backgroundColor: selected
-                                ? "#2b2b2b"
-                                : "transparent",
-                            "&:hover": {
-                                backgroundColor: selected
-                                    ? "#2b2b2b"
-                                    : "rgba(255, 255, 255, 0.06)",
-                            },
-                        }),
-                    })}
+                    }}
                 >
                     {option.icon && (
                         <HugeiconsIcon
@@ -1161,7 +1102,7 @@ export const EmptyState: React.FC<{
                 sx={{
                     m: 0,
                     fontSize: fontSize.sectionTitle,
-                    fontWeight: 700,
+                    fontWeight: "medium",
                     lineHeight: "20px",
                 }}
             >
@@ -1173,7 +1114,7 @@ export const EmptyState: React.FC<{
                     sx={{
                         m: 0,
                         fontSize: fontSize.body,
-                        fontWeight: 500,
+                        fontWeight: "regular",
                         lineHeight: "19px",
                         color: "text.muted",
                         textWrap: "pretty",
@@ -1190,25 +1131,9 @@ export const EmptyState: React.FC<{
 /** A problem banner shown above a form, with `role="alert"` for assistive
  * tech. */
 export const Notice: React.FC<React.PropsWithChildren> = ({ children }) => (
-    <Box
-        role="alert"
-        sx={(theme) => ({
-            px: 1.5,
-            py: 1,
-            borderRadius: "10px",
-            fontSize: fontSize.body,
-            fontWeight: 500,
-            lineHeight: "19px",
-            color: "critical.main",
-            backgroundColor: "rgba(220, 38, 38, 0.08)",
-            ...theme.applyStyles("dark", {
-                color: "critical.main",
-                backgroundColor: "rgba(248, 113, 113, 0.14)",
-            }),
-        })}
-    >
+    <Alert severity="error" role="alert">
         {children}
-    </Box>
+    </Alert>
 );
 
 // ---------------------------------------------------------------- hints
@@ -1283,7 +1208,7 @@ export const DisabledNote: React.FC<{ reason: string }> = ({ reason }) => (
             sx={{
                 m: 0,
                 fontSize: fontSize.micro,
-                fontWeight: 500,
+                fontWeight: "regular",
                 lineHeight: "16px",
                 color: "text.faint",
                 textWrap: "pretty",
@@ -1344,7 +1269,7 @@ export const ChoiceMenu: React.FC<ChoiceMenuProps> = ({
                 slotProps={{
                     paper: {
                         sx: [
-                            popupPaperSx,
+                            accountMenuPaperSx,
                             {
                                 minWidth: {
                                     xs: "min(260px, calc(100vw - 24px))",
@@ -1364,19 +1289,15 @@ export const ChoiceMenu: React.FC<ChoiceMenuProps> = ({
                             item.onSelect?.();
                         }}
                         sx={{
-                            gap: 1,
-                            alignItems: "center",
+                            ...accountMenuItemSx,
                             justifyContent: "space-between",
-                            py: 0.9,
-                            fontSize: fontSize.body,
-                            fontWeight: 600,
                         }}
                     >
                         <Stack sx={{ flex: 1, minWidth: 0 }}>
                             <Typography
                                 sx={{
                                     fontSize: fontSize.body,
-                                    fontWeight: 600,
+                                    fontWeight: "medium",
                                     color: item.danger
                                         ? "critical.main"
                                         : "text.base",
@@ -1388,7 +1309,7 @@ export const ChoiceMenu: React.FC<ChoiceMenuProps> = ({
                                 <Typography
                                     sx={{
                                         fontSize: fontSize.micro,
-                                        fontWeight: 500,
+                                        fontWeight: "regular",
                                         lineHeight: "16px",
                                         color: "text.muted",
                                         whiteSpace: "normal",

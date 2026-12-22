@@ -47,7 +47,7 @@ export const ReadonlyStatusChip: React.FC<ReadonlyStatusChipProps> = ({
                 px: 1,
                 py: 0.5,
                 borderRadius: "999px",
-                fontSize: 12,
+                typography: "mini",
                 fontWeight: 600,
                 lineHeight: "16px",
                 color: "text.muted",
@@ -86,7 +86,7 @@ export const DataSourceIcon: React.FC<DataSourceIconProps> = ({
             width: 40,
             height: 40,
             flexShrink: 0,
-            borderRadius: "12px",
+            borderRadius: 1,
             color: connected ? "accent.main" : "text.faint",
             backgroundColor: connected
                 ? "rgba(150, 16, 214, 0.09)"
@@ -114,8 +114,8 @@ export const ReadonlyBadge: React.FC = () => (
     <Typography
         component="span"
         sx={{
-            fontSize: 11,
-            fontWeight: 700,
+            typography: "mini",
+            fontWeight: "medium",
             letterSpacing: "0.02em",
             textTransform: "uppercase",
             color: "text.faint",

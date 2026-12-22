@@ -1,3 +1,4 @@
+import { EnteSwitch } from "ente-base/components/EnteSwitch";
 import {
     createMCPCredential,
     deleteMCPCredential,
@@ -18,7 +19,6 @@ import {
     Checkbox,
     CircularProgress,
     Stack,
-    Switch,
     TextField,
     Typography,
 } from "@mui/material";
@@ -32,7 +32,6 @@ import {
     PencilEdit02Icon,
     PlugIcon,
 } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
 import log from "ente-base/log";
 import { t } from "i18next";
 import React, { useCallback, useEffect, useState } from "react";
@@ -44,6 +43,7 @@ import {
     ChoiceMenu,
     EmptyState,
     InfoHint,
+    ListIcon,
     ListRow,
     MotionKeyframes,
     Notice,
@@ -142,7 +142,6 @@ const McpPage: React.FC = () => {
     return (
         <PageShell
             title={t("aw_mcp_title")}
-            subtitle={t("aw_mcp_subtitle")}
             backTo={backTargetFor("/mcp-settings")}
         >
             <MotionKeyframes />
@@ -150,7 +149,7 @@ const McpPage: React.FC = () => {
 
             <Card variant="plain">
                 <ListRow
-                    leading={<LeadIcon icon={PlugIcon} />}
+                    leading={<ListIcon icon={PlugIcon} />}
                     title={t("aw_mcp_enabled")}
                     description={
                         data?.enabled
@@ -160,7 +159,7 @@ const McpPage: React.FC = () => {
                             : t("aw_mcp_off_note")
                     }
                     end={
-                        <Switch
+                        <EnteSwitch
                             checked={data?.enabled ?? false}
                             disabled={!data || busy === "toggle"}
                             onChange={(event) => void toggle(event.target.checked)}
@@ -281,29 +280,6 @@ const McpPage: React.FC = () => {
     );
 };
 
-/** The square mark a settings row leads with, the same as the settings card. */
-const LeadIcon: React.FC<{ icon: typeof Key01Icon }> = ({ icon }) => (
-    <Stack
-        aria-hidden
-        sx={(theme) => ({
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            width: 30,
-            height: 30,
-            flexShrink: 0,
-            borderRadius: "9px",
-            color: "text.muted",
-            backgroundColor: "rgba(0, 0, 0, 0.04)",
-            ...theme.applyStyles("dark", {
-                backgroundColor: "rgba(255, 255, 255, 0.06)",
-            }),
-        })}
-    >
-        <HugeiconsIcon icon={icon} size={16} strokeWidth={1.8} />
-    </Stack>
-);
-
 /** A hint line that is always visible, for a row whose choice needs saying. */
 const HintLine: React.FC<{ text: string }> = ({ text }) => (
     <Stack direction="row" sx={{ gap: 0.5, alignItems: "center", mt: 0.25 }}>
@@ -389,7 +365,7 @@ const ReadOnlyValue: React.FC<{ value: string; label?: string }> = ({ value, lab
             minWidth: 0,
             px: 1.25,
             py: 0.75,
-            borderRadius: "9px",
+            borderRadius: 1,
             border: "1px solid",
             borderColor: "stroke.faint",
             backgroundColor: "rgba(0, 0, 0, 0.03)",
@@ -443,7 +419,7 @@ const CredentialRow: React.FC<{
     return (
         <ListRow
             last={last}
-            leading={<LeadIcon icon={Key01Icon} />}
+            leading={<ListIcon icon={Key01Icon} />}
             title={credential.name}
             description={grantSummary(credential.grants, sources)}
             end={
@@ -559,7 +535,7 @@ const CredentialForm: React.FC<{
         <Card>
             <Stack sx={{ gap: 1.75 }}>
                 <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
-                    <Typography sx={{ flex: 1, fontSize: 15, fontWeight: 700 }}>
+                    <Typography sx={{ flex: 1, typography: "body", fontWeight: "medium" }}>
                         {credential ? t("aw_mcp_form_edit_title") : t("aw_mcp_form_create_title")}
                     </Typography>
                 </Stack>
@@ -653,7 +629,7 @@ const ExpiryChoice: React.FC<{
         <Stack sx={{ minWidth: 168 }}>
             <Typography
                 component="label"
-                sx={{ fontSize: fontSize.micro, fontWeight: 650, color: "text.muted", mb: 0.5 }}
+                sx={{ fontSize: fontSize.micro, fontWeight: "medium", color: "text.muted", mb: 0.5 }}
             >
                 {t("aw_mcp_expiry")}
             </Typography>
@@ -692,7 +668,7 @@ const SourceGrant: React.FC<{
             sx={(theme) => ({
                 gap: 1,
                 p: 1.25,
-                borderRadius: "10px",
+                borderRadius: 1,
                 border: "1px solid",
                 borderColor: "stroke.faint",
                 ...theme.applyStyles("dark", { backgroundColor: "rgba(255,255,255,0.02)" }),
@@ -703,7 +679,7 @@ const SourceGrant: React.FC<{
                 sx={{ gap: 1, alignItems: { sm: "center" } }}
             >
                 <Stack sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography noWrap sx={{ fontSize: fontSize.rowTitle, fontWeight: 650 }}>
+                    <Typography noWrap sx={{ fontSize: fontSize.rowTitle, fontWeight: "medium" }}>
                         {source.name}
                     </Typography>
                     <Typography noWrap sx={{ fontSize: fontSize.caption, color: "text.muted" }}>
@@ -836,7 +812,7 @@ const SourceModeChoice: React.FC<{
                 flexShrink: 0,
                 gap: 0.5,
                 p: 0.5,
-                borderRadius: "9px",
+                borderRadius: 1,
                 backgroundColor: "rgba(0, 0, 0, 0.05)",
                 ...theme.applyStyles("dark", { backgroundColor: "rgba(255, 255, 255, 0.07)" }),
             })}
@@ -859,7 +835,7 @@ const SourceModeChoice: React.FC<{
                             px: 1,
                             font: "inherit",
                             fontSize: fontSize.caption,
-                            fontWeight: 700,
+                            fontWeight: "medium",
                             whiteSpace: "nowrap",
                             cursor: disabled ? "not-allowed" : "pointer",
                             color: selected ? "text.base" : "text.muted",
@@ -999,7 +975,7 @@ const fieldSx = {
     "& .MuiFormHelperText-root": {
         mx: 0,
         mt: 0.5,
-        fontSize: 11.5,
+        typography: "mini",
         fontWeight: 500,
         lineHeight: "16px",
     },

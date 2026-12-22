@@ -4,7 +4,8 @@ import log from "ente-base/log";
 import { t } from "i18next";
 import { useRouter } from "next/router";
 import React, { useCallback, useState } from "react";
-import { fontSize, surfaceDark, surfaceLight } from "./design";
+import { islandSurfaceDark, islandSurfaceLight } from "../auth-layout-styles";
+import { fontSize } from "./design";
 import { AppButton, Card, Notice, SectionHeader } from "./ui";
 
 /**
@@ -58,10 +59,10 @@ export const VaultRebuildDialog: React.FC<{
                     borderRadius: "16px",
                     border: "1px solid",
                     borderColor: "stroke.faint",
-                    backgroundColor: surfaceLight,
+                    backgroundColor: islandSurfaceLight,
                     boxShadow: "0 20px 48px rgba(0, 0, 0, 0.2)",
                     ...theme.applyStyles("dark", {
-                        backgroundColor: surfaceDark,
+                        backgroundColor: islandSurfaceDark,
                     }),
                 })}
             >

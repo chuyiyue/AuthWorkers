@@ -541,7 +541,7 @@ const AccountHead: React.FC<{
                     noWrap
                     sx={{
                         fontSize: fontSize.rowTitle,
-                        fontWeight: 650,
+                        fontWeight: "medium",
                         lineHeight: "20px",
                     }}
                 >
