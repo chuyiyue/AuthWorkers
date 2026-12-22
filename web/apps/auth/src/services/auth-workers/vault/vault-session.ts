@@ -45,7 +45,11 @@ import {
 } from "./crypto";
 import { forgetDevice, purgeLegacyVaultStorage } from "./device-storage";
 import type { EnteBinding } from "./ente-session-storage";
-import type { createEnteSessionStore, EnteRestoration } from "./ente-sessions";
+import type {
+    createEnteSessionStore,
+    EnteRestoration,
+    RestoreEnteSessionOptions,
+} from "./ente-sessions";
 import { normalizeOtp } from "./otp";
 import {
     LOCAL_SOURCE_ID,
@@ -414,7 +418,15 @@ export const mirrorSourceIntoVault = (
         const sourceName = sourceDisplayName(vault, sourceId);
         try {
             const rows = [...vault.entries.values()];
-            const originals = rows
+            // What the last pull left for this source. Display-only sources are
+            // read straight from Ente and never persisted here, and a run that
+            // just finished has its rows in this map rather than in KV — so the
+            // mirror has to read both or it would copy the previous run's data.
+            const live = (vault.liveEntries.get(sourceId) ?? []).map(
+                (entry) => ({ entry }),
+            );
+            const candidates = [...rows, ...live];
+            const originals = candidates
                 .map(({ entry }) => entry)
                 .filter(
                     (entry) =>
@@ -508,6 +520,42 @@ export const mirrorSourceIntoVault = (
             throw error;
         }
     });
+
+/**
+ * The one path a user's explicit "sync this source" takes.
+ *
+ * Reading Ente and copying into this vault are two halves of one instruction,
+ * and opening a page no longer runs either, so the order is fixed here: pull
+ * from Ente first, then mirror what was just pulled. Without the pull the mirror
+ * would copy the rows left over from the previous run and report a success the
+ * screen has no reason to believe.
+ *
+ * A display-only source is pulled and not mirrored — that is what "show only"
+ * means, so it is not an error. A pull that fails, expires or is revoked throws
+ * an `EnteSyncError` carrying the restoration, and nothing is mirrored: the
+ * caller shows the reason and the vault keeps the codes it already had.
+ */
+export const syncEnteSource = async (
+    sourceId: string,
+    trigger: SyncTrigger = "manual",
+) => {
+    const restoration = await restoreEnteSession(sourceId, trigger);
+    // `restored` is the only status that means the pull actually finished: the
+    // other four are the reasons it did not, and they are what the caller shows.
+    if (restoration.status !== "restored") throw new EnteSyncError(restoration);
+    const provider = active?.providers.get(sourceId);
+    if (!provider) throw new Error("Unknown Ente source");
+    if (sourceModeOf(provider) !== "mirror") return;
+    await mirrorSourceIntoVault(sourceId, trigger);
+};
+
+/** A pull that ended somewhere other than a finished run, as an error. */
+export class EnteSyncError extends Error {
+    constructor(readonly restoration: EnteRestoration) {
+        super(`Ente sync did not run (${restoration.status})`);
+        this.name = "EnteSyncError";
+    }
+}
 
 /** The OTP payload a mirrored copy has to match; everything else is local. */
 const fingerprintFields = (entry: VaultOtp) => ({
@@ -714,13 +762,20 @@ async function mount(
                 ({ type, disconnected }) => type === "ente" && !disconnected,
             )
             .map(({ id }) => id);
+        // Opening the vault reads this deployment's own records and stops
+        // there: the stored Ente sessions are read for their state, never
+        // replayed against Ente. Syncing is a button (or a binding), so a first
+        // paint costs no Ente request and writes no sync history (Roye
+        // 2026-12-22 19:14).
         if (ids.length) {
             vault.restoration = Promise.all(
                 ids.map(async (id) => {
                     try {
                         return [
                             id,
-                            await restoreEnteSession(id, "open"),
+                            await restoreEnteSession(id, "open", {
+                                sync: false,
+                            }),
                         ] as const;
                     } catch {
                         return [
@@ -1492,8 +1547,12 @@ export const waitForEnteRestoration = () =>
     active?.restoration ?? Promise.resolve({});
 export const restoreEnteSession = async (
     id: string,
-    trigger: SyncTrigger = "open",
-) => (await enteSessions()).restore(id, trigger);
+    // The default is the one trigger a run can be recorded under when a caller
+    // does not say: a page open never reaches here, because the open path passes
+    // `sync: false` and the user's own actions pass what really happened.
+    trigger: SyncTrigger = "manual",
+    options?: RestoreEnteSessionOptions,
+) => (await enteSessions()).restore(id, trigger, options);
 export const getEnteRestoration = async (id: string) =>
     (await enteSessions()).state(id);
 

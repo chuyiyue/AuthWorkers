@@ -215,6 +215,68 @@ const sources = [
     },
 ];
 
+/**
+ * The synthetic Ente bindings, and the pulls they answer.
+ *
+ * A capture has to show the two halves of the manual-only change: a page that
+ * opens and pulls nothing, then a button that pulls. So the harness keeps one
+ * session per source, sealed with the real `encryptEnteBinding` under the
+ * harness vault's key, and stands in for the Ente API's diff endpoint.
+ *
+ * `window.__entePullCount` is the number the screenshot script asserts on: zero
+ * while the page is loading, more than zero after the button.
+ */
+const demoBindings = new Map<string, CipherBox>();
+const demoSessionSaved = new Set<string>();
+/** The token and master key are placeholders, like every other secret here. */
+const demoEnteBinding = {
+    token: "synthetic-ente-token",
+    masterKey: "A".repeat(43) + "=",
+};
+
+declare global {
+    interface Window {
+        __entePullCount?: number;
+        __entePullsStarted?: number;
+    }
+}
+
+const countPull = () => {
+    window.__entePullCount = (window.__entePullCount ?? 0) + 1;
+    window.__entePullsStarted = (window.__entePullsStarted ?? 0) + 1;
+};
+
+/** The Ente side of a manual sync: one empty diff page, and a count of them. */
+const answerEntePull = () => {
+    countPull();
+    return new Response(JSON.stringify({ diff: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+    });
+};
+
+/**
+ * The account's authenticator key, sealed for the synthetic binding.
+ *
+ * A manual sync reads this first and decrypts it with the binding's master key;
+ * the engine then pulls the diff with the key it gets back. Sealing it with the
+ * real `encryptBox` under the harness's placeholder master key keeps that path
+ * genuine — nothing here can be accepted unless the crypto actually works.
+ */
+let demoKeyBox: Promise<Awaited<ReturnType<typeof sealDemoKeyBox>>> | undefined;
+
+const sealDemoKeyBox = async () => {
+    const { encryptBox } = await import("ente-prelogin-wasm");
+    const authenticatorKey = crypto.getRandomValues(new Uint8Array(32));
+    const box = await encryptBox(
+        btoa(String.fromCharCode(...authenticatorKey)),
+        demoEnteBinding.masterKey,
+    );
+    return box as { encryptedData: string; nonce: string };
+};
+
+const encryptDemoAuthenticatorKey = () => (demoKeyBox ??= sealDemoKeyBox());
+
 const remoteGymIcon =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0ea5e9"/><circle cx="18" cy="32" r="7" fill="#fff"/><circle cx="46" cy="32" r="7" fill="#fff"/><rect x="18" y="29" width="28" height="6" fill="#fff"/></svg>';
 
@@ -309,6 +371,29 @@ export const installVaultDemo = async (
     const built = await buildVault(demoEntries);
     const original = globalThis.fetch.bind(globalThis);
 
+    // The bindings the harness sources are "already bound with". Sealed by the
+    // real function, under the real vault id and key, so the screens decrypt
+    // them exactly as they would a Worker record.
+    const { encryptEnteBinding } = await import(
+        "@/services/auth-workers/vault/ente-session-storage"
+    );
+    demoBindings.clear();
+    demoSessionSaved.clear();
+    for (const source of sources) {
+        demoBindings.set(
+            source.id,
+            await encryptEnteBinding(
+                demoEnteBinding,
+                built.envelope.vaultId,
+                source.id,
+                masterKey,
+            ),
+        );
+        demoSessionSaved.add(source.id);
+    }
+    window.__entePullCount = 0;
+    window.__entePullsStarted = 0;
+
     // The settings record the screens read: encrypted with the same vault key,
     // exactly like the deployed Worker's `vault:meta.settings`.
     const { encryptSettings } =
@@ -346,7 +431,9 @@ export const installVaultDemo = async (
                 sourceName:
                     "ops-very-long-account-name.example@subdomain.example.com",
                 sourceType: "ente",
-                trigger: "open",
+                // A page-open run is what the manual-only change stopped
+                // producing; the harness shows only runs a user asked for.
+                trigger: "manual",
                 ok: false,
                 counts: {
                     pulled: 0,
@@ -408,6 +495,26 @@ export const installVaultDemo = async (
         const method = (init?.method ?? "GET").toUpperCase();
         const sourceId = parsed.searchParams.get("sourceId") ?? undefined;
 
+        // The one request a manual sync makes to Ente. It is counted, so the
+        // capture script can assert that loading the page made none of them.
+        if (parsed.hostname === "api.ente.com" && path === "/authenticator/entity/diff")
+            return answerEntePull();
+
+        // A real manual sync asks for the account's authenticator key first, and
+        // the key is a box the app decrypts with the binding's master key. It is
+        // sealed here with the real `encryptBox`, so the engine runs its real
+        // decrypt and the capture never invents an answer it would not accept.
+        if (parsed.hostname === "api.ente.com" && path === "/authenticator/key") {
+            const box = await encryptDemoAuthenticatorKey();
+            return new Response(
+                JSON.stringify({
+                    encryptedKey: box.encryptedData,
+                    header: box.nonce,
+                }),
+                { status: 200, headers: { "Content-Type": "application/json" } },
+            );
+        }
+
         if (path.endsWith("/api/v1/auth/session"))
             return json({ username: "demo-admin" });
 
@@ -418,11 +525,29 @@ export const installVaultDemo = async (
                 key: btoa(String.fromCharCode(...masterKey)),
             });
 
-        // The session probe every Ente source runs after unlock. Answering
-        // "nothing saved" is honest here: there is no real Ente session, and a
-        // 404 from the harness would show up as a console error.
-        if (/\/api\/v1\/vault\/sources\/[^/]+\/session$/.test(path))
-            return json({ enabled: false, box: null });
+        // The session probe every Ente source runs after unlock. The harness
+        // answers with the synthetic binding written below, so a capture shows a
+        // source that can actually be synced — and, since opening no longer
+        // syncs, shows it waiting for the button.
+        if (/\/api\/v1\/vault\/sources\/[^/]+\/session$/.test(path)) {
+            const id = /\/([^/]+)\/session$/.exec(path)?.[1] ?? "";
+            if (method === "PUT") {
+                // The binding's ciphertext is opaque to the harness; recording
+                // that it arrived is all the screen needs.
+                demoSessionSaved.add(id);
+                return json({});
+            }
+            if (method === "DELETE") {
+                demoSessionSaved.delete(id);
+                return json({});
+            }
+            const box = demoBindings.get(id);
+            return json(
+                box && demoSessionSaved.has(id)
+                    ? { enabled: true, box }
+                    : { enabled: false, box: null },
+            );
+        }
 
         if (path.endsWith("/api/v1/vault/status"))
             return json({
@@ -473,7 +598,40 @@ export const installVaultDemo = async (
             });
         }
 
-        if (path.endsWith("/api/v1/vault/settings")) {
+        // A sync writes the rows it pulled and bumped. The harness accepts the
+        // write and remembers it, so a manual run finishes here instead of
+        // reaching for a server that is not running.
+        const writeEntry = /\/api\/v1\/vault\/entries\/([^/]+)$/.exec(path);
+        if (writeEntry && (method === "PUT" || method === "POST")) {
+            const body = JSON.parse(String(init?.body ?? "{}")) as {
+                ciphertext?: string;
+                nonce?: string;
+            };
+            if (writeEntry[1] !== "batch" && body.ciphertext && body.nonce) {
+                built.boxes.set(writeEntry[1]!, {
+                    box: { ciphertext: body.ciphertext, nonce: body.nonce },
+                    revision: 2,
+                });
+            }
+            return json({ entry: { id: writeEntry[1], revision: 2 } });
+        }
+
+        if (path.endsWith("/api/v1/vault/entries") && method === "POST") {
+            const body = JSON.parse(String(init?.body ?? "{}")) as {
+                id?: string;
+                ciphertext?: string;
+                nonce?: string;
+            };
+            if (body.id && body.ciphertext && body.nonce) {
+                built.boxes.set(body.id, {
+                    box: { ciphertext: body.ciphertext, nonce: body.nonce },
+                    revision: 1,
+                });
+            }
+            return json({ entry: { id: body.id, revision: 1 } });
+        }
+
+                if (path.endsWith("/api/v1/vault/settings")) {
             if (method !== "PUT")
                 return json({ box: settingsBox, revision: settingsRevision });
             settingsRevision += 1;

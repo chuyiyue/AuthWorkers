@@ -11,8 +11,8 @@ import {
     getVaultDisplayName,
     getVaultStatus,
     isUnlocked,
-    mirrorSourceIntoVault,
     setProviderMode,
+    syncEnteSource,
 } from "@/services/auth-workers/vault/ui-session";
 import { removeEnteSession } from "@/services/auth-workers/vault/vault-session";
 import {
@@ -33,11 +33,7 @@ import { backTargetFor } from "./navigation";
 import { useAdminSession } from "./session";
 import { sourceIconSrc } from "./source-icons";
 import { SourceSessionToggle } from "./SourceSessionToggle";
-import {
-    syncChipLabel,
-    type SyncBubbleState,
-    type SyncSummary,
-} from "./sync-badges";
+import { chipTone, syncChipLabel, type SyncSummary } from "./sync-badges";
 import { SyncHistorySection } from "./SyncHistoryList";
 import {
     AppButton,
@@ -270,8 +266,18 @@ const DataSourcesPage: React.FC = () => {
 
 export default DataSourcesPage;
 
-const chipTone = (state: SyncBubbleState) =>
-    state == "synced" ? "success" : state == "syncing" ? "warning" : "critical";
+/**
+ * How many codes the row can count for a source, read from the vault after a
+ * run. Both the source's own rows and the copies mirrored from it count, so the
+ * number survives a switch between show-only and syncing.
+ */
+const countOfSource = (id: string) => {
+    const entries = getEntries();
+    return (
+        entries.filter((entry) => entry.sourceId === id).length +
+        entries.filter((entry) => entry.mirroredFromSourceId === id).length
+    );
+};
 
 interface EnteRowProps {
     id: string;
@@ -302,10 +308,12 @@ const EnteRow: React.FC<EnteRowProps> = ({
 }) => {
     const [editing, setEditing] = useState(false);
     const [busy, setBusy] = useState(false);
-    // What the row says before anything runs: the last run, if the source has
-    // one, which is what the record keeps across devices.
+    // What the row says before anything runs: nothing has synced in this tab
+    // yet, so the row waits for the button and shows the last run the vault
+    // remembers, if it remembers one. Opening a page does not sync, so a green
+    // `synced` here would be claiming a run that did not happen.
     const [summary, setSummary] = useState<SyncSummary>(() => ({
-        state: "synced",
+        state: "pending",
         at: lastSyncedAt,
     }));
 
@@ -325,14 +333,12 @@ const EnteRow: React.FC<EnteRowProps> = ({
             await setProviderMode(id, next);
             // Turning mirroring on copies the source's codes in immediately; the
             // mode is the instruction, so a user should not have to press a
-            // second button to see it happen.
-            const counts =
-                next === "mirror"
-                    ? await mirrorSourceIntoVault(id, "manual")
-                    : undefined;
+            // second button to see it happen. The pull comes first: with no
+            // opening sync there is nothing fresh to copy otherwise.
+            if (next === "mirror") await syncEnteSource(id, "manual");
             setSummary({
                 state: "synced",
-                count: counts?.total,
+                count: countOfSource(id),
                 at: Date.now(),
             });
             onNotice({ tone: "ok", text: t("aw_datasource_mode_saved") });
@@ -346,22 +352,24 @@ const EnteRow: React.FC<EnteRowProps> = ({
         }
     };
 
+    // The sync button, and the only way this row reaches Ente. It pulls the
+    // source, mirrors it when the mode says so, and says what happened.
     const syncNow = async () => {
         setBusy(true);
         setSummary((current) => ({ ...current, state: "syncing" }));
         try {
-            const counts = await mirrorSourceIntoVault(id, "manual");
+            await syncEnteSource(id, "manual");
             setSummary({
                 state: "synced",
-                count: counts.total,
+                count: countOfSource(id),
                 at: Date.now(),
             });
             onNotice({ tone: "ok", text: t("aw_datasource_mirror_saved") });
             onChange();
         } catch (e) {
-            log.error("Failed to mirror source", e);
+            log.error("Failed to sync source", e);
             setSummary((current) => ({ ...current, state: "failed" }));
-            onNotice({ tone: "error", text: t("aw_datasource_mode_failed") });
+            onNotice({ tone: "error", text: t("aw_datasource_sync_failed") });
         } finally {
             setBusy(false);
         }

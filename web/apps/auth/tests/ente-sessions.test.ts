@@ -6,9 +6,15 @@ import {
 import { createEnteSessionStore } from "../src/services/auth-workers/vault/ente-sessions";
 import type { CipherBox } from "../src/services/auth-workers/vault/types";
 
+// Every engine's pull is counted here, so a test can say "this restore ran the
+// engine" or "it built one and stopped" without reading mock call order.
+const engineRuns: string[] = [];
 vi.mock("../src/services/auth-workers/sync/ente", () => ({
     createVaultEnteSync: () => ({
-        syncNow: async () => ({ state: "complete" }),
+        syncNow: async (trigger: string) => {
+            engineRuns.push(trigger);
+            return { state: "complete" };
+        },
     }),
 }));
 vi.mock("ente-base/http", () => ({ isHTTP401Error: () => false }));
@@ -18,7 +24,10 @@ const key = new Uint8Array(32);
 const vaultId = crypto.randomUUID();
 const sourceId = crypto.randomUUID();
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+    engineRuns.length = 0;
+    vi.unstubAllGlobals();
+});
 
 test("session ciphertext authenticates vault and source", async () => {
     const box = await encryptEnteBinding(binding, vaultId, sourceId, key);
@@ -118,7 +127,7 @@ test("records restoration failures once without duplicating restored syncs", asy
 
     // Restored: recorded by createVaultEnteSync.track(), NOT by ente-sessions.
     await makeStore().save(sourceId, binding);
-    expect((await makeStore().restore(sourceId, "open")).status).toBe(
+    expect((await makeStore().restore(sourceId, "manual")).status).toBe(
         "restored",
     );
     expect(recorded).toHaveLength(0);
@@ -160,20 +169,61 @@ test("records restoration failures once without duplicating restored syncs", asy
     });
 
     // Vault error: fetch rejects, recorded once with failure { kind: "vault" }.
+    // A page-open restore is told not to sync, so even a failure records
+    // nothing: the user did not ask for a run (Roye 2026-12-22 19:14).
     vi.stubGlobal(
         "fetch",
         vi.fn<typeof globalThis.fetch>(async () => {
             throw new Error("KV down");
         }),
     );
-    expect(await makeStore().restore(sourceId, "open")).toMatchObject({
+    expect(
+        await makeStore().restore(sourceId, "open", { sync: false }),
+    ).toMatchObject({
+        status: "error",
+        failure: "vault",
+    });
+    expect(recorded).toHaveLength(2);
+    // The same failure on a manual press is recorded, as manual.
+    expect(await makeStore().restore(sourceId, "manual")).toMatchObject({
         status: "error",
         failure: "vault",
     });
     expect(recorded).toHaveLength(3);
     expect(recorded[2]).toMatchObject({
-        trigger: "open",
+        trigger: "manual",
         ok: false,
         failure: { kind: "vault" },
     });
+});
+
+test("a restore told not to sync reads the session and leaves Ente alone", async () => {
+    let box: CipherBox | null = null;
+    vi.stubGlobal(
+        "fetch",
+        vi.fn<typeof globalThis.fetch>(async (_url, init) => {
+            if (init?.method === "PUT" && typeof init.body === "string")
+                box = JSON.parse(init.body) as CipherBox;
+            return Response.json({ success: true, data: { enabled: true, box } });
+        }),
+    );
+    const recorded: unknown[] = [];
+    const store = createEnteSessionStore(
+        vaultId,
+        key,
+        () => {},
+        new AbortController().signal,
+        { recordHistory: (entry) => recorded.push(entry) },
+    );
+    await store.save(sourceId, binding);
+    const opened = await store.restore(sourceId, "open", { sync: false });
+    expect(opened).toMatchObject({ status: "restored", syncEnabled: true });
+    // The engine is built and kept, so the button can use it, but nothing runs.
+    expect(store.engine(sourceId)).toBeDefined();
+    expect(engineRuns).toEqual([]);
+    expect(recorded).toEqual([]);
+    // The same store still pulls when asked, exactly once.
+    await store.restore(sourceId, "manual");
+    expect(engineRuns).toEqual(["manual"]);
+    expect(recorded).toEqual([]);
 });

@@ -25,13 +25,11 @@ import {
     sourceIconSrc,
 } from "../src/components/auth-workers/source-icons";
 import {
+    chipTone,
     clockTime,
     syncChipLabel,
 } from "../src/components/auth-workers/sync-badges";
-import {
-    artScaleFor,
-    issuerArtScale,
-} from "../src/components/auth-workers/icon-shape";
+import { artScaleFor, issuerArtScale } from "../src/components/auth-workers/icon-shape";
 
 /**
  * Round four: the pieces the data source screen is built from. Each test pins a
@@ -107,6 +105,24 @@ test("the sync bubble reads as state, then count, then time", () => {
     expect(
         syncChipLabel({ state: "synced", count: 12, at }, { withTime: false }),
     ).toBe("Synced · 12 codes");
+});
+
+test("a source that has not run in this tab reads as waiting, not as synced", () => {
+    const at = new Date(2026, 11, 22, 9, 41).getTime();
+    // Opening a page no longer syncs, so the row must not claim a run: it names
+    // the last run the vault remembers and waits for the button.
+    expect(syncChipLabel({ state: "pending", at })).toBe(
+        `Not synced yet · last ${clockTime(at)}`,
+    );
+    // A source that has never synced has no time to name.
+    expect(syncChipLabel({ state: "pending" })).toBe("Not synced yet");
+});
+
+test("the pending chip is neutral and the failed chip is red", () => {
+    // A waiting source is not a warning and is certainly not a failure.
+    expect(chipTone("pending")).toBe("neutral");
+    expect(chipTone("failed")).toBe("critical");
+    expect(chipTone("synced")).toBe("success");
 });
 
 test("artwork is drawn large by default and at full size when the file is a wordmark", () => {
