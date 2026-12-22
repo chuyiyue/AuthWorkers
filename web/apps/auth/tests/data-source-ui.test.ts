@@ -24,7 +24,7 @@ import {
     sourceIconOptions,
     sourceIconSrc,
 } from "../src/components/auth-workers/source-icons";
-import { clockTime, syncBubbleText } from "../src/components/auth-workers/sync-badges";
+import { clockTime, syncChipLabel } from "../src/components/auth-workers/sync-badges";
 import { artScaleFor, issuerArtScale } from "../src/components/auth-workers/icon-shape";
 
 /**
@@ -80,22 +80,23 @@ test("the logo map survives a settings round trip and drops ids this build canno
 
 test("the sync bubble reads as state, then count, then time", () => {
     const at = new Date(2026, 11, 22, 9, 41).getTime();
-    expect(
-        syncBubbleText({ state: "synced", count: 12, at }),
-    ).toEqual(["Synced", "12 codes", clockTime(at)]);
-    expect(syncBubbleText({ state: "syncing", count: 3 })).toEqual([
+    const label = (summary: Parameters<typeof syncChipLabel>[0]) =>
+        syncChipLabel(summary).split(" · ");
+    expect(label({ state: "synced", count: 12, at })).toEqual([
+        "Synced",
+        "12 codes",
+        clockTime(at),
+    ]);
+    expect(label({ state: "syncing", count: 3 })).toEqual([
         "Syncing",
         "3 codes so far",
     ]);
-    expect(syncBubbleText({ state: "failed", at })).toEqual([
-        "Failed",
-        clockTime(at),
-    ]);
+    expect(label({ state: "failed", at })).toEqual(["Failed", clockTime(at)]);
     // Never a bare state with no numbers: the point of the bubble is the count.
-    expect(syncBubbleText({ state: "synced", count: 0 })).toEqual([
-        "Synced",
-        "0 codes",
-    ]);
+    expect(label({ state: "synced", count: 0 })).toEqual(["Synced", "0 codes"]);
+    // A phone row drops the time rather than wrapping the bubble.
+    expect(syncChipLabel({ state: "synced", count: 12, at }, { withTime: false }))
+        .toBe("Synced · 12 codes");
 });
 
 test("artwork is drawn large by default and at full size when the file is a wordmark", () => {

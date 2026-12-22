@@ -1,62 +1,11 @@
 import { rebuildVault } from "@/services/auth-workers/vault/ui-session";
-import { Box, Stack, Typography, type Theme } from "@mui/material";
-import { FocusVisibleButton } from "ente-base/components/mui/FocusVisibleButton";
+import { Box, Stack, Typography } from "@mui/material";
 import log from "ente-base/log";
 import { t } from "i18next";
 import { useRouter } from "next/router";
 import React, { useCallback, useState } from "react";
-import { AuthWorkersCard } from "./primitives";
-
-const primaryButtonSx = (theme: Theme) => ({
-    minWidth: 0,
-    height: 36,
-    px: 2,
-    borderRadius: "10px",
-    fontSize: 13,
-    fontWeight: 700,
-    textTransform: "none",
-    color: "#fff",
-    backgroundColor: theme.vars.palette.accent.main,
-    "&:hover": { filter: "brightness(1.08)" },
-    "&.Mui-disabled": { color: "text.faint", backgroundColor: "fill.faint" },
-    "&.Mui-focusVisible": {
-        outline: "2px solid",
-        outlineColor: "accent.main",
-        outlineOffset: 2,
-    },
-    ...theme.applyStyles("dark", { color: "#000" }),
-});
-
-const secondaryButtonSx = (theme: Theme) => ({
-    minWidth: 0,
-    height: 36,
-    px: 1.75,
-    borderRadius: "9px",
-    fontSize: 12.5,
-    fontWeight: 700,
-    textTransform: "none",
-    color: "text.base",
-    backgroundColor: "#f4f4f4",
-    "&:hover": { backgroundColor: "#ececec" },
-    "&.Mui-disabled": { color: "text.faint", backgroundColor: "fill.faint" },
-    "&.Mui-focusVisible": {
-        outline: "2px solid",
-        outlineColor: "accent.main",
-        outlineOffset: 2,
-    },
-    ...theme.applyStyles("dark", {
-        backgroundColor: "#2b2b2b",
-        "&:hover": { backgroundColor: "#333" },
-    }),
-});
-
-const dangerButtonSx = (theme: Theme) => ({
-    ...secondaryButtonSx(theme),
-    color: "#fff",
-    backgroundColor: theme.vars.palette.critical.main,
-    "&:hover": { filter: "brightness(1.08)" },
-    ...theme.applyStyles("dark", { color: "#fff" }),
-});
+import { fontSize, surfaceDark, surfaceLight } from "./design";
+import { AppButton, Card, Notice, SectionHeader } from "./ui";
 
 /**
  * The confirmed rebuild path.
@@ -109,10 +58,10 @@ export const VaultRebuildDialog: React.FC<{
                     borderRadius: "16px",
                     border: "1px solid",
                     borderColor: "stroke.faint",
-                    backgroundColor: "#fff",
+                    backgroundColor: surfaceLight,
                     boxShadow: "0 20px 48px rgba(0, 0, 0, 0.2)",
                     ...theme.applyStyles("dark", {
-                        backgroundColor: "#212121",
+                        backgroundColor: surfaceDark,
                     }),
                 })}
             >
@@ -122,9 +71,9 @@ export const VaultRebuildDialog: React.FC<{
                     </Typography>
                     <Typography
                         sx={{
-                            fontSize: 13,
+                            fontSize: fontSize.body,
                             fontWeight: 500,
-                            lineHeight: "20px",
+                            lineHeight: "19px",
                             color: "text.muted",
                             textWrap: "pretty",
                         }}
@@ -132,39 +81,22 @@ export const VaultRebuildDialog: React.FC<{
                         {t("aw_vault_rebuild_confirm_body")}
                     </Typography>
                 </Stack>
-                {error && (
-                    <Typography
-                        role="alert"
-                        sx={{
-                            fontSize: 12,
-                            fontWeight: 600,
-                            color: "critical.main",
-                        }}
-                    >
-                        {error}
-                    </Typography>
-                )}
+                {error && <Notice>{error}</Notice>}
                 <Stack
                     direction="row"
                     sx={{ gap: 1, justifyContent: "flex-end" }}
                 >
-                    <FocusVisibleButton
-                        color="secondary"
+                    <AppButton
+                        label={t("cancel")}
                         disabled={busy}
                         onClick={onCancel}
-                        sx={secondaryButtonSx}
-                    >
-                        {t("cancel")}
-                    </FocusVisibleButton>
-                    <FocusVisibleButton
-                        data-testid="vault-rebuild-confirm"
-                        color="secondary"
-                        disabled={busy}
+                    />
+                    <AppButton
+                        label={t("aw_vault_rebuild_confirm_action")}
+                        tone="primary"
+                        busy={busy}
                         onClick={onConfirm}
-                        sx={dangerButtonSx}
-                    >
-                        {t("aw_vault_rebuild_confirm_action")}
-                    </FocusVisibleButton>
+                    />
                 </Stack>
             </Stack>
         </Box>
@@ -205,24 +137,16 @@ export const VaultRebuildActions: React.FC<{ onRetry?: () => void }> = ({
                 sx={{ gap: 1, flexWrap: "wrap", alignItems: "center" }}
             >
                 {onRetry && (
-                    <FocusVisibleButton
-                        color="secondary"
-                        onClick={onRetry}
-                        sx={secondaryButtonSx}
-                    >
-                        {t("aw_retry")}
-                    </FocusVisibleButton>
+                    <AppButton label={t("aw_retry")} onClick={onRetry} />
                 )}
-                <FocusVisibleButton
-                    color="primary"
+                <AppButton
+                    label={t("aw_vault_rebuild_action")}
+                    tone="primary"
                     onClick={() => {
                         setError(undefined);
                         setOpen(true);
                     }}
-                    sx={primaryButtonSx}
-                >
-                    {t("aw_vault_rebuild_action")}
-                </FocusVisibleButton>
+                />
             </Stack>
             <VaultRebuildDialog
                 open={open}
@@ -239,23 +163,13 @@ export const VaultRebuildActions: React.FC<{ onRetry?: () => void }> = ({
 export const VaultRecoveryCard: React.FC<{ onRetry?: () => void }> = ({
     onRetry,
 }) => (
-    <AuthWorkersCard>
+    <Card>
         <Stack sx={{ gap: 1 }}>
-            <Typography sx={{ fontSize: 14.5, fontWeight: 700 }}>
-                {t("aw_vault_rebuild_title")}
-            </Typography>
-            <Typography
-                sx={{
-                    fontSize: 12.5,
-                    fontWeight: 500,
-                    lineHeight: "19px",
-                    color: "text.muted",
-                    textWrap: "pretty",
-                }}
-            >
-                {t("aw_vault_rebuild_body")}
-            </Typography>
+            <SectionHeader
+                title={t("aw_vault_rebuild_title")}
+                description={t("aw_vault_rebuild_body")}
+            />
             <VaultRebuildActions onRetry={onRetry} />
         </Stack>
-    </AuthWorkersCard>
+    </Card>
 );

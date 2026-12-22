@@ -22,7 +22,7 @@ import { t } from "i18next";
 import React, { useCallback, useState } from "react";
 import { DataSourceIcon } from "./DataSourceIdentity";
 import { SourceIconPicker } from "./SourceIconPicker";
-import { InlineSpinner } from "./SyncStatusBubble";
+import { AppButton } from "./ui";
 
 /**
  * Name and logo for a data source.
@@ -190,25 +190,20 @@ export const DataSourceEdit: React.FC<DataSourceEditProps> = ({
                 </Stack>
             )}
             <Stack direction="row" sx={{ gap: 1 }}>
-                <FocusVisibleButton
-                    color="secondary"
-                    onClick={onDone}
-                    sx={secondaryButtonSx}
-                >
-                    {t("cancel")}
-                </FocusVisibleButton>
-                <FocusVisibleButton
-                    color="secondary"
-                    type="submit"
-                    disabled={saving || !draftName.trim()}
-                    // The label never changes and the box never resizes: the
-                    // only thing that moves is the spinner inside it.
-                    aria-busy={saving}
-                    sx={saveButtonSx}
-                >
-                    {saving && <InlineSpinner />}
-                    {t("aw_datasource_edit_save")}
-                </FocusVisibleButton>
+                <AppButton label={t("cancel")} size="row" onClick={onDone} />
+                {/*
+                    The label never changes and the box never resizes: the only
+                    thing that moves is the spinner in the icon slot, which is
+                    what the shared button does while it is busy.
+                */}
+                <AppButton
+                    label={t("aw_datasource_edit_save")}
+                    tone="primary"
+                    size="row"
+                    busy={saving}
+                    disabled={!draftName.trim()}
+                    onClick={() => void save()}
+                />
             </Stack>
         </Stack>
     );
@@ -329,47 +324,3 @@ const fieldSx = {
         fontWeight: 500,
     },
 };
-
-const secondaryButtonSx = (theme: Theme) => ({
-    minWidth: 0,
-    height: 32,
-    px: 1.5,
-    borderRadius: "8px",
-    fontSize: 12,
-    fontWeight: 700,
-    textTransform: "none",
-    color: "text.base",
-    backgroundColor: "#f4f4f4",
-    "&:hover": { backgroundColor: "#ececec" },
-    ...theme.applyStyles("dark", {
-        backgroundColor: "#2b2b2b",
-        "&:hover": { backgroundColor: "#333" },
-    }),
-});
-
-/**
- * Fixed width, not `minWidth`: "Save" and the spinner-plus-"Save" state have to
- * occupy the same box, otherwise the row shuffles when the write starts.
- */
-const saveButtonSx = (theme: Theme) => ({
-    width: 96,
-    minWidth: 0,
-    height: 32,
-    px: 1.5,
-    borderRadius: "8px",
-    fontSize: 12,
-    fontWeight: 700,
-    textTransform: "none",
-    whiteSpace: "nowrap",
-    color: "#fff",
-    backgroundColor: theme.vars.palette.accent.main,
-    "&:hover": { filter: "brightness(1.08)" },
-    "&.Mui-disabled": {
-        color: "text.faint",
-        backgroundColor: "fill.faint",
-    },
-    ...theme.applyStyles("dark", {
-        color: "#000",
-        backgroundColor: theme.vars.palette.accent.main,
-    }),
-});

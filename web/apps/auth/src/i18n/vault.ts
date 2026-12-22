@@ -9,6 +9,8 @@
 export const vaultEnUS = {
     aw_vault_sync_detach: "Move the old Ente copy to trash? Cancel keeps it",
     aw_vault_codes_tab: "Codes",
+    aw_vault_codes_subtitle_empty: "Nothing here yet: add a code, or link a source to read its codes",
+    aw_vault_codes_count: "{{count}} codes, newest first",
     aw_vault_trash: "Trash",
     aw_vault_restore: "Restore",
     aw_vault_purge: "Delete permanently",
@@ -35,6 +37,8 @@ export const vaultEnUS = {
     aw_vault_pull_counts:
         "Pulled {{pulled}} · Shown {{shown}} · Trashed {{trash}} · Failed {{failed}}",
     aw_sync_history_title: "Sync history",
+    aw_sync_history_hint:
+        "Every run in this vault, newest first: what it pulled, added, updated and removed, and why a run failed",
     aw_sync_history_refresh: "Refresh",
     aw_sync_history_loading: "Loading sync history",
     aw_sync_history_load_error: "Couldn’t load sync history",
@@ -223,6 +227,12 @@ export const vaultEnUS = {
     aw_welcome_vault_action: "Open",
     aw_entry_ente_advanced: "Advanced",
     aw_datasource_subtitle: "Where the codes on the vault screen come from",
+    aw_datasource_accounts_title: "Accounts",
+    aw_datasource_accounts_body: "One row per account: what it holds, its state, its actions",
+    aw_datasource_empty_body: "Link an Ente account to read its codes here, or keep adding codes to the vault",
+    aw_datasource_add_action: "Link",
+    aw_datasource_footnote:
+        "Codes are read from Ente and cannot be changed here. Unbinding never deletes anything on Ente",
     aw_datasource_kv_name: "Vault",
     aw_datasource_kv_kind: "This deployment, editable",
     aw_datasource_kv_hint:
@@ -280,6 +290,8 @@ export const vaultEnUS = {
 export const vaultZhCN: typeof vaultEnUS = {
     aw_vault_sync_detach: "将旧 Ente 副本移入回收站？取消则保留",
     aw_vault_codes_tab: "验证码",
+    aw_vault_codes_subtitle_empty: "还没有验证码：添加一个，或绑定数据源读取它的验证码",
+    aw_vault_codes_count: "{{count}} 个验证码，新的在上",
     aw_vault_trash: "回收站",
     aw_vault_restore: "恢复",
     aw_vault_purge: "彻底删除",
@@ -336,6 +348,8 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_vault_pull_counts:
         "拉取 {{pulled}} · 展示 {{shown}} · 回收站 {{trash}} · 失败 {{failed}}",
     aw_sync_history_title: "同步历史",
+    aw_sync_history_hint:
+        "这个保险库的每次同步，从新到旧：拉取、新增、更新、删除了多少条，失败的原因",
     aw_sync_history_refresh: "刷新",
     aw_sync_history_loading: "正在加载同步历史",
     aw_sync_history_load_error: "无法加载同步历史",
@@ -468,6 +482,12 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_welcome_vault_action: "打开",
     aw_entry_ente_advanced: "高级",
     aw_datasource_subtitle: "保险库页面上的验证码来自这里",
+    aw_datasource_accounts_title: "账户",
+    aw_datasource_accounts_body: "每个账户一行：存了什么、状态、操作",
+    aw_datasource_empty_body: "绑定 Ente 账户后可直接在这里读取它的验证码，也可以继续往保险库里添加",
+    aw_datasource_add_action: "绑定",
+    aw_datasource_footnote:
+        "验证码从 Ente 读取，这里不能修改。解绑不会删除 Ente 上的任何内容",
     aw_datasource_kv_name: "保险库",
     aw_datasource_kv_kind: "本部署自有，可编辑",
     aw_datasource_kv_hint:
@@ -520,6 +540,8 @@ export const vaultZhCN: typeof vaultEnUS = {
 export const vaultZhTW: typeof vaultEnUS = {
     aw_vault_sync_detach: "將舊 Ente 副本移到回收筒？取消則保留",
     aw_vault_codes_tab: "驗證碼",
+    aw_vault_codes_subtitle_empty: "還沒有驗證碼：加入一個，或綁定資料來源讀取它的驗證碼",
+    aw_vault_codes_count: "{{count}} 個驗證碼，新的在上",
     aw_vault_trash: "回收筒",
     aw_vault_restore: "還原",
     aw_vault_purge: "永久刪除",
@@ -576,6 +598,8 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_vault_pull_counts:
         "拉取 {{pulled}} · 顯示 {{shown}} · 回收桶 {{trash}} · 失敗 {{failed}}",
     aw_sync_history_title: "同步歷史",
+    aw_sync_history_hint:
+        "這個保險庫的每次同步，從新到舊：拉取、新增、更新、刪除了多少筆，失敗的原因",
     aw_sync_history_refresh: "重新整理",
     aw_sync_history_loading: "正在載入同步歷史",
     aw_sync_history_load_error: "無法載入同步歷史",
@@ -707,6 +731,12 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_welcome_vault_action: "開啟",
     aw_entry_ente_advanced: "進階",
     aw_datasource_subtitle: "保險庫頁面上的驗證碼來自這裡",
+    aw_datasource_accounts_title: "帳戶",
+    aw_datasource_accounts_body: "每個帳戶一行：存了什麼、狀態、操作",
+    aw_datasource_empty_body: "綁定 Ente 帳戶後可直接在這裡讀取它的驗證碼，也可以繼續往保險庫裡加入",
+    aw_datasource_add_action: "綁定",
+    aw_datasource_footnote:
+        "驗證碼從 Ente 讀取，這裡不能修改。解綁不會刪除 Ente 上的任何內容",
     aw_datasource_kv_name: "保險庫",
     aw_datasource_kv_kind: "本部署自有，可編輯",
     aw_datasource_kv_hint:

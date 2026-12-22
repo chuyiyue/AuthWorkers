@@ -8,7 +8,8 @@ import { Checkbox, FormControlLabel, Stack, Typography } from "@mui/material";
 import log from "ente-base/log";
 import { t } from "i18next";
 import React, { useEffect, useState } from "react";
-import { InfoHint } from "./primitives";
+import { fontSize } from "./design";
+import { InfoHint } from "./ui";
 
 /**
  * The Ente session's own sync switch, inside the source's card.
@@ -56,7 +57,10 @@ export const SourceSessionToggle: React.FC<{
     };
 
     return (
-        <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
+        <Stack
+            direction="row"
+            sx={{ alignItems: "center", gap: 0.5, flexWrap: "wrap" }}
+        >
             <FormControlLabel
                 label={t("aw_vault_session_sync")}
                 control={
@@ -65,16 +69,24 @@ export const SourceSessionToggle: React.FC<{
                         checked={state?.syncEnabled ?? true}
                         disabled={busy || !state}
                         onChange={(_, enabled) => void toggle(enabled)}
+                        sx={{ p: 0.5, mr: 0.5 }}
                     />
                 }
-                sx={{ mr: 0 }}
+                sx={{
+                    mr: 0,
+                    gap: 0.25,
+                    "& .MuiFormControlLabel-label": {
+                        fontSize: fontSize.caption,
+                        fontWeight: 600,
+                    },
+                }}
             />
             <InfoHint text={t("aw_datasource_session_sync_hint")} />
             {failed && (
                 <Typography
                     role="alert"
                     sx={{
-                        fontSize: 11.5,
+                        fontSize: fontSize.micro,
                         fontWeight: 600,
                         color: "critical.main",
                     }}

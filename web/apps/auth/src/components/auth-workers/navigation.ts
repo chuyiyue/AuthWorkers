@@ -1,5 +1,7 @@
 import {
-    DatabaseIcon,
+    DatabaseSyncIcon,
+    Delete02Icon,
+    Download04Icon,
     FileDownloadIcon,
     InformationCircleIcon,
     ShieldKeyIcon,
@@ -9,14 +11,14 @@ import {
  * Where every screen in the signed-in app sits, and where its back control
  * goes.
  *
- * Round two flattens the tree Roye called out: there is no settings hub between
- * the code list and the three maintenance screens any more. Data sources,
- * export and about are one click from the header menu on every screen, and the
- * menu itself is the only place they are listed — a settings page that repeats
- * the same entries (and a second sign-out) is the nesting she was complaining
- * about.
+ * The tree is two levels: home, and everything that comes back to home. The
+ * settings screen is a flat list of those screens; nothing is nested inside
+ * anything else, and no screen is listed twice.
  *
- * So the hierarchy is two levels: home, and everything that comes back to home.
+ * Roye 2026-12-22 17:24 merged two entries into one: the sync history is a
+ * section of the data sources screen, so syncing is not a destination of its
+ * own any more. A link that still points at the old sync panel is answered by
+ * the vault screen, which forwards it to the history section.
  */
 export type AppRoute =
     | "/vault"
@@ -26,37 +28,70 @@ export type AppRoute =
     | "/settings";
 
 export interface Destination {
-    /** Route the control navigates to. */
-    href: AppRoute;
-    /** i18n key for the visible label. */
+    /** Route the row navigates to. */
+    href: string;
+    /** i18n key for the visible title. */
     labelKey: string;
+    /** i18n key for the one line under the title. */
+    bodyKey: string;
     icon: typeof ShieldKeyIcon;
+    /** Shown in the guide row rather than the main list. */
+    secondary?: boolean;
 }
 
 /** Home. The code list for every source is what the app is for. */
 export const homeRoute: AppRoute = "/vault";
 
 /**
- * The destinations the header menu offers, in order. Sign-out is not here: it
- * is the menu's last, separated entry, and it is the only one.
+ * The settings list, in the order a reader needs it: the codes, what was
+ * deleted, where the codes come from (with the sync history under it), how to
+ * take them out, and what this is.
  *
- * `/settings` is deliberately absent. It still answers on the URL it always had
- * — it holds the few real preferences, not a second copy of this list — but it
- * is not a stop on the way to anything, so it is not a destination.
+ * It is data, not markup, so the test can assert that no function is listed
+ * twice and no page can grow a second entry point beside it.
  */
-export const navDestinations: readonly Destination[] = [
-    { href: "/vault", labelKey: "aw_nav_codes", icon: ShieldKeyIcon },
+export const settingsDestinations: readonly Destination[] = [
+    {
+        href: "/vault",
+        labelKey: "aw_vault_codes_tab",
+        bodyKey: "aw_settings_vault_body",
+        icon: ShieldKeyIcon,
+    },
+    {
+        href: "/vault?panel=trash",
+        labelKey: "aw_vault_trash",
+        bodyKey: "aw_settings_trash_body",
+        icon: Delete02Icon,
+    },
     {
         href: "/data-sources",
         labelKey: "aw_datasource_title",
-        icon: DatabaseIcon,
+        bodyKey: "aw_settings_datasources_body",
+        icon: DatabaseSyncIcon,
     },
-    { href: "/export", labelKey: "aw_export_title", icon: FileDownloadIcon },
-    { href: "/about", labelKey: "aw_about_title", icon: InformationCircleIcon },
+    {
+        href: "/export",
+        labelKey: "aw_export_title",
+        bodyKey: "aw_settings_export_body",
+        icon: Download04Icon,
+    },
+    {
+        href: "/about",
+        labelKey: "aw_about_title",
+        bodyKey: "aw_settings_about_body",
+        icon: InformationCircleIcon,
+    },
+    {
+        href: "/welcome?guide=1",
+        labelKey: "aw_onboarding_title",
+        bodyKey: "aw_settings_guide_body",
+        icon: FileDownloadIcon,
+        secondary: true,
+    },
 ];
 
 const backTargets: Record<AppRoute, AppRoute | undefined> = {
-    // Home has nowhere above it; the control is not rendered there.
+    // Home has nowhere above it; the app bar shows the brand instead.
     "/vault": undefined,
     // Every other screen is one level under home now that the hub is gone.
     "/data-sources": "/vault",
@@ -84,19 +119,6 @@ const parentOf = (path: string): AppRoute | undefined => {
 /** The screen a back control on `path` returns to, or `undefined` at home. */
 export const backTargetFor = (path: string): AppRoute | undefined =>
     parentOf(path);
-
-/**
- * The nav entry that should read as current. A route that is not itself an
- * entry (`/about` is one; a step of the Ente binding flow is not) highlights
- * the entry it belongs to, so the bars never go blank mid-section.
- */
-export const activeNavRoute = (path: string): AppRoute | undefined => {
-    const route = normalize(path);
-    if (route === "/") return "/vault";
-    if (navDestinations.some((destination) => destination.href === route))
-        return route;
-    return "/vault";
-};
 
 /**
  * Where the Ente binding flow goes back to. The flow starts at data sources, so

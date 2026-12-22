@@ -11,7 +11,6 @@ import {
     getUiSettings,
     getVaultStatusIfAvailable,
     isUnlocked,
-    lock,
     updateVaultEntry,
     type VaultEntryInput,
     type VaultStatus,
@@ -27,29 +26,36 @@ import {
     setSyncTargets,
     waitForEnteRestoration,
 } from "@/services/auth-workers/vault/vault-session";
-import { Add01Icon, Search01Icon } from "@hugeicons/core-free-icons";
+import {
+    Add01Icon,
+    Delete02Icon,
+    Search01Icon,
+    ShieldKeyIcon,
+} from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Box, InputBase, Stack, Typography, type Theme } from "@mui/material";
-import { FocusVisibleButton } from "ente-base/components/mui/FocusVisibleButton";
+import { Box, InputBase, Stack, Typography } from "@mui/material";
 import log from "ente-base/log";
 import { t } from "i18next";
 import { useRouter } from "next/router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { groundDark, groundLight } from "../AuthLayout";
-import { BrandLogo } from "./BrandLogo";
-import { BrandWordmark } from "./BrandWordmark";
 import { TagChip } from "./DataSourceIdentity";
 import { groupEntriesForDisplay } from "./entry-grouping";
 import { IssuerIcon } from "./IssuerIcon";
-import { AppMenu } from "./primitives";
-import { useAdminLogout } from "./session";
 import { sourceIconSrc } from "./source-icons";
 import { SourceFilter } from "./SourceFilter";
+import { fontSize, surfaceDark, surfaceLight } from "./design";
+import {
+    AppButton,
+    Card,
+    EmptyState,
+    ListRow,
+    MotionKeyframes,
+    Notice,
+    PageShell,
+} from "./ui";
 import { VaultCodeCard } from "./VaultCodeCard";
 import { VaultEmptyState } from "./VaultEmptyState";
 import { VaultEntryForm, type VaultFormSubmission } from "./VaultEntryForm";
-import { SyncHistoryList } from "./SyncHistoryList";
-import { VaultSyncControls } from "./VaultSyncControls";
 import {
     VaultMigration,
     VaultPrepareFailed,
@@ -69,29 +75,26 @@ type View = "loading" | "migration" | "unreadable" | "failed" | "list";
 
 const VaultPage: React.FC = () => {
     const router = useRouter();
-    const { logout } = useAdminLogout();
     const [view, setView] = useState<View>("loading");
     const [, setStatus] = useState<VaultStatus | undefined>();
     const [entries, setEntries] = useState<VaultEntry[]>([]);
     const [loadError, setLoadError] = useState(false);
-    // Which of the vault's three sections is showing. It used to be a menu in
-    // the header; that menu's entries are rows in settings now, and they arrive
-    // here as `?panel=`. Switching sections is also a history replace, so the
-    // back control never walks through them.
-    const [section, setSection] = useState<"codes" | "trash" | "sync">("codes");
+    // Which of the vault's two sections is showing. It used to be a menu in the
+    // header; those entries are rows in settings now, and they arrive here as
+    // `?panel=`. The third one, `sync`, moved to the data sources screen when
+    // Roye merged the two pages, so a link that still says `panel=sync` lands on
+    // the history section of that page instead of a panel that no longer exists.
+    const [section, setSection] = useState<"codes" | "trash">("codes");
     useEffect(() => {
         if (!router.isReady) return;
         const panel = String(router.query.panel ?? "");
-        if (panel === "trash" || panel === "sync") setSection(panel);
+        if (panel === "sync") {
+            void router.replace("/data-sources#sync-history");
+            return;
+        }
+        if (panel === "trash") setSection("trash");
         else if (router.query.panel !== undefined) setSection("codes");
-    }, [router.isReady, router.query.panel]);
-    useEffect(() => {
-        if (view !== "list" || section !== "sync") return;
-        if (!router.asPath.includes("#sync-history")) return;
-        document
-            .getElementById("sync-history")
-            ?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, [view, section, router.asPath]);
+    }, [router.isReady, router.query.panel, router]);
     const [query, setQuery] = useState("");
     const [sourceFilter, setSourceFilter] = useState("all");
     const [selectedTag, setSelectedTag] = useState<string>();
@@ -356,208 +359,143 @@ const VaultPage: React.FC = () => {
     );
 
     const timeOffset = 0;
+    const trashed = getTrashedEntries();
+    const sectionTitle =
+        section == "trash"
+            ? t("aw_vault_trash")
+            : section == "codes"
+              ? undefined
+              : t("aw_vault_codes_tab");
+
+    const addAction = (
+        <AppButton
+            label={t("aw_vault_add_short")}
+            tone="primary"
+            startIcon={Add01Icon}
+            onClick={() => {
+                setSection("codes");
+                setForm({ mode: "add" });
+            }}
+        />
+    );
 
     return (
-        <Stack
-            sx={(theme) => ({
-                minHeight: "100svh",
-                backgroundColor: groundLight,
-                ...theme.applyStyles("dark", { backgroundColor: groundDark }),
-            })}
+        <PageShell
+            title={sectionTitle ?? t("aw_vault_codes_tab")}
+            subtitle={
+                section == "codes"
+                    ? entries.length
+                        ? t("aw_vault_codes_count", { count: entries.length })
+                        : t("aw_vault_codes_subtitle_empty")
+                    : section == "trash"
+                      ? t("aw_settings_trash_body")
+                      : undefined
+            }
+            backTo={section == "codes" ? undefined : "/vault"}
+            actions={
+                form.mode == "closed" && section == "codes"
+                    ? addAction
+                    : undefined
+            }
         >
-            <Stack
-                sx={(theme) => ({
-                    width: "100%",
-                    maxWidth: 1280,
-                    mx: "auto",
-                    flex: 1,
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 2,
-                    px: { xs: 0, sm: 3 },
-                    pb: {
-                        xs: "calc(24px + env(safe-area-inset-bottom))",
-                        sm: 4,
-                    },
-                    [theme.breakpoints.up("sm")]: { pt: 1 },
-                })}
-            >
-                <VaultToolbar
-                    onAdd={() => {
-                        setSection("codes");
-                        setForm({ mode: "add" });
-                    }}
-                    onSettings={() => void router.push("/settings")}
-                    onLogout={() => {
-                        lock();
-                        void logout();
+            <MotionKeyframes />
+            {loadError && <Notice>{t("aw_vault_load_error")}</Notice>}
+            {view == "loading" ? (
+                <EmptyState
+                    busy
+                    icon={ShieldKeyIcon}
+                    title={t("aw_vault_loading")}
+                />
+            ) : view == "failed" ? (
+                <VaultPrepareFailed
+                    onRetry={() => {
+                        setView("loading");
+                        setAttempt((value) => value + 1);
                     }}
                 />
-                <Stack
-                    component="main"
-                    sx={(theme) => ({
-                        width: "100%",
-                        px: { xs: 2, sm: 0 },
-                        gap: { xs: 1.25, sm: 1.5 },
-                        ...(form.mode != "closed" && {
-                            maxWidth: 720,
-                            mx: "auto",
-                        }),
-                        ...(view != "list" && { maxWidth: 720, mx: "auto" }),
-                        [theme.breakpoints.up("sm")]: { borderRadius: "20px" },
-                    })}
-                >
-                    {view == "loading" ? (
-                        <VaultLoading />
-                    ) : view == "failed" ? (
-                        <VaultPrepareFailed
-                            onRetry={() => {
-                                setView("loading");
-                                setAttempt((value) => value + 1);
-                            }}
-                        />
-                    ) : view == "migration" ? (
-                        <VaultMigration
-                            onMigrated={() => {
-                                setView("list");
-                                void loadEntries();
-                            }}
-                        />
-                    ) : view == "unreadable" ? (
-                        <VaultUnreadable />
-                    ) : form.mode != "closed" ? (
-                        <VaultEntryForm
-                            mode={form.mode}
-                            {...(form.mode == "edit"
-                                ? { entry: form.entry }
-                                : {})}
-                            entries={entries}
-                            submission={submission}
-                            onSubmit={(input, targets) =>
-                                void submitEntry(input, targets)
-                            }
-                            onCancel={() => {
-                                setForm({ mode: "closed" });
-                                setSubmission({ status: "idle" });
-                            }}
+            ) : view == "migration" ? (
+                <VaultMigration
+                    onMigrated={() => {
+                        setView("list");
+                        void loadEntries();
+                    }}
+                />
+            ) : view == "unreadable" ? (
+                <VaultUnreadable />
+            ) : form.mode != "closed" ? (
+                <VaultEntryForm
+                    mode={form.mode}
+                    {...(form.mode == "edit" ? { entry: form.entry } : {})}
+                    entries={entries}
+                    submission={submission}
+                    onSubmit={(input, targets) => void submitEntry(input, targets)}
+                    onCancel={() => {
+                        setForm({ mode: "closed" });
+                        setSubmission({ status: "idle" });
+                    }}
+                />
+            ) : section == "trash" ? (
+                <TrashList
+                    entries={trashed}
+                    onChange={loadEntries}
+                    onError={(error) =>
+                        setBanner({
+                            tone: "error",
+                            text: conflictMessage(error, t),
+                        })
+                    }
+                />
+            ) : entries.length == 0 ? (
+                <VaultEmptyState onAdd={() => setForm({ mode: "add" })} />
+            ) : (
+                <>
+                    <VaultToolbar
+                        sources={sourceOptions}
+                        source={sourceFilter}
+                        onSourceChange={setSourceFilter}
+                        tags={tags}
+                        selectedTag={selectedTag}
+                        onSelectTag={setSelectedTag}
+                    />
+                    {visible.length == 0 ? (
+                        <EmptyState
+                            icon={Search01Icon}
+                            title={t("aw_vault_no_results")}
                         />
                     ) : (
-                        <>
-                            {loadError && (
-                                <Box
-                                    role="alert"
-                                    sx={(theme) => ({
-                                        px: 1.5,
-                                        py: 1,
-                                        borderRadius: "10px",
-                                        fontSize: 12.5,
-                                        fontWeight: 500,
-                                        color: "critical.main",
-                                        backgroundColor:
-                                            "rgba(220, 38, 38, 0.08)",
-                                        ...theme.applyStyles("dark", {
-                                            backgroundColor:
-                                                "rgba(248, 113, 113, 0.14)",
-                                        }),
-                                    })}
-                                >
-                                    {t("aw_vault_load_error")}
-                                </Box>
-                            )}
-                            {section === "sync" ? (
-                                <Stack sx={{ gap: 2, minWidth: 0 }}>
-                                    <VaultSyncControls
-                                        onChange={() => void loadEntries()}
-                                    />
-                                    <SyncHistoryList />
-                                </Stack>
-                            ) : section === "trash" ? (
-                                <TrashList
-                                    entries={getTrashedEntries()}
-                                    onChange={loadEntries}
-                                    onError={(error) =>
-                                        setBanner({
-                                            tone: "error",
-                                            text: conflictMessage(error, t),
-                                        })
+                        <Box
+                            sx={{
+                                display: "grid",
+                                gridTemplateColumns: {
+                                    xs: "1fr",
+                                    sm: "repeat(auto-fill, minmax(290px, 1fr))",
+                                },
+                                gap: { xs: 1, sm: 1.25 },
+                            }}
+                        >
+                            {visible.map((group) => (
+                                <VaultCodeCard
+                                    key={group.key}
+                                    entry={group.primary}
+                                    sourceIds={group.sourceIds}
+                                    sharedCount={group.entries.length}
+                                    timeOffset={timeOffset}
+                                    isAdvancing={
+                                        advancingId == group.primary.id
                                     }
+                                    onEdit={(value) => {
+                                        setSubmission({ status: "idle" });
+                                        setForm({ mode: "edit", entry: value });
+                                    }}
+                                    onDelete={setPendingDelete}
+                                    onTogglePin={(value) => void togglePin(value)}
+                                    onAdvanceCounter={advanceCounter}
                                 />
-                            ) : entries.length == 0 ? (
-                                <VaultEmptyState
-                                    onAdd={() => setForm({ mode: "add" })}
-                                />
-                            ) : (
-                                <>
-                                    <VaultFilters
-                                        sources={sourceOptions}
-                                        source={sourceFilter}
-                                        onSourceChange={setSourceFilter}
-                                        tags={tags}
-                                        selectedTag={selectedTag}
-                                        onSelectTag={setSelectedTag}
-                                    />
-                                    {visible.length == 0 ? (
-                                        <Typography
-                                            sx={{
-                                                py: 6,
-                                                textAlign: "center",
-                                                fontSize: 13,
-                                                fontWeight: 500,
-                                                color: "text.muted",
-                                            }}
-                                        >
-                                            {t("aw_vault_no_results")}
-                                        </Typography>
-                                    ) : (
-                                        <Box
-                                            sx={{
-                                                display: "grid",
-                                                gridTemplateColumns: {
-                                                    xs: "1fr",
-                                                    sm: "repeat(auto-fill, minmax(280px, 1fr))",
-                                                },
-                                                gap: { xs: 1, sm: 1.5 },
-                                            }}
-                                        >
-                                            {visible.map((group) => (
-                                                <VaultCodeCard
-                                                    key={group.key}
-                                                    entry={group.primary}
-                                                    sourceIds={group.sourceIds}
-                                                    sharedCount={
-                                                        group.entries.length
-                                                    }
-                                                    timeOffset={timeOffset}
-                                                    isAdvancing={
-                                                        advancingId ==
-                                                        group.primary.id
-                                                    }
-                                                    onEdit={(value) => {
-                                                        setSubmission({
-                                                            status: "idle",
-                                                        });
-                                                        setForm({
-                                                            mode: "edit",
-                                                            entry: value,
-                                                        });
-                                                    }}
-                                                    onDelete={setPendingDelete}
-                                                    onTogglePin={(value) =>
-                                                        void togglePin(value)
-                                                    }
-                                                    onAdvanceCounter={
-                                                        advanceCounter
-                                                    }
-                                                />
-                                            ))}
-                                        </Box>
-                                    )}
-                                </>
-                            )}
-                        </>
+                            ))}
+                        </Box>
                     )}
-                </Stack>
-            </Stack>
+                </>
+            )}
             <SearchDock
                 value={query}
                 onChange={setQuery}
@@ -575,7 +513,7 @@ const VaultPage: React.FC = () => {
                 />
             )}
             {banner && <VaultBanner {...banner} />}
-        </Stack>
+        </PageShell>
     );
 };
 
@@ -620,188 +558,6 @@ const conflictMessage = (e: unknown, t: typeof import("i18next").t) => {
     return t("aw_vault_error_network");
 };
 
-const VaultToolbar: React.FC<{
-    onAdd: () => void;
-    onSettings: () => void;
-    onLogout: () => void;
-}> = ({ onAdd, onSettings, onLogout }) => {
-    const [adding, setAdding] = useState(false);
-    return (
-        <Stack
-            component="header"
-            direction="row"
-            sx={{
-                flexShrink: 0,
-                alignItems: "center",
-                gap: 1,
-                px: { xs: 2, sm: 3 },
-                py: { xs: 1.5, sm: 2 },
-            }}
-        >
-            <BrandLogo size={30} />
-            <Box component="h1" sx={{ display: "flex", flex: 1, m: 0 }}>
-                <BrandWordmark />
-            </Box>
-            <FocusVisibleButton
-                color="primary"
-                aria-label={t("aw_vault_add_action")}
-                onClick={() => {
-                    setAdding(true);
-                    onAdd();
-                }}
-                onBlur={() => setAdding(false)}
-                startIcon={
-                    <Box component="span" sx={{ display: "flex" }}>
-                        <HugeiconsIcon
-                            icon={Add01Icon}
-                            size={16}
-                            strokeWidth={2.4}
-                        />
-                    </Box>
-                }
-                sx={(theme) => ({
-                    minWidth: 0,
-                    height: 36,
-                    px: { xs: 1.25, sm: 1.75 },
-                    borderRadius: "10px",
-                    fontSize: 13,
-                    fontWeight: 700,
-                    textTransform: "none",
-                    color: "#fff",
-                    backgroundColor: theme.vars.palette.accent.main,
-                    boxShadow: adding
-                        ? "0 0 0 2px rgba(150,16,214,0.3)"
-                        : "none",
-                    "&:hover": { filter: "brightness(1.08)" },
-                    "&.Mui-focusVisible": {
-                        outline: "2px solid",
-                        outlineColor: "accent.main",
-                        outlineOffset: 2,
-                    },
-                })}
-            >
-                {/* The visible label is shortened on mobile, so the accessible
-                    name is set once here and both faces keep it. */}
-                <Box
-                    component="span"
-                    aria-hidden
-                    sx={{ display: { xs: "none", sm: "inline" } }}
-                >
-                    {t("aw_vault_add_action")}
-                </Box>
-                <Box
-                    component="span"
-                    aria-hidden
-                    sx={{ display: { xs: "inline", sm: "none" } }}
-                >
-                    {t("aw_vault_add_short")}
-                </Box>
-            </FocusVisibleButton>
-            <AppMenu onSettings={onSettings} onLogout={onLogout} />
-        </Stack>
-    );
-};
-
-const VaultLoading: React.FC = () => (
-    <Stack sx={{ py: 8, alignItems: "center", gap: 1 }}>
-        <Typography sx={{ fontSize: 13, fontWeight: 500, color: "text.muted" }}>
-            {t("aw_vault_loading")}
-        </Typography>
-    </Stack>
-);
-
-/** Trash: the entries the user deleted, with restore and purge next to each. */
-const TrashList: React.FC<{
-    entries: VaultEntry[];
-    onChange: () => Promise<void> | void;
-    onError: (error: unknown) => void;
-}> = ({ entries, onChange, onError }) => {
-    if (!entries.length)
-        return (
-            <Typography
-                sx={{
-                    py: 6,
-                    textAlign: "center",
-                    fontSize: 13,
-                    fontWeight: 500,
-                    color: "text.muted",
-                }}
-            >
-                {t("aw_vault_trash_empty")}
-            </Typography>
-        );
-    return (
-        <Stack sx={{ gap: 1 }}>
-            {entries.map((entry) => (
-                <Stack
-                    key={entry.id}
-                    direction="row"
-                    sx={(theme) => ({
-                        alignItems: "center",
-                        gap: 1,
-                        px: 1.5,
-                        minHeight: 56,
-                        borderRadius: "12px",
-                        border: "1px solid",
-                        borderColor: "stroke.faint",
-                        backgroundColor: "#fff",
-                        ...theme.applyStyles("dark", {
-                            backgroundColor: "#212121",
-                        }),
-                    })}
-                >
-                    <IssuerIcon issuer={entry.issuer} size={28} />
-                    <Stack sx={{ flex: 1, minWidth: 0 }}>
-                        <Typography
-                            noWrap
-                            sx={{ fontSize: 14, fontWeight: 600 }}
-                        >
-                            {entry.issuer}
-                        </Typography>
-                        <Typography
-                            noWrap
-                            sx={{
-                                fontSize: 12,
-                                fontWeight: 500,
-                                color: "text.muted",
-                            }}
-                        >
-                            {entry.account}
-                        </Typography>
-                    </Stack>
-                    <FocusVisibleButton
-                        color="secondary"
-                        onClick={() =>
-                            void Promise.resolve(restoreEntry(entry.id))
-                                .then(onChange)
-                                .catch(onError)
-                        }
-                        sx={rowButtonSx}
-                    >
-                        {t("aw_vault_restore")}
-                    </FocusVisibleButton>
-                    <FocusVisibleButton
-                        color="secondary"
-                        onClick={() => {
-                            if (!window.confirm(t("aw_vault_purge_confirm")))
-                                return;
-                            void purgeEntry(entry.id)
-                                .then(onChange)
-                                .catch(onError);
-                        }}
-                        sx={(theme) => ({
-                            ...rowButtonSx(theme),
-                            color: "critical.main",
-                        })}
-                    >
-                        {t("aw_vault_purge")}
-                    </FocusVisibleButton>
-                </Stack>
-            ))}
-        </Stack>
-    );
-};
-
 interface VaultFiltersProps {
     sources: { id: string; label: string }[];
     source: string;
@@ -811,12 +567,9 @@ interface VaultFiltersProps {
     onSelectTag: (tag: string | undefined) => void;
 }
 
-/**
- * Source and tag controls, in one row on desktop and stacked on mobile. The
- * source filter shows its marks; the tag row is a filter, so it uses the same
- * chips the cards do.
- */
-const VaultFilters: React.FC<VaultFiltersProps> = ({
+/** The list's own controls: the source filter and the tag filter, in one
+ * line on a desktop and stacked on a phone. */
+const VaultToolbar: React.FC<VaultFiltersProps> = ({
     sources,
     source,
     onSourceChange,
@@ -857,6 +610,68 @@ const VaultFilters: React.FC<VaultFiltersProps> = ({
         )}
     </Stack>
 );
+
+/** Trash: the entries the user deleted, with restore and purge next to each. */
+const TrashList: React.FC<{
+    entries: VaultEntry[];
+    onChange: () => Promise<void> | void;
+    onError: (error: unknown) => void;
+}> = ({ entries, onChange, onError }) => {
+    if (!entries.length)
+        return (
+            <Card variant="plain">
+                <EmptyState
+                    icon={Delete02Icon}
+                    title={t("aw_vault_trash_empty")}
+                    body={t("aw_settings_trash_body")}
+                />
+            </Card>
+        );
+    return (
+        <Card variant="plain">
+            {entries.map((entry, index) => (
+                <ListRow
+                    key={entry.id}
+                    last={index == entries.length - 1}
+                    leading={<IssuerIcon issuer={entry.issuer} size={30} />}
+                    title={entry.issuer}
+                    description={entry.account}
+                    actions={
+                        <>
+                            <AppButton
+                                label={t("aw_vault_restore")}
+                                size="row"
+                                onClick={() =>
+                                    void Promise.resolve(
+                                        restoreEntry(entry.id),
+                                    )
+                                        .then(onChange)
+                                        .catch(onError)
+                                }
+                            />
+                            <AppButton
+                                label={t("aw_vault_purge")}
+                                size="row"
+                                tone="danger"
+                                onClick={() => {
+                                    if (
+                                        !window.confirm(
+                                            t("aw_vault_purge_confirm"),
+                                        )
+                                    )
+                                        return;
+                                    void purgeEntry(entry.id)
+                                        .then(onChange)
+                                        .catch(onError);
+                                }}
+                            />
+                        </>
+                    }
+                />
+            ))}
+        </Card>
+    );
+};
 
 /**
  * Search stays docked on mobile: the list is long and the field would otherwise
@@ -966,9 +781,9 @@ const DeleteConfirm: React.FC<DeleteConfirmProps> = ({
                 borderRadius: "16px",
                 border: "1px solid",
                 borderColor: "stroke.faint",
-                backgroundColor: "#fff",
+                backgroundColor: surfaceLight,
                 boxShadow: "0 20px 48px rgba(0, 0, 0, 0.2)",
-                ...theme.applyStyles("dark", { backgroundColor: "#212121" }),
+                ...theme.applyStyles("dark", { backgroundColor: surfaceDark }),
             })}
         >
             <Stack sx={{ gap: 0.5 }}>
@@ -977,9 +792,9 @@ const DeleteConfirm: React.FC<DeleteConfirmProps> = ({
                 </Typography>
                 <Typography
                     sx={{
-                        fontSize: 13,
+                        fontSize: fontSize.body,
                         fontWeight: 500,
-                        lineHeight: "20px",
+                        lineHeight: "19px",
                         color: "text.muted",
                     }}
                 >
@@ -990,63 +805,14 @@ const DeleteConfirm: React.FC<DeleteConfirmProps> = ({
                 </Typography>
             </Stack>
             <Stack direction="row" sx={{ gap: 1, justifyContent: "flex-end" }}>
-                <FocusVisibleButton
-                    color="secondary"
-                    onClick={onCancel}
-                    sx={dialogSecondarySx}
-                >
-                    {t("cancel")}
-                </FocusVisibleButton>
-                <FocusVisibleButton
-                    color="secondary"
+                <AppButton label={t("cancel")} onClick={onCancel} />
+                <AppButton
+                    label={t("aw_vault_delete_confirm")}
                     onClick={onConfirm}
-                    sx={(theme) => ({
-                        ...dialogSecondarySx(theme),
-                        color: "#fff",
-                        backgroundColor: theme.vars.palette.critical.main,
-                        "&:hover": { filter: "brightness(1.08)" },
-                    })}
-                >
-                    {t("aw_vault_delete_confirm")}
-                </FocusVisibleButton>
+                    tone="primary"
+                    sx={{ backgroundColor: "#d92d20" }}
+                />
             </Stack>
         </Stack>
     </Box>
 );
-
-const dialogSecondarySx = (theme: Theme) => ({
-    minWidth: 0,
-    height: 36,
-    px: 1.75,
-    borderRadius: "9px",
-    fontSize: 12.5,
-    fontWeight: 700,
-    textTransform: "none",
-    color: "text.base",
-    backgroundColor: "#f4f4f4",
-    "&:hover": { backgroundColor: "#ececec" },
-    ...theme.applyStyles("dark", {
-        backgroundColor: "#2b2b2b",
-        "&:hover": { backgroundColor: "#333" },
-    }),
-});
-
-/** Small secondary button used inside list rows. */
-const rowButtonSx = (theme: Theme) => ({
-    minWidth: 0,
-    height: 32,
-    px: 1.25,
-    borderRadius: "8px",
-    fontSize: 12.5,
-    fontWeight: 600,
-    textTransform: "none",
-    color: "text.base",
-    backgroundColor: "transparent",
-    "&:hover": { backgroundColor: "#f0f0f0" },
-    "&.Mui-focusVisible": {
-        outline: "2px solid",
-        outlineColor: "accent.main",
-        outlineOffset: 2,
-    },
-    ...theme.applyStyles("dark", { "&:hover": { backgroundColor: "#2b2b2b" } }),
-});

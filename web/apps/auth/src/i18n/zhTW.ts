@@ -4,8 +4,6 @@ import { vaultZhTW } from "./vault";
 export const zhTW = {
     aw_title: "onme",
     // 導覽與首次引導
-    aw_nav_label: "主要入口",
-    aw_nav_codes: "驗證碼",
     aw_onboarding_title: "使用引導",
     aw_onboarding_subtitle: "驗證碼的來源",
     aw_onboarding_footnote: "本頁僅為引導，登入後直接進入驗證碼列表",
@@ -68,11 +66,10 @@ export const zhTW = {
 
     aw_entry_restore_title: "還原備份",
     aw_entry_restore_body: "從加密備份檔還原驗證碼",
+    aw_settings_subtitle: "這個部署的全部頁面，都在這一個列表裡",
     aw_settings_vault_body: "驗證碼加密後存放於本部署",
     aw_settings_vault_hint: "登入即打開保險庫，登出即關閉",
     aw_settings_trash_body: "清單裡刪掉的驗證碼，徹底刪除前都留著",
-    aw_settings_sync_body: "重新讀取已綁定資料來源，把變動抄進保險庫",
-    aw_settings_sync_history_body: "查看每次同步的結果、數量與失敗原因",
     aw_settings_datasources_body: "已綁定資料來源與同步狀態",
     aw_settings_export_body: "匯出、加密備份與還原",
     aw_settings_export_hint: "讀取保險庫與所有已綁定資料來源",

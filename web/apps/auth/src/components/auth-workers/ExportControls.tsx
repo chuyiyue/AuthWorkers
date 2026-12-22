@@ -18,11 +18,7 @@ import {
 import { FocusVisibleButton } from "ente-base/components/mui/FocusVisibleButton";
 import { t } from "i18next";
 import React, { useMemo, useState } from "react";
-import {
-    islandControlDark,
-    islandControlLight,
-    islandSurfaceLight,
-} from "../AuthLayout";
+import { islandControlDark, islandControlLight } from "../AuthLayout";
 import type { ExportFormatID, FormatOption } from "./export-formats";
 import { formatLabelKey } from "./export-formats";
 import {
@@ -30,7 +26,7 @@ import {
     passwordScore,
     strengthLabels,
 } from "./password-strength";
-import { InfoHint } from "./primitives";
+import { buttonSx, InfoHint } from "./ui";
 
 /**
  * The pieces the export, backup and restore panels share.
@@ -158,7 +154,7 @@ export const ActionButton: React.FC<ActionButtonProps> = ({
             disabled={isDisabled}
             aria-disabled={isDisabled}
             aria-busy={working}
-            sx={primary ? primaryButtonSx : secondaryButtonSx}
+            sx={primary ? pagePrimary : pageButton}
         >
             <Stack direction="row" sx={{ gap: 1, alignItems: "center" }}>
                 {working && <CircularProgress size={13} color="inherit" />}
@@ -638,14 +634,14 @@ export const EntrySelectionList: React.FC<EntrySelectionListProps> = ({
                 <FocusVisibleButton
                     color="secondary"
                     onClick={onAll}
-                    sx={smallButtonSx}
+                    sx={buttonSx("secondary", "row")}
                 >
                     {t("aw_export_select_all")}
                 </FocusVisibleButton>
                 <FocusVisibleButton
                     color="secondary"
                     onClick={onNone}
-                    sx={smallButtonSx}
+                    sx={buttonSx("secondary", "row")}
                 >
                     {t("aw_export_select_none")}
                 </FocusVisibleButton>
@@ -804,62 +800,11 @@ const strengthBarSx = (score: number) => (theme: Theme) => ({
     ...theme.applyStyles("dark", { backgroundColor: islandControlDark }),
 });
 
-export const secondaryButtonSx = (theme: Theme) => ({
-    minWidth: 0,
-    height: 36,
-    px: 1.75,
-    flexShrink: 0,
-    borderRadius: "9px",
-    fontSize: 12.5,
-    fontWeight: 700,
-    color: "text.base",
-    textTransform: "none",
-    backgroundColor: islandSurfaceLight,
-    border: "1px solid",
-    borderColor: "stroke.faint",
-    "&:hover": { backgroundColor: islandControlLight },
-    "&.Mui-disabled": { color: "text.faint" },
-    ...theme.applyStyles("dark", {
-        backgroundColor: "#212121",
-        "&:hover": { backgroundColor: "#2b2b2b" },
-    }),
-});
+/**
+ * The two sizes this module's buttons take, both read from the shared button so
+ * an action here matches an action on any other screen.
+ */
+const pageButton = buttonSx("secondary", "page");
+const pagePrimary = buttonSx("primary", "page");
 
-export const primaryButtonSx = (theme: Theme) => ({
-    minWidth: 0,
-    height: 36,
-    px: 2,
-    flexShrink: 0,
-    borderRadius: "9px",
-    fontSize: 12.5,
-    fontWeight: 700,
-    color: "#fff",
-    textTransform: "none",
-    backgroundColor: theme.vars.palette.accent.main,
-    "&:hover": { filter: "brightness(1.08)" },
-    "&.Mui-disabled": { color: "text.faint", backgroundColor: "fill.faint" },
-    "&.Mui-focusVisible": {
-        outline: "2px solid",
-        outlineColor: "accent.main",
-        outlineOffset: 2,
-    },
-});
-
-const smallButtonSx = (theme: Theme) => ({
-    minWidth: 0,
-    height: 28,
-    px: 1.25,
-    borderRadius: "7px",
-    fontSize: 11.5,
-    fontWeight: 700,
-    color: "text.muted",
-    textTransform: "none",
-    backgroundColor: islandControlLight,
-    "&:hover": { backgroundColor: "#ececec" },
-    ...theme.applyStyles("dark", {
-        backgroundColor: "#262626",
-        "&:hover": { backgroundColor: "#2f2f2f" },
-    }),
-});
-
-export { fieldSx, plaintextTagSx, smallButtonSx, tagSx, visuallyHidden };
+export { fieldSx, plaintextTagSx, tagSx, visuallyHidden };

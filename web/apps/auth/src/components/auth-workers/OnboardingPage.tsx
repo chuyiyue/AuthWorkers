@@ -1,18 +1,23 @@
 import { ArrowRight01Icon, DatabaseSyncIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Box, ButtonBase, Stack, Typography } from "@mui/material";
+import { Stack, Typography } from "@mui/material";
 import { t } from "i18next";
 import { useRouter } from "next/router";
 import React from "react";
-import { appBrandName } from "./brand";
 import { DataSourceIcon } from "./DataSourceIdentity";
+import { fontSize } from "./design";
 import { backTargetFor } from "./navigation";
-import { AuthWorkersCard, InfoHint } from "./primitives";
 import { useAdminSession } from "./session";
-import { SettingsShell } from "./SettingsShell";
+import {
+    AppButton,
+    Card,
+    InfoHint,
+    ListRow,
+    PageShell,
+} from "./ui";
 
 /**
- * First-run guide at `/welcome`.
+ * The guide at `/welcome?guide=1`.
  *
  * It is not a step between signing in and the codes: signing in lands on the
  * code list, and this page is only reached deliberately (or by an old link) and
@@ -27,66 +32,56 @@ const OnboardingPage: React.FC = () => {
     if (state.status != "signed-in") return <></>;
 
     return (
-        <SettingsShell
+        <PageShell
             title={t("aw_onboarding_title")}
+            subtitle={t("aw_onboarding_subtitle")}
             backTo={backTargetFor("/welcome")}
         >
-            <Stack
-                direction="row"
-                sx={{ gap: 1.5, alignItems: "center", flexWrap: "wrap" }}
-            >
-                <Stack sx={{ gap: 0.25 }}>
-                    <Typography
-                        component="p"
-                        sx={{ fontSize: 18, fontWeight: 700 }}
-                    >
-                        {appBrandName}
-                    </Typography>
-                    <Typography
-                        component="p"
-                        sx={{
-                            fontSize: 13,
-                            fontWeight: 500,
-                            color: "text.muted",
-                        }}
-                    >
-                        {t("aw_onboarding_subtitle")}
-                    </Typography>
-                </Stack>
-            </Stack>
+            <Card variant="plain">
+                <ListRow
+                    last
+                    leading={<DataSourceIcon source="ente" />}
+                    title={t("aw_entry_ente_title")}
+                    description={t("aw_entry_ente_body")}
+                    end={<InfoHint text={t("aw_entry_ente_hint")} />}
+                    actions={
+                        <AppButton
+                            label={t("aw_entry_ente_action")}
+                            size="row"
+                            endIcon={ArrowRight01Icon}
+                            onClick={() => void router.push("/data-sources")}
+                        />
+                    }
+                />
+            </Card>
 
-            <GuideRow
-                source="ente"
-                title={t("aw_entry_ente_title")}
-                body={t("aw_entry_ente_body")}
-                hint={t("aw_entry_ente_hint")}
-                action={t("aw_entry_ente_action")}
-                onClick={() => void router.push("/data-sources")}
-            />
-
-            <AuthWorkersCard>
-                <Stack direction="row" sx={{ gap: 1.5, alignItems: "center" }}>
-                    <Box
+            <Card>
+                <Stack
+                    direction="row"
+                    sx={{ gap: 1.25, alignItems: "flex-start" }}
+                >
+                    <Stack
                         aria-hidden
                         sx={{
                             display: "flex",
                             color: "text.faint",
                             flexShrink: 0,
+                            mt: "1px",
                         }}
                     >
                         <HugeiconsIcon
                             icon={DatabaseSyncIcon}
-                            size={19}
+                            size={18}
                             strokeWidth={1.8}
                         />
-                    </Box>
+                    </Stack>
                     <Typography
                         component="p"
                         sx={{
                             m: 0,
-                            fontSize: 13,
+                            fontSize: fontSize.body,
                             fontWeight: 500,
-                            lineHeight: "20px",
+                            lineHeight: "19px",
                             color: "text.muted",
                             textWrap: "pretty",
                         }}
@@ -94,106 +89,9 @@ const OnboardingPage: React.FC = () => {
                         {t("aw_onboarding_footnote")}
                     </Typography>
                 </Stack>
-            </AuthWorkersCard>
-        </SettingsShell>
+            </Card>
+        </PageShell>
     );
 };
 
 export default OnboardingPage;
-
-interface GuideRowProps {
-    source: "kv" | "ente";
-    title: string;
-    body: string;
-    /** Only explanations go here; the body stays short. */
-    hint?: string;
-    action: string;
-    onClick: () => void;
-}
-
-const GuideRow: React.FC<GuideRowProps> = ({
-    source,
-    title,
-    body,
-    hint,
-    action,
-    onClick,
-}) => (
-    <ButtonBase
-        onClick={onClick}
-        sx={(theme) => ({
-            display: "block",
-            width: "100%",
-            textAlign: "left",
-            p: 2,
-            borderRadius: "16px",
-            border: "1px solid",
-            borderColor: "stroke.faint",
-            backgroundColor: "#fff",
-            transition: "background-color 150ms ease-in-out",
-            "&:hover": { backgroundColor: "#fafafa" },
-            "&:active": { backgroundColor: "#f2f2f2" },
-            "&.Mui-focusVisible": {
-                outline: "2px solid",
-                outlineColor: "accent.main",
-                outlineOffset: 2,
-            },
-            ...theme.applyStyles("dark", {
-                backgroundColor: "#212121",
-                "&:hover": { backgroundColor: "#282828" },
-                "&:active": { backgroundColor: "#303030" },
-            }),
-        })}
-    >
-        <Stack sx={{ gap: 1.5 }}>
-            <Stack direction="row" sx={{ gap: 1.5, alignItems: "flex-start" }}>
-                <DataSourceIcon source={source} />
-                <Stack sx={{ flex: 1, minWidth: 0, gap: 0.5 }}>
-                    <Stack
-                        direction="row"
-                        sx={{ gap: 0.5, alignItems: "center" }}
-                    >
-                        <Typography
-                            component="h2"
-                            sx={{ fontSize: 15, fontWeight: 700 }}
-                        >
-                            {title}
-                        </Typography>
-                        {hint && <InfoHint text={hint} />}
-                    </Stack>
-                    <Typography
-                        component="p"
-                        sx={{
-                            m: 0,
-                            fontSize: 13,
-                            fontWeight: 500,
-                            lineHeight: "20px",
-                            color: "text.muted",
-                            textWrap: "pretty",
-                        }}
-                    >
-                        {body}
-                    </Typography>
-                </Stack>
-            </Stack>
-            <Typography
-                component="span"
-                sx={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 0.5,
-                    fontSize: 13,
-                    fontWeight: 700,
-                    color: "accent.main",
-                }}
-            >
-                {action}
-                <HugeiconsIcon
-                    icon={ArrowRight01Icon}
-                    size={16}
-                    strokeWidth={2}
-                />
-            </Typography>
-        </Stack>
-    </ButtonBase>
-);

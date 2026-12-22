@@ -1,6 +1,6 @@
 import { EntePasskeyUnavailable } from "@/components/auth-workers/EnteBindingParts";
 import { EnteBindingShell } from "@/components/auth-workers/EnteBindingShell";
-import { Notice } from "@/components/auth-workers/primitives";
+import { Notice } from "@/components/auth-workers/ui";
 import {
     BindingError,
     bindVerifiedEnteAccount,

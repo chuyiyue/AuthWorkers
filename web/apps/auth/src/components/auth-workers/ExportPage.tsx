@@ -26,18 +26,18 @@ import {
     CheckRow,
     EntrySelectionList,
     FormatRadioGroup,
-    secondaryButtonSx,
 } from "./ExportControls";
 import { backTargetFor } from "./navigation";
 import {
-    AuthWorkersCard,
+    buttonSx,
+    Card,
     DisabledNote,
     InfoHint,
+    PageShell,
     SectionHeader,
-} from "./primitives";
+} from "./ui";
 import { RestorePanel } from "./RestorePanel";
 import { useAdminSession } from "./session";
-import { SettingsShell } from "./SettingsShell";
 import {
     entriesForDraft,
     exportBlock,
@@ -68,14 +68,14 @@ const ExportPage: React.FC = () => {
     const { state } = useAdminSession();
     if (state.status != "signed-in") return <></>;
     return (
-        <SettingsShell
+        <PageShell
             title={t("aw_export_title")}
             subtitle={t("aw_export_subtitle")}
             backTo={backTargetFor("/export")}
         >
             <PlaintextWarning />
             <ExportPanel />
-        </SettingsShell>
+        </PageShell>
     );
 };
 
@@ -188,7 +188,7 @@ const ExportPanel: React.FC = () => {
             {vaultNotReady && (
                 <VaultRecoveryCard onRetry={() => void refresh()} />
             )}
-            <AuthWorkersCard>
+            <Card>
                 <Stack sx={{ gap: 1.5 }}>
                     <Stack
                         direction="row"
@@ -216,7 +216,7 @@ const ExportPanel: React.FC = () => {
                                     strokeWidth={1.8}
                                 />
                             }
-                            sx={secondaryButtonSx}
+                            sx={buttonSx("secondary", "page")}
                         >
                             {reading
                                 ? t("aw_export_refreshing")
@@ -247,9 +247,9 @@ const ExportPanel: React.FC = () => {
                         <DisabledNote reason={t("aw_export_sources_failed")} />
                     )}
                 </Stack>
-            </AuthWorkersCard>
+            </Card>
 
-            <AuthWorkersCard>
+            <Card>
                 <Stack sx={{ gap: 1.5 }}>
                     <SectionHeader
                         title={t("aw_export_scope_title")}
@@ -349,9 +349,9 @@ const ExportPanel: React.FC = () => {
                         />
                     )}
                 </Stack>
-            </AuthWorkersCard>
+            </Card>
 
-            <AuthWorkersCard>
+            <Card>
                 <Stack sx={{ gap: 1.5 }}>
                     <SectionHeader
                         title={t("aw_export_format_title")}
@@ -417,9 +417,9 @@ const ExportPanel: React.FC = () => {
                         </Stack>
                     )}
                 </Stack>
-            </AuthWorkersCard>
+            </Card>
 
-            <AuthWorkersCard>
+            <Card>
                 <Stack sx={{ gap: 1.25 }}>
                     <SectionHeader
                         title={t("aw_export_run_title")}
@@ -471,7 +471,7 @@ const ExportPanel: React.FC = () => {
                         </Typography>
                     )}
                 </Stack>
-            </AuthWorkersCard>
+            </Card>
 
             <RestorePanel
                 readings={readings}

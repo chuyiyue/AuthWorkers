@@ -2,14 +2,12 @@ import {
     migrateVault,
     type MigrationFailure,
 } from "@/services/auth-workers/vault/ui-session";
-import { LockPasswordIcon, ShieldKeyIcon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Box, Stack, TextField, Typography, type Theme } from "@mui/material";
-import { FocusVisibleButton } from "ente-base/components/mui/FocusVisibleButton";
+import { Stack, TextField } from "@mui/material";
 import log from "ente-base/log";
 import { t } from "i18next";
 import React, { useCallback, useState } from "react";
-import { InfoHint } from "./primitives";
+import { cardSx } from "./design";
+import { AppButton, Card, SectionHeader } from "./ui";
 import { VaultRebuildActions } from "./VaultRebuild";
 
 /**
@@ -26,54 +24,6 @@ import { VaultRebuildActions } from "./VaultRebuild";
  * - `VaultUnreadable` — the key record is there but this deployment's secret no
  *   longer opens it, which no input can fix.
  */
-
-const primaryButtonSx = (theme: Theme) => ({
-    minWidth: 0,
-    height: 40,
-    px: 2,
-    borderRadius: "10px",
-    fontSize: 13,
-    fontWeight: 700,
-    textTransform: "none",
-    color: "#fff",
-    backgroundColor: theme.vars.palette.accent.main,
-    "&:hover": { filter: "brightness(1.08)" },
-    "&.Mui-disabled": { color: "text.faint", backgroundColor: "fill.faint" },
-    "&.Mui-focusVisible": {
-        outline: "2px solid",
-        outlineColor: "accent.main",
-        outlineOffset: 2,
-    },
-});
-
-const cardSx = (theme: Theme) => ({
-    my: { xs: 3, sm: 6 },
-    mx: "auto",
-    width: "100%",
-    maxWidth: 440,
-    p: 2.5,
-    gap: 2,
-    borderRadius: "18px",
-    border: "1px solid",
-    borderColor: "stroke.faint",
-    backgroundColor: "#fff",
-    ...theme.applyStyles("dark", { backgroundColor: "#212121" }),
-});
-
-const iconSx = (theme: Theme) => ({
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    width: 44,
-    height: 44,
-    flexShrink: 0,
-    borderRadius: "13px",
-    color: "accent.main",
-    backgroundColor: "rgba(150, 16, 214, 0.09)",
-    ...theme.applyStyles("dark", {
-        backgroundColor: "rgba(199, 108, 255, 0.16)",
-    }),
-});
 
 const migrationFailureText = (failure: MigrationFailure) => {
     switch (failure) {
@@ -96,34 +46,15 @@ const migrationFailureText = (failure: MigrationFailure) => {
 export const VaultPrepareFailed: React.FC<{ onRetry: () => void }> = ({
     onRetry,
 }) => (
-    <Stack sx={cardSx}>
-        <Stack direction="row" sx={{ gap: 1.5, alignItems: "flex-start" }}>
-            <Box aria-hidden sx={iconSx}>
-                <HugeiconsIcon
-                    icon={ShieldKeyIcon}
-                    size={22}
-                    strokeWidth={1.7}
-                />
-            </Box>
-            <Stack sx={{ gap: 0.5, minWidth: 0 }}>
-                <Typography sx={{ fontSize: 16, fontWeight: 700 }}>
-                    {t("aw_vault_prepare_failed_title")}
-                </Typography>
-                <Typography
-                    sx={{
-                        fontSize: 13,
-                        fontWeight: 500,
-                        lineHeight: "20px",
-                        color: "text.muted",
-                        textWrap: "pretty",
-                    }}
-                >
-                    {t("aw_vault_prepare_failed_body")}
-                </Typography>
-            </Stack>
+    <Card>
+        <Stack sx={{ gap: 1.5 }}>
+            <SectionHeader
+                title={t("aw_vault_prepare_failed_title")}
+                description={t("aw_vault_prepare_failed_body")}
+            />
+            <VaultRebuildActions onRetry={onRetry} />
         </Stack>
-        <VaultRebuildActions onRetry={onRetry} />
-    </Stack>
+    </Card>
 );
 
 /**
@@ -172,39 +103,19 @@ export const VaultMigration: React.FC<{ onMigrated: () => void }> = ({
                 e.preventDefault();
                 void submit();
             }}
-            sx={cardSx}
+            sx={(theme) => ({
+                ...cardSx(theme),
+                gap: 1.5,
+                maxWidth: 440,
+                width: "100%",
+                mx: "auto",
+            })}
         >
-            <Stack direction="row" sx={{ gap: 1.5, alignItems: "flex-start" }}>
-                <Box aria-hidden sx={iconSx}>
-                    <HugeiconsIcon
-                        icon={LockPasswordIcon}
-                        size={22}
-                        strokeWidth={1.7}
-                    />
-                </Box>
-                <Stack sx={{ gap: 0.5, minWidth: 0 }}>
-                    <Stack
-                        direction="row"
-                        sx={{ gap: 0.5, alignItems: "center" }}
-                    >
-                        <Typography sx={{ fontSize: 16, fontWeight: 700 }}>
-                            {t("aw_vault_migrate_title")}
-                        </Typography>
-                        <InfoHint text={t("aw_vault_migrate_hint")} />
-                    </Stack>
-                    <Typography
-                        sx={{
-                            fontSize: 13,
-                            fontWeight: 500,
-                            lineHeight: "20px",
-                            color: "text.muted",
-                            textWrap: "pretty",
-                        }}
-                    >
-                        {t("aw_vault_migrate_body")}
-                    </Typography>
-                </Stack>
-            </Stack>
+            <SectionHeader
+                title={t("aw_vault_migrate_title")}
+                description={t("aw_vault_migrate_body")}
+                hint={t("aw_vault_migrate_hint")}
+            />
 
             <TextField
                 type="password"
@@ -229,16 +140,15 @@ export const VaultMigration: React.FC<{ onMigrated: () => void }> = ({
                 }}
             />
 
-            <FocusVisibleButton
-                color="primary"
-                type="submit"
-                disabled={!password || busy}
-                sx={primaryButtonSx}
-            >
-                {busy
-                    ? t("aw_vault_migrate_submitting")
-                    : t("aw_vault_migrate_submit")}
-            </FocusVisibleButton>
+            <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap" }}>
+                <AppButton
+                    label={t("aw_vault_migrate_submit")}
+                    tone="primary"
+                    busy={busy}
+                    disabled={!password}
+                    onClick={() => void submit()}
+                />
+            </Stack>
             <VaultRebuildActions />
         </Stack>
     );
@@ -253,39 +163,13 @@ export const VaultMigration: React.FC<{ onMigrated: () => void }> = ({
  * offering a password field that would fail forever.
  */
 export const VaultUnreadable: React.FC = () => (
-    <Stack sx={cardSx}>
-        <Stack direction="row" sx={{ gap: 1.5, alignItems: "flex-start" }}>
-            <Box
-                aria-hidden
-                sx={(theme) => ({
-                    ...iconSx(theme),
-                    color: "critical.main",
-                    backgroundColor: "rgba(220, 38, 38, 0.09)",
-                })}
-            >
-                <HugeiconsIcon
-                    icon={ShieldKeyIcon}
-                    size={22}
-                    strokeWidth={1.7}
-                />
-            </Box>
-            <Stack sx={{ gap: 0.5, minWidth: 0 }}>
-                <Typography sx={{ fontSize: 16, fontWeight: 700 }}>
-                    {t("aw_vault_unreadable_title")}
-                </Typography>
-                <Typography
-                    sx={{
-                        fontSize: 13,
-                        fontWeight: 500,
-                        lineHeight: "20px",
-                        color: "text.muted",
-                        textWrap: "pretty",
-                    }}
-                >
-                    {t("aw_vault_unreadable_body")}
-                </Typography>
-            </Stack>
+    <Card>
+        <Stack sx={{ gap: 1.5 }}>
+            <SectionHeader
+                title={t("aw_vault_unreadable_title")}
+                description={t("aw_vault_unreadable_body")}
+            />
+            <VaultRebuildActions />
         </Stack>
-        <VaultRebuildActions />
-    </Stack>
+    </Card>
 );

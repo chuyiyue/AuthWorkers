@@ -14,7 +14,7 @@ import { t } from "i18next";
 import { useRouter } from "next/router";
 import React, { useState } from "react";
 import { enteFlowBackTarget } from "./navigation";
-import { InfoHint } from "./primitives";
+import { InfoHint } from "./ui";
 
 /**
  * The line above an Ente form that says what the binding is for: an optional

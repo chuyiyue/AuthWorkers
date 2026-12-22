@@ -11,7 +11,7 @@ import { t } from "i18next";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AuthShell } from "../AuthShell";
 import { EnteBindingNotice } from "./EnteBindingParts";
-import { InfoHint } from "./primitives";
+import { InfoHint } from "./ui";
 
 /**
  * Passkey second factor for a deployment Ente Accounts cannot call back to.

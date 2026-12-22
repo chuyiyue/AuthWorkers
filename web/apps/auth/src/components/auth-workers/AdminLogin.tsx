@@ -13,7 +13,7 @@ import { AuthShell } from "../AuthShell";
 import { APIError, loginAdmin } from "./api";
 import { BrandLogo } from "./BrandLogo";
 import { appBrandName, appVersion, sourceRepoURL } from "./brand";
-import { Notice } from "./primitives";
+import { Notice } from "./ui";
 
 type Failure = "invalid" | "throttled" | "network" | "unknown";
 

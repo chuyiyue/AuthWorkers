@@ -39,7 +39,7 @@ import {
 } from "../AuthLayout";
 import { DataSourceIcon } from "./DataSourceIdentity";
 import { sourceIconSrc } from "./source-icons";
-import { InfoHint } from "./primitives";
+import { buttonSx, InfoHint } from "./ui";
 
 /**
  * One form for adding and for editing. The brief asks for exactly that: the
@@ -270,7 +270,7 @@ export const VaultEntryForm: React.FC<VaultEntryFormProps> = ({
                                 color="secondary"
                                 onClick={applyURI}
                                 disabled={!uriText.trim()}
-                                sx={secondaryButtonSx}
+                                sx={buttonSx("secondary", "page")}
                             >
                                 {t("aw_vault_uri_fill")}
                             </FocusVisibleButton>
@@ -371,7 +371,7 @@ export const VaultEntryForm: React.FC<VaultEntryFormProps> = ({
                     <FocusVisibleButton
                         color="secondary"
                         onClick={() => setSecretVisible((visible) => !visible)}
-                        sx={secondaryButtonSx}
+                        sx={buttonSx("secondary", "page")}
                         aria-pressed={secretVisible}
                     >
                         {secretVisible
@@ -662,10 +662,7 @@ export const VaultEntryForm: React.FC<VaultEntryFormProps> = ({
                     color="secondary"
                     onClick={onCancel}
                     disabled={isSubmitting}
-                    sx={(theme) => ({
-                        ...secondaryButtonSx(theme),
-                        ml: "auto",
-                    })}
+                    sx={cancelButtonSx}
                 >
                     {t("cancel")}
                 </FocusVisibleButton>
@@ -673,7 +670,7 @@ export const VaultEntryForm: React.FC<VaultEntryFormProps> = ({
                     color="primary"
                     type="submit"
                     disabled={!canSubmit}
-                    sx={primaryButtonSx}
+                    sx={buttonSx("primary", "page")}
                 >
                     {isSubmitting
                         ? t("aw_vault_submitting")
@@ -988,14 +985,14 @@ const DuplicateNotice: React.FC<DuplicateNoticeProps> = ({
             <FocusVisibleButton
                 color="secondary"
                 onClick={onCancel}
-                sx={secondaryButtonSx}
+                sx={buttonSx("secondary", "page")}
             >
                 {t("aw_vault_duplicate_cancel")}
             </FocusVisibleButton>
             <FocusVisibleButton
                 color="secondary"
                 onClick={onContinue}
-                sx={secondaryButtonSx}
+                sx={buttonSx("secondary", "page")}
             >
                 {t("aw_vault_duplicate_continue")}
             </FocusVisibleButton>
@@ -1054,6 +1051,12 @@ const fieldSx = {
     },
 };
 
+/** The cancel control sits at the far end of the action row. */
+const cancelButtonSx = (theme: Theme) => ({
+    ...buttonSx("secondary", "page")(theme),
+    ml: "auto",
+});
+
 const tagPillSx = (theme: Theme) => ({
     display: "inline-flex",
     alignItems: "center",
@@ -1078,44 +1081,3 @@ const tagPillSx = (theme: Theme) => ({
     ...theme.applyStyles("dark", { borderColor: "#3a3a3a" }),
 });
 
-const secondaryButtonSx = (theme: Theme) => ({
-    minWidth: 0,
-    height: 36,
-    px: 1.75,
-    flexShrink: 0,
-    borderRadius: "9px",
-    fontSize: 12.5,
-    fontWeight: 700,
-    color: "text.base",
-    textTransform: "none",
-    backgroundColor: islandControlLight,
-    "&:hover": { backgroundColor: "#ececec" },
-    "&.Mui-focusVisible": {
-        outline: "2px solid",
-        outlineColor: "accent.main",
-        outlineOffset: 2,
-    },
-    ...theme.applyStyles("dark", {
-        backgroundColor: "#262626",
-        "&:hover": { backgroundColor: "#2f2f2f" },
-    }),
-});
-
-const primaryButtonSx = (theme: Theme) => ({
-    minWidth: 0,
-    height: 36,
-    px: 2,
-    borderRadius: "9px",
-    fontSize: 12.5,
-    fontWeight: 700,
-    color: "#fff",
-    textTransform: "none",
-    backgroundColor: theme.vars.palette.accent.main,
-    "&:hover": { filter: "brightness(1.08)" },
-    "&.Mui-disabled": { color: "text.faint", backgroundColor: "fill.faint" },
-    "&.Mui-focusVisible": {
-        outline: "2px solid",
-        outlineColor: "accent.main",
-        outlineOffset: 2,
-    },
-});

@@ -4,8 +4,6 @@ import { vaultEnUS } from "./vault";
 export const enUS = {
     aw_title: "onme",
     // Navigation and first-run guide
-    aw_nav_label: "Main sections",
-    aw_nav_codes: "Codes",
     aw_onboarding_title: "Getting started",
     aw_onboarding_subtitle: "Where the codes come from",
     aw_onboarding_footnote:
@@ -77,12 +75,11 @@ export const enUS = {
 
     aw_entry_restore_title: "Restore backup",
     aw_entry_restore_body: "Recover codes from an encrypted backup file",
+    aw_settings_subtitle: "Every screen of this deployment, in one list",
     aw_settings_vault_body: "Your codes, encrypted in this deployment",
     aw_settings_vault_hint:
         "Signing in opens the vault, and signing out closes it",
     aw_settings_trash_body: "Codes deleted from the list, kept until purged",
-    aw_settings_sync_body: "Read the bound sources again and copy changes in",
-    aw_settings_sync_history_body: "View past sync results, counts and errors",
     aw_settings_datasources_body: "Bound sources and sync status",
     aw_settings_export_body: "Export, encrypted backup and restore",
     aw_settings_export_hint: "Reads the vault and every bound source",

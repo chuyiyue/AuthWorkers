@@ -13,7 +13,7 @@ import { useRouter } from "next/router";
 import React, { useEffect, useRef } from "react";
 import { appBrandName } from "./auth-workers/brand";
 import { BrandLogo } from "./auth-workers/BrandLogo";
-import { AppMenu } from "./auth-workers/primitives";
+import { AppMenu } from "./auth-workers/AppMenu";
 
 export const islandSurfaceLight = "#fff";
 const islandSurfaceDark = "#212121";

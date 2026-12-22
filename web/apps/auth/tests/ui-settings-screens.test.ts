@@ -47,11 +47,10 @@ const removedCopy = [
 const settingsHrefs = [
     "/vault",
     "/vault?panel=trash",
-    "/vault?panel=sync",
-    "/vault?panel=sync#sync-history",
     "/data-sources",
     "/export",
     "/about",
+    "/welcome?guide=1",
 ];
 
 test("no screen or string offers a vault password, a PIN or a lock again", () => {
@@ -115,17 +114,22 @@ test("the vault screen has no lock control and asks for nothing on a plain open"
 });
 
 test("settings is one flat list, and the menu keeps only settings and sign-out", () => {
-    const settings = read("components/auth-workers/SettingsPage.tsx");
-    // Every destination is a row of the same list, in the same order.
+    // The list is data now (`navigation.ts`), so the page cannot grow a second
+    // entry point beside it and the test reads the same source the page does.
+    const settings = read("components/auth-workers/navigation.ts");
     const found = [...settings.matchAll(/href: "([^"]+)"/g)].map(
         (match) => match[1],
     );
     expect(found).toEqual(settingsHrefs);
+    const page = read("components/auth-workers/SettingsPage.tsx");
+    // Every row is the shared one; no screen carries its own list item.
+    expect(page).toContain("ListRow");
+    expect(page).toContain("settingsDestinations");
     // A flat list has no nested sections to open.
-    expect(settings).not.toContain("Accordion");
-    expect(settings).not.toContain("Collapse");
+    expect(page).not.toContain("Accordion");
+    expect(page).not.toContain("Collapse");
 
-    const primitives = read("components/auth-workers/primitives.tsx");
+    const primitives = read("components/auth-workers/AppMenu.tsx");
     const menu = primitives.slice(
         primitives.indexOf("export const AppMenu"),
         primitives.indexOf(
@@ -151,26 +155,33 @@ test("settings is one flat list, and the menu keeps only settings and sign-out",
     for (const kept of ["onSettings", "onLogout"]) expect(menu).toContain(kept);
     // The sections the vault page used to carry in the menu are rows in
     // settings, and the vault screen reads them back from the URL.
-    const page = read("components/auth-workers/VaultPage.tsx");
-    expect(page).not.toContain("VaultSectionMenu");
-    expect(page).toContain("router.query.panel");
+    const vault = read("components/auth-workers/VaultPage.tsx");
+    expect(vault).not.toContain("VaultSectionMenu");
+    expect(vault).toContain("router.query.panel");
+    // Roye 2026-12-22 17:24 merged the sync history into the data sources
+    // screen: the old panel is a forward, never a second copy of the page.
+    expect(settings).not.toContain("/vault?panel=sync");
+    expect(vault).toContain('"/data-sources#sync-history"');
+    expect(read("components/auth-workers/DataSourcesPage.tsx")).toContain(
+        "SyncHistorySection",
+    );
 });
 
 test("settings rows keep the subtitle inline and drop the per-row ⓘ", () => {
-    const settings = read("components/auth-workers/SettingsPage.tsx");
+    const settings = read("components/auth-workers/navigation.ts");
     expect(settings).not.toContain("InfoHint");
     for (const key of [
         "aw_settings_vault_body",
         "aw_settings_trash_body",
-        "aw_settings_sync_body",
         "aw_settings_datasources_body",
         "aw_settings_export_body",
         "aw_settings_about_body",
     ])
         expect(settings).toContain(key);
     // The component stays available for the other screens that still use it.
-    const primitives = read("components/auth-workers/primitives.tsx");
-    expect(primitives).toContain("export const InfoHint");
+    expect(read("components/auth-workers/ui.tsx")).toContain(
+        "export const InfoHint",
+    );
 });
 
 test("the code list has no footer block pointing to data sources or settings", () => {

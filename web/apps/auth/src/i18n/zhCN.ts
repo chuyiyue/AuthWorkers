@@ -4,8 +4,6 @@ import { vaultZhCN } from "./vault";
 export const zhCN = {
     aw_title: "onme",
     // 导航与首次引导
-    aw_nav_label: "主要入口",
-    aw_nav_codes: "验证码",
     aw_onboarding_title: "使用引导",
     aw_onboarding_subtitle: "验证码的来源",
     aw_onboarding_footnote: "本页仅为引导，登录后直接进入验证码列表",
@@ -68,11 +66,10 @@ export const zhCN = {
 
     aw_entry_restore_title: "恢复备份",
     aw_entry_restore_body: "从加密备份文件恢复验证码",
+    aw_settings_subtitle: "这个部署的全部页面，都在这一个列表里",
     aw_settings_vault_body: "验证码加密后存放在本部署",
     aw_settings_vault_hint: "登录即打开保险库，退出即关闭",
     aw_settings_trash_body: "列表里删掉的验证码，彻底删除前都留着",
-    aw_settings_sync_body: "重新读取已绑定数据源，把变化抄进保险库",
-    aw_settings_sync_history_body: "查看每次同步的结果、数量与失败原因",
     aw_settings_datasources_body: "已绑定数据源与同步状态",
     aw_settings_export_body: "导出、加密备份与恢复",
     aw_settings_export_hint: "读取保险库与所有已绑定数据源",

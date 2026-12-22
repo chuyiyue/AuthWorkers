@@ -21,17 +21,17 @@ import {
     ActionStatusLine,
     FormatRow,
     PasswordField,
-    secondaryButtonSx,
     type ActionStatus,
 } from "./ExportControls";
 import { failureMessage } from "./export-formats";
 import type { ExportSourceReading } from "./export-sources";
 import {
-    AuthWorkersCard,
+    buttonSx,
+    Card,
     DisabledNote,
     InfoHint,
     SectionHeader,
-} from "./primitives";
+} from "./ui";
 
 /**
  * Restore.
@@ -164,7 +164,7 @@ export const RestorePanel: React.FC<{
     }, [onRefresh, readings, writes]);
 
     return (
-        <AuthWorkersCard>
+        <Card>
             <Stack sx={{ gap: 1.5 }}>
                 <SectionHeader
                     title={t("aw_restore_title")}
@@ -188,7 +188,7 @@ export const RestorePanel: React.FC<{
                                     strokeWidth={1.8}
                                 />
                             }
-                            sx={secondaryButtonSx}
+                            sx={buttonSx("secondary", "page")}
                         >
                             {t("aw_restore_file_choose")}
                         </FocusVisibleButton>
@@ -243,7 +243,7 @@ export const RestorePanel: React.FC<{
                                 setPlan(undefined);
                                 setStatus({ state: "idle" });
                             }}
-                            sx={secondaryButtonSx}
+                            sx={buttonSx("secondary", "page")}
                         >
                             {t("aw_restore_clear")}
                         </FocusVisibleButton>
@@ -267,7 +267,7 @@ export const RestorePanel: React.FC<{
                     />
                 )}
             </Stack>
-        </AuthWorkersCard>
+        </Card>
     );
 };
 

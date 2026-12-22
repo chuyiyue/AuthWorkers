@@ -2,11 +2,10 @@ import { expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-    activeNavRoute,
     backTargetFor,
     enteFlowBackTarget,
     homeRoute,
-    navDestinations,
+    settingsDestinations,
 } from "../src/components/auth-workers/navigation";
 
 /**
@@ -18,15 +17,24 @@ test("home is the code list", () => {
     expect(homeRoute).toBe("/vault");
 });
 
-test("the menu destinations are codes, data sources, export and about", () => {
-    // Round two flattened the tree: no settings hub in the middle, and the
-    // entries are the four real screens (sign-out is the menu's own last item).
-    expect(navDestinations.map((entry) => entry.href)).toEqual([
+test("settings is the one list of destinations, and each function appears once", () => {
+    // Roye 2026-12-22 17:24 merged the sync history into the data sources
+    // screen: no second row for it, and no `?panel=sync` panel to open.
+    expect(
+        settingsDestinations
+            .filter((entry) => !entry.secondary)
+            .map((entry) => entry.href),
+    ).toEqual([
         "/vault",
+        "/vault?panel=trash",
         "/data-sources",
         "/export",
         "/about",
     ]);
+    // The quick-nav row above the content is gone; nothing lists the screens a
+    // second time beside settings.
+    expect(settingsDestinations.filter((entry) => entry.href == "/data-sources"))
+        .toHaveLength(1);
 });
 
 test("every back control goes one level up, and that level is home", () => {
@@ -38,17 +46,6 @@ test("every back control goes one level up, and that level is home", () => {
     expect(backTargetFor("/about")).toBe("/vault");
     // The old settings URL is not a level of its own any more.
     expect(backTargetFor("/welcome")).toBeUndefined();
-});
-
-test("the current page is highlighted, and nested screens highlight their section", () => {
-    expect(activeNavRoute("/vault")).toBe("/vault");
-    expect(activeNavRoute("/")).toBe("/vault");
-    expect(activeNavRoute("/data-sources")).toBe("/data-sources");
-    expect(activeNavRoute("/export")).toBe("/export");
-    expect(activeNavRoute("/about")).toBe("/about");
-    // A screen that is not a destination (settings, the guide) reads as home.
-    expect(activeNavRoute("/settings")).toBe("/vault");
-    expect(activeNavRoute("/welcome")).toBe("/vault");
 });
 
 test("the Ente binding flow returns to data sources", () => {

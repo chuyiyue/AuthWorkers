@@ -69,7 +69,7 @@ const enteAccountRoutes = new Set([
 const App: React.FC<AppProps> = ({ Component, pageProps }) => {
     useSetupLogs();
 
-    const isI18nReady = useSetupI18n();
+    const sharedStringsReady = useSetupI18n();
     const [extensionState, setExtensionState] = useState<
         "loading" | "ready" | "error"
     >(isExtension ? "loading" : "ready");
@@ -80,10 +80,15 @@ const App: React.FC<AppProps> = ({ Component, pageProps }) => {
         logStartupBanner(savedLocalUser()?.id);
     }, []);
 
-    // Our own strings live in this app, not in the shared Crowdin files. Merge
-    // them before the first render so no screen flashes an English fallback.
+    // Our own strings live in this app, not in the shared Crowdin files, and they
+    // are merged before anything is allowed to render instead of in an effect.
+    // An effect runs after the commit that first renders a screen, so the first
+    // screen would already have painted raw `aw_*` keys; merging here means the
+    // readiness flag below is about the strings being present, not about them
+    // being about to arrive.
+    const [stringsMerged, setStringsMerged] = useState(false);
     useEffect(() => {
-        if (!isI18nReady) return;
+        if (!sharedStringsReady || stringsMerged) return;
         for (const [locale, resource] of Object.entries(authWorkersResources))
             i18n.addResourceBundle(
                 locale,
@@ -92,7 +97,10 @@ const App: React.FC<AppProps> = ({ Component, pageProps }) => {
                 true,
                 true,
             );
-    }, [isI18nReady]);
+        setStringsMerged(true);
+    }, [sharedStringsReady, stringsMerged]);
+
+    const ready = sharedStringsReady && stringsMerged;
 
     const { events: routerEvents, pathname } = useRouter();
 
@@ -103,7 +111,7 @@ const App: React.FC<AppProps> = ({ Component, pageProps }) => {
      * when that happens, applying the stored locale without a reload.
      */
     useEffect(() => {
-        if (!isI18nReady) return;
+        if (!ready) return;
         let current = true;
         void refreshUiSettings()
             .then(() => {
@@ -116,14 +124,14 @@ const App: React.FC<AppProps> = ({ Component, pageProps }) => {
         return () => {
             current = false;
         };
-    }, [isI18nReady, pathname]);
+    }, [ready, pathname]);
 
     // A language change is the one preference a screen cannot save for itself,
     // so it is written here, where the i18next instance is observable. Before
     // the vault is unlocked there is nowhere to write it and nothing to write
     // over: the picker is only reachable once the vault is open.
     useEffect(() => {
-        if (!isI18nReady) return;
+        if (!ready) return;
         const persist = (locale: string) => {
             const stored = getUiSettings();
             // The stored copy is already this language: nothing to write.
@@ -134,7 +142,7 @@ const App: React.FC<AppProps> = ({ Component, pageProps }) => {
         };
         i18n.on("languageChanged", persist);
         return () => i18n.off("languageChanged", persist);
-    }, [isI18nReady]);
+    }, [ready]);
 
     useEffect(() => {
         if (!isExtension) return;
@@ -185,7 +193,7 @@ const App: React.FC<AppProps> = ({ Component, pageProps }) => {
     }, [handleExtensionError]);
 
     const isEnteAccountPage = enteAccountRoutes.has(pathname);
-    const title = isI18nReady ? t("aw_title") : appBrandName;
+    const title = ready ? t("aw_title") : appBrandName;
 
     return (
         <ThemeProvider theme={authTheme}>
@@ -195,7 +203,7 @@ const App: React.FC<AppProps> = ({ Component, pageProps }) => {
                     isEnteAccountPage ? "/images/ente-favicon.png" : undefined
                 }
                 description={
-                    isI18nReady ? t("aw_app_description") : appBrandName
+                    ready ? t("aw_app_description") : appBrandName
                 }
             />
             <Head>
@@ -212,7 +220,7 @@ const App: React.FC<AppProps> = ({ Component, pageProps }) => {
 
             <BaseContext value={baseContext}>
                 <AuthPageProvider value={authPageConfig}>
-                    {!isI18nReady || extensionState === "loading" ? (
+                    {!ready || extensionState === "loading" ? (
                         <LoadingIndicator />
                     ) : extensionState === "error" ? (
                         <Stack

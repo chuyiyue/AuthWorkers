@@ -28,7 +28,7 @@ import {
     needsPassword,
     scopedFormat,
 } from "./export-formats";
-import { AuthWorkersCard, DisabledNote, SectionHeader } from "./primitives";
+import { Card, DisabledNote, SectionHeader } from "./ui";
 import type { ExportDraft } from "./useExportAction";
 
 /**
@@ -165,7 +165,7 @@ export const WebDavPanel: React.FC<{
     }, [entries, filename, restorePassword, target]);
 
     return (
-        <AuthWorkersCard>
+        <Card>
             <Stack sx={{ gap: 1.5 }}>
                 <SectionHeader
                     title={t("aw_webdav_title")}
@@ -315,7 +315,7 @@ export const WebDavPanel: React.FC<{
                     <ActionStatusLine status={downloadStatus} />
                 </Stack>
             </Stack>
-        </AuthWorkersCard>
+        </Card>
     );
 };
 
