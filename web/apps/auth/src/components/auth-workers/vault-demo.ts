@@ -229,12 +229,88 @@ export const installVaultDemo = async () => {
     const { encryptSettings } = await import(
         "@/services/auth-workers/vault/ui-settings"
     );
+    const { encryptSyncHistory } = await import(
+        "@/services/auth-workers/sync/history"
+    );
     const settingsBox = await encryptSettings(
         { ...demoUiSettings, updatedAt: t0 },
         built.envelope.vaultId,
         masterKey,
     );
     let settingsRevision = 1;
+    let syncHistoryBox = await encryptSyncHistory(
+        [
+            {
+                id: "demo-sync-1",
+                at: t0 + 95 * 60 * 1000,
+                sourceId: sourceA,
+                sourceName: "demo.user@example.com",
+                sourceType: "ente",
+                trigger: "manual",
+                ok: true,
+                counts: {
+                    pulled: 12,
+                    added: 1,
+                    updated: 2,
+                    removed: 0,
+                    failed: 0,
+                },
+            },
+            {
+                id: "demo-sync-2",
+                at: t0 + 72 * 60 * 1000,
+                sourceId: sourceB,
+                sourceName: "ops-very-long-account-name.example@subdomain.example.com",
+                sourceType: "ente",
+                trigger: "open",
+                ok: false,
+                counts: {
+                    pulled: 0,
+                    added: 0,
+                    updated: 0,
+                    removed: 0,
+                    failed: 0,
+                },
+                failure: { kind: "http", status: 401 },
+            },
+            {
+                id: "demo-sync-3",
+                at: t0 + 30 * 60 * 1000,
+                sourceId: sourceA,
+                sourceName: "demo.user@example.com",
+                sourceType: "ente",
+                trigger: "bind",
+                ok: true,
+                counts: {
+                    pulled: 11,
+                    added: 11,
+                    updated: 0,
+                    removed: 0,
+                    failed: 0,
+                },
+            },
+            {
+                id: "demo-sync-4",
+                at: t0 + 10 * 60 * 1000,
+                sourceId: sourceB,
+                sourceName: "ops.user@example.com",
+                sourceType: "ente",
+                trigger: "manual",
+                ok: false,
+                counts: {
+                    pulled: 0,
+                    added: 0,
+                    updated: 0,
+                    removed: 0,
+                    failed: 0,
+                },
+                failure: { kind: "network" },
+            },
+        ],
+        built.envelope.vaultId,
+        masterKey,
+    );
+    let syncHistoryRevision = 1;
 
     globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
         const url =
@@ -309,6 +385,26 @@ export const installVaultDemo = async () => {
             if (method !== "PUT") return json({ box: settingsBox, revision: settingsRevision });
             settingsRevision += 1;
             return json({ revision: settingsRevision });
+        }
+
+        if (path.endsWith("/api/v1/vault/sync-history")) {
+            if (method !== "PUT")
+                return json({ box: syncHistoryBox, revision: syncHistoryRevision });
+            const body = JSON.parse(String(init?.body ?? "{}")) as CipherBox & {
+                baseRevision: number;
+            };
+            if (body.baseRevision !== syncHistoryRevision)
+                return json(
+                    {
+                        code: "SYNC_HISTORY_CONFLICT",
+                        message: "Sync history has changed elsewhere",
+                        revision: syncHistoryRevision,
+                    },
+                    409,
+                );
+            syncHistoryBox = { ciphertext: body.ciphertext, nonce: body.nonce };
+            syncHistoryRevision += 1;
+            return json({ revision: syncHistoryRevision });
         }
 
         if (path.endsWith("/api/v1/vault/meta") && method === "PATCH") {

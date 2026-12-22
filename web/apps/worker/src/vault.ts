@@ -34,10 +34,14 @@ import {
 } from "./vault-key";
 
 const META_KEY = "vault:meta";
+const SYNC_HISTORY_KEY = "vault:sync-history";
 const sessionKey = (id: string) => `vault:source:${id}:session`;
 const INDEX_KEY = "vault:index";
 const entryKey = (id: string) => `vault:entry:${id}`;
 const MAX_BODY_BYTES = 24 * 1024;
+/** Room for up to 50 encrypted sync history entries with UTF-8 names. */
+const SYNC_HISTORY_BODY_BYTES = 40 * 1024;
+const MAX_SYNC_HISTORY_CIPHERTEXT_LENGTH = 32_768;
 /** Short enough for a 32-byte key and a uuid, room for an envelope beside it. */
 const KEY_BODY_BYTES = 4 * 1024;
 
@@ -206,7 +210,12 @@ function keyHealth(meta: VaultMeta, raw: unknown) {
  * the `VaultKV` interface still gets the known keys and partitions removed.
  */
 async function resetVault(kv: VaultKV) {
-    const names = new Set<string>([META_KEY, INDEX_KEY, WRAP_KEY]);
+    const names = new Set<string>([
+        META_KEY,
+        INDEX_KEY,
+        WRAP_KEY,
+        SYNC_HISTORY_KEY,
+    ]);
     const meta = await safeJson<VaultMeta>(kv, META_KEY);
     if (meta) {
         const vaultId = meta.envelope?.vaultId;
@@ -307,8 +316,11 @@ async function readBody(
 
 const respond = (data: unknown, status = 200) =>
     Response.json(success(data), { status });
-const validBox = (body: Record<string, unknown>) =>
-    isBase64(body.ciphertext, 16, (MAX_CIPHERTEXT_LENGTH / 4) * 3) &&
+const validBox = (
+    body: Record<string, unknown>,
+    maxCiphertextLength = MAX_CIPHERTEXT_LENGTH,
+) =>
+    isBase64(body.ciphertext, 16, (maxCiphertextLength / 4) * 3) &&
     isBase64(body.nonce, 24);
 
 function metadataPatch(body: unknown): VaultMetadata {
@@ -338,16 +350,18 @@ function metadataPatch(body: unknown): VaultMetadata {
     return patch;
 }
 
-/**
- * `PUT /vault/settings` body: one sealed blob plus the revision it replaces.
- * Only the box and the revision cross the wire; what is inside is the client's
- * business. The revision is what stops a stale tab from overwriting a newer
- * preference set, in the same way entry revisions do.
- */
-function settingsBox(body: unknown): EncryptedSettings {
+function revisionBox(
+    body: unknown,
+    maxCiphertextLength = MAX_CIPHERTEXT_LENGTH,
+): EncryptedSettings {
     if (!hasFields(body, "ciphertext", "nonce", "baseRevision"))
         throw invalid();
-    if (!validBox({ ciphertext: body.ciphertext, nonce: body.nonce }))
+    if (
+        !validBox(
+            { ciphertext: body.ciphertext, nonce: body.nonce },
+            maxCiphertextLength,
+        )
+    )
         throw invalid();
     const { ciphertext, nonce, baseRevision } = body;
     if (
@@ -359,6 +373,50 @@ function settingsBox(body: unknown): EncryptedSettings {
     )
         throw invalid();
     return { ciphertext, nonce, revision: baseRevision + 1 };
+}
+
+/**
+ * `PUT /vault/settings` body: one sealed blob plus the revision it replaces.
+ * Only the box and the revision cross the wire; what is inside is the client's
+ * business. The revision is what stops a stale tab from overwriting a newer
+ * preference set, in the same way entry revisions do.
+ */
+function settingsBox(body: unknown): EncryptedSettings {
+    return revisionBox(body, MAX_CIPHERTEXT_LENGTH);
+}
+
+/**
+ * `PUT /vault/sync-history` body: same sealed box + revision envelope as
+ * settings, stored under its own `vault:sync-history` key so history updates
+ * never rewrite `vault:meta`.
+ */
+function syncHistoryBox(body: unknown): EncryptedSettings {
+    return revisionBox(body, MAX_SYNC_HISTORY_CIPHERTEXT_LENGTH);
+}
+
+async function readSyncHistoryRecord(
+    kv: VaultKV,
+): Promise<EncryptedSettings | null> {
+    const text = await kv.get(SYNC_HISTORY_KEY);
+    if (text === null || text === undefined) return null;
+    try {
+        const value = JSON.parse(text) as unknown;
+        if (
+            !hasFields(value, "ciphertext", "nonce", "revision") ||
+            !validBox(value, MAX_SYNC_HISTORY_CIPHERTEXT_LENGTH) ||
+            typeof value.revision !== "number" ||
+            !Number.isSafeInteger(value.revision) ||
+            value.revision < 1
+        )
+            throw new Error("Invalid sync history record");
+        return value as unknown as EncryptedSettings;
+    } catch {
+        throw new VaultError(
+            503,
+            "VAULT_SYNC_HISTORY_DAMAGED",
+            "Vault sync history is damaged",
+        );
+    }
 }
 
 /** The box fields only: the revision is metadata, not part of the ciphertext. */
@@ -696,7 +754,8 @@ export function createVaultHandler() {
                   ? ["POST"]
                   : path === "/vault/meta" || path === "/vault/sources"
                     ? ["PATCH"]
-                    : path === "/vault/settings"
+                    : path === "/vault/settings" ||
+                        path === "/vault/sync-history"
                       ? ["GET", "PUT"]
                       : keyRoute
                         ? ["GET", "POST"]
@@ -735,7 +794,11 @@ export function createVaultHandler() {
                 ? undefined
                 : await readBody(
                       request,
-                      path === "/vault/key" ? KEY_BODY_BYTES : MAX_BODY_BYTES,
+                      path === "/vault/key"
+                          ? KEY_BODY_BYTES
+                          : path === "/vault/sync-history"
+                            ? SYNC_HISTORY_BODY_BYTES
+                            : MAX_BODY_BYTES,
                   );
         const mutate = method !== "GET" && path !== "/vault/entries/batch";
         if (mutate && writing)
@@ -912,6 +975,26 @@ export function createVaultHandler() {
                     META_KEY,
                     JSON.stringify({ ...meta, settings: box }),
                 );
+                return respond({ revision: box.revision });
+            }
+
+            if (path === "/vault/sync-history") {
+                const current = await readSyncHistoryRecord(kv);
+                if (method === "GET")
+                    return respond({
+                        box: current ? readableBox(current) : null,
+                        revision: current?.revision ?? 0,
+                    });
+                const box = syncHistoryBox(body);
+                const currentRevision = current?.revision ?? 0;
+                if (box.revision !== currentRevision + 1)
+                    throw new VaultError(
+                        409,
+                        "SYNC_HISTORY_CONFLICT",
+                        "Sync history has changed elsewhere",
+                        currentRevision,
+                    );
+                await kv.put(SYNC_HISTORY_KEY, JSON.stringify(box));
                 return respond({ revision: box.revision });
             }
 

@@ -1,6 +1,7 @@
 import { appBrandName, appVersion } from "./brand";
 import {
     ArrowRight01Icon,
+    Clock01Icon,
     DatabaseIcon,
     Delete02Icon,
     FileDownloadIcon,
@@ -72,6 +73,12 @@ const SettingsPage: React.FC = () => {
             icon: Refresh03Icon,
             title: t("aw_vault_sync_now"),
             body: t("aw_settings_sync_body"),
+        },
+        {
+            href: "/vault?panel=sync#sync-history",
+            icon: Clock01Icon,
+            title: t("aw_sync_history_title"),
+            body: t("aw_settings_sync_history_body"),
         },
         {
             href: "/data-sources",

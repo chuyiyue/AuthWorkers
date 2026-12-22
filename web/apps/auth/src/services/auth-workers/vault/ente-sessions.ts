@@ -1,6 +1,11 @@
 import { isHTTP401Error } from "ente-base/http";
 import { createVaultEnteSync } from "../sync/ente";
 import {
+    syncHistoryFromRestoration,
+    type SyncHistoryRecordInput,
+    type SyncTrigger,
+} from "../sync/history";
+import {
     decryptEnteBinding,
     encryptEnteBinding,
     type EnteBinding,
@@ -19,11 +24,17 @@ export interface EnteRestoration {
     >;
 }
 
+export interface EnteSessionStoreOptions {
+    getSourceName?: (sourceId: string) => string;
+    recordHistory?: (entry: SyncHistoryRecordInput) => void;
+}
+
 export function createEnteSessionStore(
     vaultId: string,
     key: Uint8Array,
     check: (sourceId: string) => void,
     signal: AbortSignal,
+    options?: EnteSessionStoreOptions,
 ) {
     const states = new Map<string, EnteRestoration>();
     const engines = new Map<
@@ -52,7 +63,10 @@ export function createEnteSessionStore(
         engines.delete(sourceId);
     }
 
-    async function restore(sourceId: string): Promise<EnteRestoration> {
+    async function restore(
+        sourceId: string,
+        trigger: SyncTrigger,
+    ): Promise<EnteRestoration> {
         const state = await vaultApi.getEnteSession(sourceId);
         check(sourceId);
         stop(sourceId);
@@ -79,6 +93,7 @@ export function createEnteSessionStore(
         const abort = new AbortController();
         const combined = AbortSignal.any([signal, abort.signal]);
         let revoked = false;
+        let inRestore = true;
         const engine = createVaultEnteSync(
             binding,
             combined,
@@ -88,29 +103,63 @@ export function createEnteSessionStore(
                 revoked = true;
                 stop(sourceId);
                 states.set(sourceId, { status: "revoked", syncEnabled });
+                if (!inRestore) {
+                    recordRestoreFailure(sourceId, "manual", {
+                        status: "revoked",
+                        syncEnabled,
+                    });
+                }
             },
         );
         engines.set(sourceId, { abort, engine });
-        const syncResult = await engine.syncNow().catch((error: unknown) => {
-            if (!revoked) throw error;
-            return undefined;
-        });
+        const syncResult = await engine
+            .syncNow(trigger)
+            .catch((error: unknown) => {
+                if (!revoked) throw error;
+                return undefined;
+            })
+            .finally(() => {
+                inRestore = false;
+            });
         const restored = states.get(sourceId);
         if (restored) return restored;
         return { status: "restored", syncEnabled, syncResult };
     }
 
+    const recordRestoreFailure = (
+        sourceId: string,
+        trigger: SyncTrigger,
+        result: EnteRestoration,
+    ) => {
+        if (
+            !options?.recordHistory ||
+            result.status === "restored" ||
+            result.status === "never-bound"
+        )
+            return;
+        options.recordHistory(
+            syncHistoryFromRestoration({
+                sourceId,
+                sourceName: options.getSourceName?.(sourceId) ?? sourceId,
+                trigger,
+                status: result.status,
+                failure: result.failure,
+            }),
+        );
+    };
+
     return {
-        restore: (id: string) =>
+        restore: (id: string, trigger: SyncTrigger = "open") =>
             serialize(id, async () => {
                 let result: EnteRestoration;
                 try {
-                    result = await restore(id);
+                    result = await restore(id, trigger);
                 } catch {
                     check(id);
                     result = { status: "error", failure: "vault" };
                 }
                 states.set(id, result);
+                recordRestoreFailure(id, trigger, result);
                 return result;
             }),
         state: (id: string) => states.get(id),

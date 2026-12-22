@@ -196,7 +196,8 @@ const EnteSource: React.FC<{
                             void run(async () => {
                                 await setEnteSessionSyncEnabled(id, enabled);
                                 setResult(
-                                    (await restoreEnteSession(id)).syncResult,
+                                    (await restoreEnteSession(id, "manual"))
+                                        .syncResult,
                                 );
                             })
                         }
@@ -219,8 +220,9 @@ const EnteSource: React.FC<{
                             const engine = await getRestoredEnteSync(id);
                             setResult(
                                 engine
-                                    ? await engine.syncNow()
-                                    : (await restoreEnteSession(id)).syncResult,
+                                    ? await engine.syncNow("manual")
+                                    : (await restoreEnteSession(id, "manual"))
+                                          .syncResult,
                             );
                         })
                     }

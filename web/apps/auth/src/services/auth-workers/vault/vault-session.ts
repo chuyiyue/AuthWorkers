@@ -25,6 +25,15 @@
  * visit to such a vault asks for that password exactly once, unwraps the key,
  * and files it under the session — see `migrate`.
  */
+import log from "ente-base/log";
+import {
+    createSyncHistoryRecorder,
+    readSyncHistory,
+    syncHistoryFromMirror,
+    type SyncHistoryEntry,
+    type SyncHistoryRecordInput,
+    type SyncTrigger,
+} from "../sync/history";
 import {
     createVaultEnvelope,
     decryptEntry,
@@ -70,12 +79,14 @@ interface UnlockedVault {
     /** UI preferences as stored server-side, and their plaintext cache. */
     settings: { revision: number; value: UiSettings };
     settingsWrites: Promise<unknown>;
+    syncHistoryRecorder: ReturnType<typeof createSyncHistoryRecorder>;
 }
 
 let active: UnlockedVault | undefined;
 let generation = 0;
 let mutating = false;
 const lockListeners = new Set<() => void>();
+const syncHistoryListeners = new Set<() => void>();
 
 /** Fires whenever the vault opens or closes, so the screens can re-render. */
 export function subscribeToLock(listener: () => void) {
@@ -85,9 +96,58 @@ export function subscribeToLock(listener: () => void) {
     };
 }
 
+/** Fires after a sync history entry has been saved to KV. */
+export function subscribeSyncHistory(listener: () => void) {
+    syncHistoryListeners.add(listener);
+    return () => {
+        syncHistoryListeners.delete(listener);
+    };
+}
+
 const notifyLock = () => {
     for (const listener of lockListeners) listener();
 };
+
+const notifySyncHistory = () => {
+    for (const listener of syncHistoryListeners) listener();
+};
+
+function sourceDisplayName(vault: UnlockedVault | undefined, sourceId: string) {
+    const label = vault?.settings.value.sourceLabels?.[sourceId]?.name;
+    if (label) return label;
+    const provider = vault?.providers.get(sourceId);
+    if (provider?.displayName) return provider.displayName;
+    return sourceId === LOCAL_SOURCE_ID ? "KV" : sourceId;
+}
+
+export function getSourceDisplayName(sourceId: string) {
+    return sourceDisplayName(active, sourceId);
+}
+
+/**
+ * Append one sync record to the encrypted KV history.
+ *
+ * Fire-and-forget safe: errors are swallowed and logged inside the recorder so
+ * a history write failure can never break or block the sync itself.
+ */
+export function recordSyncHistory(input: SyncHistoryRecordInput): Promise<void> {
+    const vault = active;
+    if (!vault) return Promise.resolve();
+    return vault.syncHistoryRecorder.record(input);
+}
+
+/** Read and decrypt the latest sync history entries from KV (newest first). */
+export async function fetchSyncHistory(): Promise<SyncHistoryEntry[]> {
+    const vault = active;
+    if (!vault) throw new Error("The vault is not open yet");
+    const { entries } = await readSyncHistory(
+        vaultApi.getSyncHistory,
+        vault.vaultId,
+        vault.key,
+    );
+    assertActive(vault);
+    return entries;
+}
 
 /**
  * Called when the login screen receives a session.
@@ -324,7 +384,10 @@ export const setProviderMode = (id: string, mode: SourceMode) => {
  *
  * Returns the counts so the data source screen can say what happened.
  */
-export const mirrorSourceIntoVault = (sourceId: string) =>
+export const mirrorSourceIntoVault = (
+    sourceId: string,
+    trigger: SyncTrigger = "manual",
+) =>
     change(async (vault) => {
         const provider = vault.providers.get(sourceId);
         if (!provider || provider.type !== "ente")
@@ -332,80 +395,102 @@ export const mirrorSourceIntoVault = (sourceId: string) =>
         if (sourceModeOf(provider) !== "mirror")
             throw new Error("This source is display-only");
 
-        const rows = [...vault.entries.values()];
-        const originals = rows
-            .map(({ entry }) => entry)
-            .filter(
-                (entry) =>
-                    entry.sourceId === sourceId && entry.trashedAt == null,
-            );
-        const copies = new Map(
-            rows
+        const sourceName = sourceDisplayName(vault, sourceId);
+        try {
+            const rows = [...vault.entries.values()];
+            const originals = rows
                 .map(({ entry }) => entry)
-                .filter((entry) => entry.mirroredFromEntryId !== undefined)
-                .filter((entry) => entry.mirroredFromSourceId === sourceId)
-                .map((entry) => [entry.mirroredFromEntryId!, entry]),
-        );
+                .filter(
+                    (entry) =>
+                        entry.sourceId === sourceId && entry.trashedAt == null,
+                );
+            const copies = new Map(
+                rows
+                    .map(({ entry }) => entry)
+                    .filter((entry) => entry.mirroredFromEntryId !== undefined)
+                    .filter((entry) => entry.mirroredFromSourceId === sourceId)
+                    .map((entry) => [entry.mirroredFromEntryId!, entry]),
+            );
 
-        let added = 0;
-        let updated = 0;
-        let trashed = 0;
-        const now = Date.now();
-        for (const original of originals) {
-            const existing = copies.get(original.id);
-            const content = { ...fingerprintFields(original) };
-            if (!existing) {
-                const copy: VaultEntry = {
-                    ...structuredClone(original),
-                    id: crypto.randomUUID(),
-                    sourceId: LOCAL_SOURCE_ID,
-                    origin: "kv",
-                    syncWithEnte: false,
-                    syncState: "local-only",
-                    syncTargetSourceIds: [],
-                    syncTargetSourceId: undefined,
-                    enteEntityId: undefined,
-                    syncBase: undefined,
-                    lastSyncedAt: undefined,
-                    enteDetach: undefined,
-                    enteTombstone: undefined,
-                    retiredEnteLinks: undefined,
-                    trashedAt: null,
-                    mirroredFromEntryId: original.id,
-                    mirroredFromSourceId: sourceId,
-                    createdAt: now,
-                    updatedAt: now,
-                };
-                await saveEntry(vault, copy, 0);
-                added++;
-            } else if (!contentEquals(existing, content)) {
+            let added = 0;
+            let updated = 0;
+            let trashed = 0;
+            const now = Date.now();
+            for (const original of originals) {
+                const existing = copies.get(original.id);
+                const content = { ...fingerprintFields(original) };
+                if (!existing) {
+                    const copy: VaultEntry = {
+                        ...structuredClone(original),
+                        id: crypto.randomUUID(),
+                        sourceId: LOCAL_SOURCE_ID,
+                        origin: "kv",
+                        syncWithEnte: false,
+                        syncState: "local-only",
+                        syncTargetSourceIds: [],
+                        syncTargetSourceId: undefined,
+                        enteEntityId: undefined,
+                        syncBase: undefined,
+                        lastSyncedAt: undefined,
+                        enteDetach: undefined,
+                        enteTombstone: undefined,
+                        retiredEnteLinks: undefined,
+                        trashedAt: null,
+                        mirroredFromEntryId: original.id,
+                        mirroredFromSourceId: sourceId,
+                        createdAt: now,
+                        updatedAt: now,
+                    };
+                    await saveEntry(vault, copy, 0);
+                    added++;
+                } else if (!contentEquals(existing, content)) {
+                    await saveEntry(
+                        vault,
+                        {
+                            ...existing,
+                            ...content,
+                            updatedAt: Math.max(now, existing.updatedAt + 1),
+                        },
+                        vault.entries.get(existing.id)!.revision,
+                    );
+                    updated++;
+                }
+            }
+            const liveIds = new Set(originals.map((entry) => entry.id));
+            for (const [originalId, copy] of copies) {
+                if (liveIds.has(originalId) || copy.trashedAt != null) continue;
                 await saveEntry(
                     vault,
                     {
-                        ...existing,
-                        ...content,
-                        updatedAt: Math.max(now, existing.updatedAt + 1),
+                        ...copy,
+                        trashedAt: now,
+                        updatedAt: Math.max(now, copy.updatedAt + 1),
                     },
-                    vault.entries.get(existing.id)!.revision,
+                    vault.entries.get(copy.id)!.revision,
                 );
-                updated++;
+                trashed++;
             }
-        }
-        const liveIds = new Set(originals.map((entry) => entry.id));
-        for (const [originalId, copy] of copies) {
-            if (liveIds.has(originalId) || copy.trashedAt != null) continue;
-            await saveEntry(
-                vault,
-                {
-                    ...copy,
-                    trashedAt: now,
-                    updatedAt: Math.max(now, copy.updatedAt + 1),
-                },
-                vault.entries.get(copy.id)!.revision,
+            const result = { added, updated, trashed, total: originals.length };
+            void recordSyncHistory(
+                syncHistoryFromMirror({
+                    sourceId,
+                    sourceName,
+                    trigger,
+                    counts: result,
+                }),
             );
-            trashed++;
+            return result;
+        } catch (error) {
+            void recordSyncHistory(
+                syncHistoryFromMirror({
+                    sourceId,
+                    sourceName,
+                    trigger,
+                    failure: { kind: "vault" },
+                }),
+            );
+            throw error;
         }
-        return { added, updated, trashed, total: originals.length };
     });
 
 /** The OTP payload a mirrored copy has to match; everything else is local. */
@@ -573,15 +658,31 @@ async function mount(
     key: Uint8Array,
     attempt: number,
 ) {
+    const vaultId = snapshot.envelope.vaultId;
     const vault: UnlockedVault = {
         key,
         abort: new AbortController(),
-        vaultId: snapshot.envelope.vaultId,
+        vaultId,
         entries: new Map(),
         providers: new Map(),
         liveEntries: new Map(),
         settings: { revision: 0, value: {} },
         settingsWrites: Promise.resolve(),
+        syncHistoryRecorder: createSyncHistoryRecorder({
+            vaultId,
+            key,
+            get: vaultApi.getSyncHistory,
+            put: vaultApi.putSyncHistory,
+            isConflict: (error) =>
+                error instanceof VaultApiError &&
+                error.code === "SYNC_HISTORY_CONFLICT",
+            assertActive: () => assertActive(vault),
+            onUpdated: () => notifySyncHistory(),
+            onError: (error) => {
+                if (attempt !== generation) return;
+                log.warn("Failed to record sync history", error);
+            },
+        }),
     };
     const check = () => {
         if (attempt !== generation)
@@ -601,7 +702,10 @@ async function mount(
             vault.restoration = Promise.all(
                 ids.map(async (id) => {
                     try {
-                        return [id, await restoreEnteSession(id)] as const;
+                        return [
+                            id,
+                            await restoreEnteSession(id, "open"),
+                        ] as const;
                     } catch {
                         return [
                             id,
@@ -1367,14 +1471,22 @@ async function enteSessions() {
                         throw new Error("Unknown Ente source");
                 },
                 vault.abort.signal,
+                {
+                    getSourceName: (id) => sourceDisplayName(vault, id),
+                    recordHistory: (entry) => {
+                        void vault.syncHistoryRecorder.record(entry);
+                    },
+                },
             ),
     ));
 }
 
 export const waitForEnteRestoration = () =>
     active?.restoration ?? Promise.resolve({});
-export const restoreEnteSession = async (id: string) =>
-    (await enteSessions()).restore(id);
+export const restoreEnteSession = async (
+    id: string,
+    trigger: SyncTrigger = "open",
+) => (await enteSessions()).restore(id, trigger);
 export const getEnteRestoration = async (id: string) =>
     (await enteSessions()).state(id);
 export const getRestoredEnteSync = async (id: string) =>

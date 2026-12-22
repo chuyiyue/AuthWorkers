@@ -91,3 +91,89 @@ test("restores remotely, reports expiry, and keeps nothing in the browser when d
     expect(storing).toEqual([]);
     expect((await store().restore(sourceId)).status).toBe("never-bound");
 });
+
+test("records restoration failures once without duplicating restored syncs", async () => {
+    const recorded: unknown[] = [];
+    let box: CipherBox | null = null;
+    vi.stubGlobal(
+        "fetch",
+        vi.fn<typeof globalThis.fetch>(async (_url, init) => {
+            if (init?.method === "PUT" && typeof init.body === "string") {
+                box = JSON.parse(init.body) as CipherBox;
+            }
+            return Response.json({ success: true, data: { enabled: true, box } });
+        }),
+    );
+    const makeStore = () =>
+        createEnteSessionStore(
+            vaultId,
+            key,
+            () => {},
+            new AbortController().signal,
+            {
+                getSourceName: () => "Synthetic Ente",
+                recordHistory: (entry) => recorded.push(entry),
+            },
+        );
+
+    // Restored: recorded by createVaultEnteSync.track(), NOT by ente-sessions.
+    await makeStore().save(sourceId, binding);
+    expect((await makeStore().restore(sourceId, "open")).status).toBe(
+        "restored",
+    );
+    expect(recorded).toHaveLength(0);
+
+    // Expired: recorded once with trigger "bind" and failure { kind: "expired" }.
+    await makeStore().save(sourceId, { ...binding, expiresAt: 1 });
+    expect((await makeStore().restore(sourceId, "bind")).status).toBe(
+        "expired",
+    );
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0]).toMatchObject({
+        sourceId,
+        sourceName: "Synthetic Ente",
+        trigger: "bind",
+        ok: false,
+        failure: { kind: "expired" },
+    });
+
+    // Decrypt failure: wrong key records once with failure { kind: "decrypt" }.
+    const wrongKeyStore = createEnteSessionStore(
+        vaultId,
+        new Uint8Array(32).fill(5),
+        () => {},
+        new AbortController().signal,
+        {
+            getSourceName: () => "Synthetic Ente",
+            recordHistory: (entry) => recorded.push(entry),
+        },
+    );
+    expect(await wrongKeyStore.restore(sourceId, "manual")).toMatchObject({
+        status: "error",
+        failure: "decrypt",
+    });
+    expect(recorded).toHaveLength(2);
+    expect(recorded[1]).toMatchObject({
+        trigger: "manual",
+        ok: false,
+        failure: { kind: "decrypt" },
+    });
+
+    // Vault error: fetch rejects, recorded once with failure { kind: "vault" }.
+    vi.stubGlobal(
+        "fetch",
+        vi.fn<typeof globalThis.fetch>(async () => {
+            throw new Error("KV down");
+        }),
+    );
+    expect(await makeStore().restore(sourceId, "open")).toMatchObject({
+        status: "error",
+        failure: "vault",
+    });
+    expect(recorded).toHaveLength(3);
+    expect(recorded[2]).toMatchObject({
+        trigger: "open",
+        ok: false,
+        failure: { kind: "vault" },
+    });
+});

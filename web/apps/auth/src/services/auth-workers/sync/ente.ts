@@ -9,7 +9,9 @@ import {
 import {
     bindSyncSession,
     getProviders,
+    getSourceDisplayName,
     getSyncEntries,
+    recordSyncHistory,
     refreshEntries,
     replaceLiveEntries,
     saveSyncEntry,
@@ -24,6 +26,7 @@ import {
     type SyncResult,
 } from "./engine";
 import { EnteReadError } from "./failure";
+import { syncHistoryFromResult, type SyncTrigger } from "./history";
 import { decodeDiff, emptyPullCounts } from "./pull";
 
 // All accounts share the unlocked vault's refresh and mutation session.
@@ -220,7 +223,10 @@ export function createVaultEnteSync(
         { enteWrite: true, enteDelete: true },
     );
     let syncing: ReturnType<typeof engine.syncNow> | undefined;
-    function track(run: () => ReturnType<typeof engine.syncNow>) {
+    function track(
+        run: () => ReturnType<typeof engine.syncNow>,
+        trigger: SyncTrigger,
+    ) {
         checkSession();
         const lastSyncAt = engine.getSyncStatus().lastSyncAt;
         updateProviderSyncStatus(sourceId, "running", lastSyncAt);
@@ -230,7 +236,19 @@ export function createVaultEnteSync(
             const status = await run();
             checkSession();
             updateProviderSyncStatus(sourceId, status.state, status.lastSyncAt);
-            return { ...status, pullCounts };
+            const fullResult = { ...status, pullCounts };
+            // Fire-and-forget: history recording is serialized in vault-session
+            // and must never delay or fail the sync itself.
+            void recordSyncHistory(
+                syncHistoryFromResult({
+                    sourceId,
+                    sourceName: getSourceDisplayName(sourceId),
+                    sourceType: "ente",
+                    trigger,
+                    result: fullResult,
+                }),
+            );
+            return fullResult;
         });
         syncQueue = result.then(
             () => undefined,
@@ -244,12 +262,12 @@ export function createVaultEnteSync(
     }
     return {
         getSyncStatus: engine.getSyncStatus,
-        syncNow: () =>
-            (syncing ??= track(engine.syncNow).finally(() => {
+        syncNow: (trigger: SyncTrigger = "manual") =>
+            (syncing ??= track(engine.syncNow, trigger).finally(() => {
                 syncing = undefined;
             })),
         resolveConflict: (...args: Parameters<typeof engine.resolveConflict>) =>
-            track(() => engine.resolveConflict(...args)),
+            track(() => engine.resolveConflict(...args), "manual"),
     };
 }
 
