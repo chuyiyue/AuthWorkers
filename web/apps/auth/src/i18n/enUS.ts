@@ -35,7 +35,7 @@ export const enUS = {
     aw_ente_passkey_copy_failed:
         "Could not copy here, use the Ente link instead",
     aw_ente_passkey_opened: "Ente page opened in a new tab",
-    aw_ente_passkey_change_email: "Use another account",
+    aw_ente_passkey_change_email: "Switch account",
     aw_ente_passkey_other_account: "Use another account",
     aw_ente_passkey_expired: "Restart",
     aw_ente_passkey_no_accounts_url:
@@ -48,23 +48,9 @@ export const enUS = {
     aw_ente_passkey_option_web_body:
         "The official Ente Auth web app completes the passkey step on its own domain; sign in there, then open this list with the same account",
     aw_ente_passkey_option_web_action: "Open the Ente Auth web app",
-    aw_welcome_version: "Version {{version}}",
     aw_entry_restore_title: "Restore backup",
     aw_entry_restore_body: "Recover codes from an encrypted backup file",
-    aw_settings_vault_body: "Your codes, encrypted in this deployment",
-    aw_settings_vault_hint:
-        "Signing in opens the vault, and signing out closes it",
-    aw_settings_datasources_body: "Bound sources and sync status",
-    aw_settings_export_body: "Export, encrypted backup and restore",
-    aw_settings_export_hint: "Reads the vault and every bound source",
-    aw_settings_about_body: "Version, copyright and source",
-    aw_settings_guide_body: "Where codes come from, in one screen",
-    aw_settings_guide_open: "Open",
-    aw_settings_logout_body: "End this session on this browser",
     aw_about_version: "Version {{version}}",
-    aw_about_identity_title: "About this app",
-    aw_about_links_title: "Links",
-    aw_about_colophon_title: "Copyright",
     aw_datasource_title: "Data sources",
     aw_datasource_ente_name: "Ente Auth",
     aw_datasource_ente_kind: "Read-only binding",

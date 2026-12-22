@@ -30,8 +30,7 @@ export const vaultEnUS = {
     aw_vault_unbind: "Unbind",
     aw_vault_unbind_confirm:
         "Unbind this account? Its codes stop showing here, and nothing is deleted from Ente or from the KV backup. Codes already backed up stay visible",
-    aw_vault_unbind_done:
-        "Unbound · Codes already backed up stay under their own source",
+    aw_vault_unbind_done: "Unbound",
     aw_vault_pull_counts:
         "Pulled {{pulled}} · Shown {{shown}} · Trashed {{trash}} · Failed {{failed}}",
     aw_sync_history_title: "Sync history",
@@ -56,11 +55,7 @@ export const vaultEnUS = {
     // Round two: source mode, dedup display, multi-target sync
     aw_datasource_mode_label: "Storing mode: {{mode}}",
     aw_datasource_mode_display: "Show only",
-    aw_datasource_mode_display_body:
-        "Codes stay where they are and are not copied into the vault",
-    aw_datasource_mode_mirror: "Sync to vault",
-    aw_datasource_mode_mirror_body:
-        "Codes are copied into the vault, so the backup and the export include them",
+    aw_datasource_mode_mirror: "Mirror",
     aw_datasource_mode_display_status: "Show only, nothing copied to the vault",
     aw_datasource_mode_mirror_status: "Synced to the vault",
     aw_datasource_mode_saved: "Storing mode saved",
@@ -98,10 +93,10 @@ export const vaultEnUS = {
     aw_vault_no_results: "Nothing matches this search",
     aw_vault_copy: "Copy",
     aw_vault_actions: "Entry actions",
-    aw_vault_next_code: "Next code",
+    aw_vault_next_code: "Next",
     aw_vault_next_code_short: "next",
     aw_vault_counter_value: "counter {{counter}}",
-    aw_vault_pin: "Pin to top",
+    aw_vault_pin: "Pin",
     aw_vault_unpin: "Unpin",
     aw_vault_load_error: "Couldn’t read the vault, try again",
     aw_vault_layout_label: "Card layout",
@@ -126,8 +121,8 @@ export const vaultEnUS = {
     aw_vault_secret_show: "Show",
     aw_vault_secret_hide: "Hide",
     aw_vault_field_required: "Required",
-    aw_vault_advanced_show: "Advanced options",
-    aw_vault_advanced_hide: "Advanced options",
+    aw_vault_advanced_show: "Advanced",
+    aw_vault_advanced_hide: "Advanced",
     aw_vault_type: "Type",
     aw_vault_algorithm: "Algorithm",
     aw_vault_digits: "Digits",
@@ -145,8 +140,6 @@ export const vaultEnUS = {
     aw_vault_uri_label: "otpauth:// link",
     aw_vault_uri_fill: "Fill in",
     aw_vault_uri_filled: "Filled in from the link",
-    aw_vault_uri_help:
-        "Paste the link a service shows next to its QR code, and the fields below fill themselves",
     aw_vault_uri_error_empty: "Paste a link first",
     aw_vault_uri_error_not_otpauth: "Not an otpauth:// link",
     aw_vault_uri_error_missing_secret: "The link has no secret parameter",
@@ -160,7 +153,7 @@ export const vaultEnUS = {
     aw_vault_duplicate_body:
         "{{issuer}} · {{account}} is already in the vault. Add it again only if the old one is wrong",
     aw_vault_duplicate_cancel: "Cancel",
-    aw_vault_duplicate_continue: "Add anyway",
+    aw_vault_duplicate_continue: "Add",
     aw_vault_error_conflict:
         "Someone else changed this entry, reload before saving again",
     aw_vault_error_locked: "The vault session ended, sign in again",
@@ -168,7 +161,7 @@ export const vaultEnUS = {
     aw_vault_error_network: "Couldn’t reach the server",
 
     // Card overflow menu
-    aw_vault_edit_entry: "Edit code",
+    aw_vault_edit_entry: "Edit",
     aw_vault_pin_entry: "Pin",
     aw_vault_unpin_entry: "Unpin",
 
@@ -195,11 +188,6 @@ export const vaultEnUS = {
         "The vault key cannot be read with the server's current secret",
 
     // Welcome, data sources and export, reframed around the vault
-    aw_welcome_title: "Settings",
-    aw_welcome_vault_title: "Vault",
-    aw_welcome_vault_body:
-        "Your codes, encrypted and stored in this deployment",
-    aw_welcome_vault_action: "Open",
     aw_entry_ente_advanced: "Advanced",
     aw_datasource_accounts_title: "Accounts",
     aw_datasource_kv_name: "Vault",
@@ -229,7 +217,6 @@ export const vaultEnUS = {
     aw_source_icon_ente_og: "Ente Auth shield",
     aw_datasource_ente_account: "Ente Auth account",
     aw_datasource_sync_display: "Nothing to copy in show-only mode",
-    aw_datasource_unbind_hint: "Unbind from the sync screen of this source",
     aw_sync_state_syncing: "Syncing",
     aw_sync_state_synced: "Synced",
     aw_sync_state_failed: "Failed",
@@ -278,10 +265,7 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_vault_keep_both: "两份都留",
     aw_datasource_mode_label: "存储方式：{{mode}}",
     aw_datasource_mode_display: "只展示",
-    aw_datasource_mode_display_body: "验证码留在原处，不复制进保险库",
-    aw_datasource_mode_mirror: "同步给保险库",
-    aw_datasource_mode_mirror_body:
-        "验证码复制进保险库，备份与导出会包含这些条目",
+    aw_datasource_mode_mirror: "镜像",
     aw_datasource_mode_display_status: "只展示，未复制进保险库",
     aw_datasource_mode_mirror_status: "已同步到保险库",
     aw_datasource_mode_saved: "存储方式已保存",
@@ -300,7 +284,7 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_vault_sync_copy_note: "这是同步产生的副本，不会再继续同步",
     aw_vault_unbind_confirm:
         "解绑这个账户？它的验证码不再显示在这里，Ente 与 KV 备份都不会删除任何内容，已备份的验证码继续显示",
-    aw_vault_unbind_done: "已解绑 · 已备份的验证码仍留在各自来源下",
+    aw_vault_unbind_done: "已解绑",
     aw_vault_pull_counts:
         "拉取 {{pulled}} · 展示 {{shown}} · 回收站 {{trash}} · 失败 {{failed}}",
     aw_sync_history_title: "同步历史",
@@ -358,8 +342,8 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_vault_secret_show: "显示",
     aw_vault_secret_hide: "隐藏",
     aw_vault_field_required: "必填",
-    aw_vault_advanced_show: "高级选项",
-    aw_vault_advanced_hide: "收起高级选项",
+    aw_vault_advanced_show: "高级",
+    aw_vault_advanced_hide: "高级",
     aw_vault_type: "类型",
     aw_vault_algorithm: "算法",
     aw_vault_digits: "位数",
@@ -377,7 +361,6 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_vault_uri_label: "otpauth:// 链接",
     aw_vault_uri_fill: "填入",
     aw_vault_uri_filled: "已按链接填入",
-    aw_vault_uri_help: "粘贴服务在二维码旁给出的链接，下方字段会自动填好",
     aw_vault_uri_error_empty: "请先粘贴链接",
     aw_vault_uri_error_not_otpauth: "不是 otpauth:// 链接",
     aw_vault_uri_error_missing_secret: "链接里没有 secret 参数",
@@ -391,13 +374,13 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_vault_duplicate_body:
         "{{issuer}} · {{account}} 已在保险库中，只有旧条目有误时才需要再添加一次",
     aw_vault_duplicate_cancel: "取消",
-    aw_vault_duplicate_continue: "仍然添加",
+    aw_vault_duplicate_continue: "添加",
     aw_vault_error_conflict: "该条目已被其他人改动，请重新载入后再保存",
     aw_vault_error_locked: "保险库会话已失效，请重新登录",
     aw_vault_error_server: "服务器拒绝了本次改动，请稍后再试",
     aw_vault_error_network: "无法连接服务器",
 
-    aw_vault_edit_entry: "编辑验证码",
+    aw_vault_edit_entry: "编辑",
     aw_vault_pin_entry: "置顶",
     aw_vault_unpin_entry: "取消置顶",
     aw_vault_delete_entry: "删除",
@@ -418,10 +401,6 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_vault_unreadable_title: "这个保险库打不开",
     aw_vault_key_unreadable: "服务端当前密钥读不出保险库密钥",
 
-    aw_welcome_title: "设置",
-    aw_welcome_vault_title: "保险库",
-    aw_welcome_vault_body: "验证码加密后存放在本部署",
-    aw_welcome_vault_action: "打开",
     aw_entry_ente_advanced: "高级",
     aw_datasource_accounts_title: "账户",
     aw_datasource_kv_name: "保险库",
@@ -449,7 +428,6 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_source_icon_ente_og: "Ente Auth 盾牌",
     aw_datasource_ente_account: "Ente Auth 账号",
     aw_datasource_sync_display: "只展示模式下无需复制",
-    aw_datasource_unbind_hint: "请在该数据源的同步页解绑",
     aw_sync_state_syncing: "同步中",
     aw_sync_state_synced: "已同步",
     aw_sync_state_failed: "失败",
@@ -496,10 +474,7 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_vault_keep_both: "兩份都保留",
     aw_datasource_mode_label: "儲存方式：{{mode}}",
     aw_datasource_mode_display: "只顯示",
-    aw_datasource_mode_display_body: "驗證碼留在原處，不複製進保險庫",
-    aw_datasource_mode_mirror: "同步給保險庫",
-    aw_datasource_mode_mirror_body:
-        "驗證碼複製進保險庫，備份與匯出會包含這些項目",
+    aw_datasource_mode_mirror: "鏡像",
     aw_datasource_mode_display_status: "只顯示，未複製進保險庫",
     aw_datasource_mode_mirror_status: "已同步到保險庫",
     aw_datasource_mode_saved: "儲存方式已儲存",
@@ -518,7 +493,7 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_vault_sync_copy_note: "這是同步產生的副本，不會再繼續同步",
     aw_vault_unbind_confirm:
         "解除這個帳戶的連結？它的驗證碼不再顯示在這裡，Ente 與 KV 備份都不會刪除任何內容，已備份的驗證碼繼續顯示",
-    aw_vault_unbind_done: "已解除連結 · 已備份的驗證碼仍留在各自來源下",
+    aw_vault_unbind_done: "已解除連結",
     aw_vault_pull_counts:
         "拉取 {{pulled}} · 顯示 {{shown}} · 回收桶 {{trash}} · 失敗 {{failed}}",
     aw_sync_history_title: "同步歷史",
@@ -576,8 +551,8 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_vault_secret_show: "顯示",
     aw_vault_secret_hide: "隱藏",
     aw_vault_field_required: "必填",
-    aw_vault_advanced_show: "進階選項",
-    aw_vault_advanced_hide: "收合進階選項",
+    aw_vault_advanced_show: "進階",
+    aw_vault_advanced_hide: "進階",
     aw_vault_type: "類型",
     aw_vault_algorithm: "演算法",
     aw_vault_digits: "位數",
@@ -595,7 +570,6 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_vault_uri_label: "otpauth:// 連結",
     aw_vault_uri_fill: "填入",
     aw_vault_uri_filled: "已依連結填入",
-    aw_vault_uri_help: "貼上服務在 QR code 旁提供的連結，下方欄位會自動填好",
     aw_vault_uri_error_empty: "請先貼上連結",
     aw_vault_uri_error_not_otpauth: "不是 otpauth:// 連結",
     aw_vault_uri_error_missing_secret: "連結沒有 secret 參數",
@@ -609,13 +583,13 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_vault_duplicate_body:
         "{{issuer}} · {{account}} 已在保險庫中，只有舊項目有誤時才需要再新增一次",
     aw_vault_duplicate_cancel: "取消",
-    aw_vault_duplicate_continue: "仍要新增",
+    aw_vault_duplicate_continue: "新增",
     aw_vault_error_conflict: "此項目已被其他人變更，請重新載入後再儲存",
     aw_vault_error_locked: "保險庫工作階段已失效，請重新登入",
     aw_vault_error_server: "伺服器拒絕了這次變更，請稍後再試",
     aw_vault_error_network: "無法連線伺服器",
 
-    aw_vault_edit_entry: "編輯驗證碼",
+    aw_vault_edit_entry: "編輯",
     aw_vault_pin_entry: "置頂",
     aw_vault_unpin_entry: "取消置頂",
     aw_vault_delete_entry: "刪除",
@@ -636,10 +610,6 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_vault_unreadable_title: "這個保險庫打不開",
     aw_vault_key_unreadable: "伺服器目前金鑰讀不出保險庫金鑰",
 
-    aw_welcome_title: "設定",
-    aw_welcome_vault_title: "保險庫",
-    aw_welcome_vault_body: "驗證碼加密後存放於本部署",
-    aw_welcome_vault_action: "開啟",
     aw_entry_ente_advanced: "進階",
     aw_datasource_accounts_title: "帳戶",
     aw_datasource_kv_name: "保險庫",
@@ -667,7 +637,6 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_source_icon_ente_og: "Ente Auth 盾牌",
     aw_datasource_ente_account: "Ente Auth 帳號",
     aw_datasource_sync_display: "只顯示模式下無需複製",
-    aw_datasource_unbind_hint: "請在該資料來源的同步頁解綁",
     aw_sync_state_syncing: "同步中",
     aw_sync_state_synced: "已同步",
     aw_sync_state_failed: "失敗",

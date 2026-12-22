@@ -65,7 +65,7 @@ async function main() {
     const base = `http://127.0.0.1:${server.address().port}`;
     const browser = await chromium.launch({
         executablePath: process.env.CHROMIUM_PATH ?? "/usr/bin/chromium",
-        args: ["--no-sandbox", "--disable-dev-shm-usage"],
+        args: ["--no-sandbox", "--disable-dev-shm-usage", "--hide-scrollbars"],
     });
     try {
         for (const width of [1280, 390]) {

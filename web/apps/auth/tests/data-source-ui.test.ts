@@ -24,8 +24,14 @@ import {
     sourceIconOptions,
     sourceIconSrc,
 } from "../src/components/auth-workers/source-icons";
-import { clockTime, syncChipLabel } from "../src/components/auth-workers/sync-badges";
-import { artScaleFor, issuerArtScale } from "../src/components/auth-workers/icon-shape";
+import {
+    clockTime,
+    syncChipLabel,
+} from "../src/components/auth-workers/sync-badges";
+import {
+    artScaleFor,
+    issuerArtScale,
+} from "../src/components/auth-workers/icon-shape";
 
 /**
  * Round four: the pieces the data source screen is built from. Each test pins a
@@ -46,10 +52,13 @@ test("the eight picker logos are the four project logos and the four Ente Auth o
     ]);
     // Every option points at a file this app ships under `public/`.
     for (const option of sourceIconOptions)
-        expect(option.src).toMatch(/^\/images\/(brand|app-icons)\/[\w-]+\.(svg|png)$/);
+        expect(option.src).toMatch(
+            /^\/images\/(brand|app-icons)\/[\w-]+\.(svg|png)$/,
+        );
     // Every option has a name in all three languages (an empty string would
     // mean an untranslated tile).
-    for (const option of sourceIconOptions) expect(sourceIconLabel(option)).toBeTruthy();
+    for (const option of sourceIconOptions)
+        expect(sourceIconLabel(option)).toBeTruthy();
 });
 
 test("an unknown stored logo id resolves to no file, so the built-in mark is drawn", () => {
@@ -95,8 +104,9 @@ test("the sync bubble reads as state, then count, then time", () => {
     // Never a bare state with no numbers: the point of the bubble is the count.
     expect(label({ state: "synced", count: 0 })).toEqual(["Synced", "0 codes"]);
     // A phone row drops the time rather than wrapping the bubble.
-    expect(syncChipLabel({ state: "synced", count: 12, at }, { withTime: false }))
-        .toBe("Synced · 12 codes");
+    expect(
+        syncChipLabel({ state: "synced", count: 12, at }, { withTime: false }),
+    ).toBe("Synced · 12 codes");
 });
 
 test("artwork is drawn large by default and at full size when the file is a wordmark", () => {
@@ -120,7 +130,6 @@ test("the three languages agree on the keys round four added or shortened", () =
         "aw_source_icon_ente_light",
         "aw_source_icon_ente_og",
         "aw_datasource_ente_account",
-        "aw_datasource_unbind_hint",
         "aw_sync_state_syncing",
         "aw_sync_state_synced",
         "aw_sync_state_failed",

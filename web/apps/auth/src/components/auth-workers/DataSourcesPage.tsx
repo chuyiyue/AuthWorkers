@@ -446,17 +446,11 @@ const EnteRow: React.FC<EnteRowProps> = ({
                         items={[
                             {
                                 label: modeLabel("display"),
-                                description: t(
-                                    "aw_datasource_mode_display_body",
-                                ),
                                 selected: mode == "display",
                                 onSelect: () => void changeMode("display"),
                             },
                             {
                                 label: modeLabel("mirror"),
-                                description: t(
-                                    "aw_datasource_mode_mirror_body",
-                                ),
                                 selected: mode == "mirror",
                                 onSelect: () => void changeMode("mirror"),
                             },
