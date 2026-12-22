@@ -3,14 +3,15 @@ import type React from "react";
 /**
  * Where the wordmark is drawn.
  *
- * `ShopLogo` is the product mark: the drawn `onme` word. `AppBar` is the
- * toolbar's word, which Roye asked to read `auth` (2026-12-22 17:22) while the
- * product name stays `onme` in the browser title, the manifest, the settings
- * and about screens, the welcome copy and the share page.
+ * `ShopLogo` is the product mark: the drawn `onme` word. `Auth` is the drawn
+ * `auth` word, which Roye asked for on the toolbar (2026-12-22 17:22) and again
+ * at the top left of the sign-in screen (2026-12-22 21:51), while the product
+ * name stays `onme` in the browser title, the manifest, the settings and about
+ * screens, the welcome copy, the share page and the sign-in form itself.
  */
 export const WordmarkVariant = {
     ShopLogo: "shopLogo",
-    AppBar: "appBar",
+    Auth: "auth",
 } as const;
 
 export type WordmarkVariant =
@@ -26,13 +27,13 @@ interface BrandWordmarkProps {
  * Both variants are drawn rather than set in a system font: the letterforms
  * are the brand, and a text fallback would read as a different product. The
  * `auth` word is built from the same stroke weight and round terminals as
- * `onme`; it is a path set, not a font, so it scales with the toolbar and keeps
- * its look on the phone.
+ * `onme`; it is a path set, not a font, so it scales with the toolbar and the
+ * sign-in panel and keeps its look on the phone.
  */
 export const BrandWordmark = ({
     variant = WordmarkVariant.ShopLogo,
 }: BrandWordmarkProps = {}): React.JSX.Element =>
-    variant === WordmarkVariant.AppBar ? <AuthWordmark /> : <OnmeWordmark />;
+    variant === WordmarkVariant.Auth ? <AuthWordmark /> : <OnmeWordmark />;
 
 /** The product wordmark: `onme`. */
 const OnmeWordmark = (): React.JSX.Element => (
@@ -58,14 +59,14 @@ const OnmeWordmark = (): React.JSX.Element => (
 );
 
 /**
- * The toolbar wordmark: `auth`.
+ * The `auth` wordmark: the toolbar's and the sign-in panel's word.
  *
  * Four letters on the same baseline and height as the product word, drawn
  * with the same stroke weight (about 60 units of 264): the `a` is the
  * product word's bowl with a straight stem on its right, the `u` is that
  * bowl opened at the top, the `t` is a stem with its cross bar, and the
  * `h` repeats the `n` shape from `onme`. Each letter is its own path
- * inside the viewBox, so the word stays legible at toolbar size.
+ * inside the viewBox, so the word stays legible at toolbar and sign-in size.
  */
 const AuthWordmark = (): React.JSX.Element => (
     <svg

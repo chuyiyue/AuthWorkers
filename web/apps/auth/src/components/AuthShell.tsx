@@ -3,10 +3,16 @@ import type { AuthPresentationConfig } from "ente-accounts/components/auth/style
 import { t } from "i18next";
 import type React from "react";
 
-import { BrandWordmark } from "./auth-workers/BrandWordmark";
+import { BrandWordmark, WordmarkVariant } from "./auth-workers/BrandWordmark";
 
 interface AuthShellProps extends React.PropsWithChildren {
-    brand?: "onme" | "ente";
+    /**
+     * Which word the brand panel draws at the top left. `onme` is the product
+     * word and stays the default; `auth` is the sign-in screen's word, matching
+     * the toolbar; `ente` drops our wordmark so the Ente flows keep upstream's
+     * own mark.
+     */
+    brand?: "onme" | "auth" | "ente";
     contentWidth?: 400 | 420;
     viewportHeight?: string;
     contentLayout?: "fill" | "page-scroll" | "content-scroll";
@@ -39,7 +45,12 @@ export function AuthShell({
     return (
         <AuthPageShell
             brand={{
-                logo: brand === "onme" ? <BrandWordmark /> : undefined,
+                logo:
+                    brand === "auth" ? (
+                        <BrandWordmark variant={WordmarkVariant.Auth} />
+                    ) : brand === "onme" ? (
+                        <BrandWordmark />
+                    ) : undefined,
                 headline: t("authenticator_auth_headline"),
                 subtitle: t("photos_auth_subtitle"),
                 bullets: [

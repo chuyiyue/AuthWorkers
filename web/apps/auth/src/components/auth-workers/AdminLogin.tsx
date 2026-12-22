@@ -76,7 +76,9 @@ export const AdminLoginScreen: React.FC = () => {
     }, [canSubmit, username, password, router]);
 
     return (
-        <AuthShell>
+        // The sign-in panel opens with the `auth` wordmark, the same word the
+        // toolbar carries; the form below still names the product `onme`.
+        <AuthShell brand="auth">
             <CustomHead
                 title={`${t("aw_login_title")} | ${appBrandName}`}
                 description={t("aw_app_description")}

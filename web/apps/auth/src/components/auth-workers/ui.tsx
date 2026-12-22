@@ -226,7 +226,8 @@ export const PageShell: React.FC<PageShellProps> = ({
  *
  * The mark and the word are one unit here, so no screen can draw half of them,
  * and the wordmark keeps its drawn shapes instead of falling back to a system
- * font. The product name is `onme` everywhere else; `auth` is only the toolbar.
+ * font. The product name is `onme` everywhere else; `auth` is only the toolbar
+ * and the top left of the sign-in panel.
  */
 const AppBarBrand: React.FC = () => (
     <Stack
@@ -235,7 +236,7 @@ const AppBarBrand: React.FC = () => (
     >
         <BrandLogo size={26} />
         <Box component="h1" sx={{ display: "flex", m: 0 }}>
-            <BrandWordmark variant={WordmarkVariant.AppBar} />
+            <BrandWordmark variant={WordmarkVariant.Auth} />
         </Box>
     </Stack>
 );
