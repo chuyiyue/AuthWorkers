@@ -21,6 +21,7 @@ import {
 } from "../AuthLayout";
 import type { ReadonlyEntryView } from "./contract";
 import { ReadonlyBadge } from "./DataSourcePieces";
+import { IssuerIcon } from "./IssuerIcon";
 
 /**
  * Read-only counterpart of upstream's `CodeCard`. It keeps the card surface,
@@ -173,7 +174,7 @@ export const ReadonlyCodeCard: React.FC<ReadonlyCodeCardProps> = ({
                             {code.account?.trim() ?? ""}
                         </Typography>
                     </Stack>
-                    <IssuerAvatar issuer={code.issuer} />
+                    <IssuerIcon issuer={code.issuer} size={28} />
                 </Stack>
                 <Stack
                     direction="row"
@@ -369,56 +370,6 @@ const PinnedBadge: React.FC = () => (
         />
     </>
 );
-
-const avatarColors = [
-    "#f0364c",
-    "#6aa82b",
-    "#d94fb6",
-    "#5048d8",
-    "#8b3ff2",
-    "#2f7ff2",
-    "#16b0c4",
-    "#2ea053",
-    "#f07a2a",
-    "#d9a21b",
-];
-
-/**
- * A local, deterministic initial avatar. No issuer icon is looked up remotely:
- * the colour and letter come from the issuer string alone.
- */
-const IssuerAvatar: React.FC<{ issuer: string }> = ({ issuer }) => {
-    const title = issuer.trim();
-    if (!title) return null;
-
-    let hash = 0;
-    for (let i = 0; i < title.length; i++)
-        hash = (hash * 31 + title.charCodeAt(i)) | 0;
-    const color = avatarColors[Math.abs(hash) % avatarColors.length];
-
-    return (
-        <Box
-            aria-hidden
-            sx={{
-                flexShrink: 0,
-                width: 28,
-                height: 28,
-                borderRadius: "50%",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                backgroundColor: color,
-                color: "#fff",
-                fontSize: 14,
-                fontWeight: 600,
-                lineHeight: 1,
-                textBox: "trim-both cap alphabetic",
-            }}
-        >
-            {title.charAt(0).toUpperCase()}
-        </Box>
-    );
-};
 
 const CodeValidityBar: React.FC<{ code: Code; timeOffset: number }> = ({
     code,

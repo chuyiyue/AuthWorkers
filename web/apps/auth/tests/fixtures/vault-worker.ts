@@ -1,5 +1,6 @@
 import type {
     CipherBox,
+    EnteProvider,
     VaultEnvelope,
 } from "../../src/services/auth-workers/vault/types";
 import {
@@ -32,7 +33,7 @@ export const sessionSecret = "fixture-session-secret-0000000000000000";
 export interface FakeVault {
     envelope: VaultEnvelope;
     entries: Map<string, unknown>;
-    providers: never[];
+    providers: EnteProvider[];
     /** Last sealed preferences box; the Worker never reads inside it. */
     settings?: { ciphertext: string; nonce: string; revision: number };
 }
@@ -45,6 +46,10 @@ export interface FakeState {
     migrated?: { vaultId: string; migratedAt: number };
     /** True once the vault predates vault-password removal and is unmigrated. */
     legacy?: boolean;
+    /** Encrypted Ente session records, keyed by source id. */
+    sessions?: Map<string, CipherBox | { enabled: false }>;
+    /** Simulates a KV read that has not caught up with a provider write yet. */
+    staleSnapshot?: boolean;
     signedIn: boolean;
     /** Every request the client made, for the "nothing local" assertions. */
     calls: string[];
@@ -218,10 +223,12 @@ export function fakeWorker(state: FakeState) {
         const body = init?.body
             ? (JSON.parse(String(init.body)) as Record<string, unknown>)
             : undefined;
+        const parsed = new URL(url, "https://vault.test");
         const path =
             url
                 .slice(url.indexOf("/api/v1/vault") + "/api/v1/vault".length)
                 .split("?")[0] ?? "";
+        const sourceId = parsed.searchParams.get("sourceId") ?? undefined;
         state.calls.push(`${method} ${path}`);
         if (!state.signedIn)
             return failure("UNAUTHORIZED", "signed out", 401);
@@ -244,8 +251,23 @@ export function fakeWorker(state: FakeState) {
         if (path === "") {
             if (method !== "GET")
                 return failure("METHOD_NOT_ALLOWED", "method", 405);
+            if (sourceId && sourceId !== "kv") {
+                if (!state.vault.providers.some(({ id }) => id === sourceId))
+                    return failure(
+                        "SOURCE_NOT_FOUND",
+                        "Vault source not found",
+                        404,
+                    );
+                return respond({
+                    envelope: state.vault.envelope,
+                    index: { vaultRevision: 0, entries: [] },
+                    vaultRevision: 0,
+                });
+            }
             return respond({
-                providers: state.vault.providers,
+                providers: state.staleSnapshot
+                    ? []
+                    : state.vault.providers,
                 envelope: state.vault.envelope,
                 index: {
                     vaultRevision: state.vault.entries.size,
@@ -255,6 +277,68 @@ export function fakeWorker(state: FakeState) {
                 },
                 vaultRevision: state.vault.entries.size,
             });
+        }
+        const sessionMatch = /^\/sources\/([^/]+)\/session$/.exec(path);
+        if (path === "/sources" && method === "PATCH") {
+            const input = body as {
+                id: string;
+                displayName: string;
+                mode?: "display" | "mirror";
+            };
+            const existing = state.vault.providers.find(
+                ({ id }) => id === input.id,
+            );
+            const provider: EnteProvider = {
+                id: input.id,
+                type: "ente",
+                displayName: input.displayName,
+                ...(input.mode !== undefined
+                    ? { mode: input.mode }
+                    : existing?.mode !== undefined
+                      ? { mode: existing.mode }
+                      : {}),
+            };
+            state.vault.providers = [
+                ...state.vault.providers.filter(
+                    ({ id }) => id !== input.id,
+                ),
+                provider,
+            ];
+            return respond(provider);
+        }
+        if (sessionMatch) {
+            const id = sessionMatch[1]!;
+            if (!state.vault.providers.some(({ id: p }) => p === id))
+                return failure(
+                    "SOURCE_NOT_FOUND",
+                    "Vault source not found",
+                    404,
+                );
+            const sessions = (state.sessions ??= new Map());
+            if (method === "GET") {
+                const record = sessions.get(id);
+                return respond(
+                    record && "enabled" in record
+                        ? { enabled: false, box: null }
+                        : { enabled: true, box: record ?? null },
+                );
+            }
+            if (method === "DELETE") {
+                sessions.delete(id);
+                return respond({});
+            }
+            const input = body as
+                | { enabled: boolean }
+                | CipherBox;
+            if ("enabled" in input) {
+                sessions.set(id, { enabled: false });
+            } else {
+                sessions.set(id, {
+                    nonce: input.nonce,
+                    ciphertext: input.ciphertext,
+                });
+            }
+            return respond({});
         }
         if (path === "/entries" && method === "POST") {
             const input = body as { id: string; ciphertext: string; nonce: string };

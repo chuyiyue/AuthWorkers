@@ -24,6 +24,7 @@ import { sameOrigin } from "./login";
 import { failure, success } from "./response";
 import {
     KEY_BYTES,
+    WRAP_KEY,
     markMigrated,
     readVaultKey,
     sealVaultKey,
@@ -789,14 +790,16 @@ export function createVaultHandler() {
                         "mirror",
                 };
                 const providers = meta.providers ?? [];
-                if (!providers.some(({ id }) => id === provider.id)) {
-                    const { indexKey } = sourceKeys(provider.id);
-                    if (!(await kv.get(indexKey)))
-                        await kv.put(
-                            indexKey,
-                            JSON.stringify({ vaultRevision: 0, entries: [] }),
-                        );
-                }
+                const { indexKey } = sourceKeys(provider.id);
+                // Always make sure the partition index exists. A re-bind after
+                // the KV data was cleared can replace a provider row whose
+                // index went with it; leaving the index missing would make the
+                // whole vault fail to open when the client reads partitions.
+                if (!(await kv.get(indexKey)))
+                    await kv.put(
+                        indexKey,
+                        JSON.stringify({ vaultRevision: 0, entries: [] }),
+                    );
                 await kv.put(
                     META_KEY,
                     JSON.stringify({
@@ -831,8 +834,11 @@ export function createVaultHandler() {
                     // An old vault has an envelope and no key record: its
                     // master key is still sealed under the vault password it
                     // was created with, which is what the one-time migration
-                    // asks for. A new vault is migrated from the start.
-                    migrated: meta.migrated !== undefined,
+                    // asks for. A filed key record also proves migration even
+                    // if the marker write was interrupted.
+                    migrated:
+                        meta.migrated !== undefined ||
+                        (await kv.get(WRAP_KEY)) !== null,
                 });
             if (path === "/vault")
                 return respond({

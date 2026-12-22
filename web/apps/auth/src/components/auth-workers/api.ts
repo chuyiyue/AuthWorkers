@@ -141,10 +141,10 @@ export const loginAdmin = async (
  * Signs out.
  *
  * The master key in memory goes first, unconditionally: whatever the network
- * says, a signed-out tab must not be able to read a code. The Worker then
- * deletes the wrapped key and the Ente session records from KV on its way out,
- * so signing out is the one lock there is — the next sign-in has nothing to
- * open and asks for the vault password once.
+ * says, a signed-out tab must not be able to read a code. The Worker revokes
+ * the session cookie and drops the password record; the wrapped vault key and
+ * the encrypted Ente sessions stay in KV, because the administrator sign-in is
+ * the only credential that can reach them again.
  */
 export const logoutAdmin = async (): Promise<void> => {
     endSession();

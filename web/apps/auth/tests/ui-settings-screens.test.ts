@@ -149,6 +149,34 @@ test("settings is one flat list, and the menu keeps only settings and sign-out",
     expect(page).toContain("router.query.panel");
 });
 
+test("settings rows keep the subtitle inline and drop the per-row ⓘ", () => {
+    const settings = read("components/auth-workers/SettingsPage.tsx");
+    expect(settings).not.toContain("InfoHint");
+    for (const key of [
+        "aw_settings_vault_body",
+        "aw_settings_trash_body",
+        "aw_settings_sync_body",
+        "aw_settings_datasources_body",
+        "aw_settings_export_body",
+        "aw_settings_about_body",
+    ])
+        expect(settings).toContain(key);
+    // The component stays available for the other screens that still use it.
+    const primitives = read("components/auth-workers/primitives.tsx");
+    expect(primitives).toContain("export const InfoHint");
+});
+
+test("the code list has no footer block pointing to data sources or settings", () => {
+    const grid = read("pages/auth.tsx");
+    expect(grid).not.toContain("DataSourceFooter");
+    expect(grid).not.toContain("aw_grid_vault_note");
+    expect(grid).not.toContain("aw_grid_empty_vault");
+    const strings = read("i18n/vault.ts");
+    expect(strings).not.toContain("aw_grid_vault_note");
+    expect(strings).not.toContain("aw_grid_empty_vault");
+    expect(strings).not.toContain("aw_grid_empty_start");
+});
+
 test("the guide has no create-or-open-vault step, and the vault screen initializes by itself", () => {
     const guide = read("components/auth-workers/OnboardingPage.tsx");
     // The guide is the screen an old link lands on. Signing in already opens the

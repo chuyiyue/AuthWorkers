@@ -249,11 +249,6 @@ export const vaultEnUS = {
     aw_datasource_kv_entries: "{{count}} codes",
     aw_export_subtitle:
         "Exports read the vault and the bound Ente source, and are not available yet",
-    aw_grid_empty_start: "Add the first code from the vault screen",
-    aw_grid_vault_note:
-        "Codes in the vault are edited here, not in another app",
-    aw_grid_empty_vault:
-        "No codes yet, add the first one from the vault screen",
 };
 
 export const vaultZhCN: typeof vaultEnUS = {
@@ -472,9 +467,6 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_datasource_kv_locked: "已锁定，请在保险库页面解锁",
     aw_datasource_kv_entries: "{{count}} 条验证码",
     aw_export_subtitle: "导出会读取保险库与已绑定的 Ente 数据源，暂未开放",
-    aw_grid_empty_start: "在保险库页面添加第一个验证码",
-    aw_grid_vault_note: "保险库里的验证码在这里编辑，不需要去别的应用",
-    aw_grid_empty_vault: "还没有验证码，请到保险库页面添加第一个",
 };
 
 export const vaultZhTW: typeof vaultEnUS = {
@@ -692,7 +684,4 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_datasource_kv_locked: "已鎖定，請在保險庫頁面解鎖",
     aw_datasource_kv_entries: "{{count}} 組驗證碼",
     aw_export_subtitle: "匯出會讀取保險庫與已綁定的 Ente 資料來源，暫未開放",
-    aw_grid_empty_start: "在保險庫頁面新增第一組驗證碼",
-    aw_grid_vault_note: "保險庫裡的驗證碼在這裡編輯，不需要到別的應用程式",
-    aw_grid_empty_vault: "還沒有驗證碼，請到保險庫頁面新增第一組",
 };

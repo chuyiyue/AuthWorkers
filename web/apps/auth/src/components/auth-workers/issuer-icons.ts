@@ -67,7 +67,30 @@ interface CustomIconsFile {
 
 /** Upstream `normalize_provider_title`: spaces removed, lower-cased. */
 export const normalizeProviderTitle = (raw: string): string =>
-    raw.replace(/ /g, "").toLowerCase();
+    raw
+        .normalize("NFKC")
+        .replace(/[\u200B-\u200D\uFEFF]/g, "")
+        .replace(/\s+/g, "")
+        .toLowerCase();
+
+/**
+ * The host part when a title is a URL or a domain, without the scheme, path,
+ * port or a leading `www.`. `undefined` when the value is not domain-shaped.
+ */
+export const providerHost = (raw: string): string | undefined => {
+    let host = raw.trim().toLowerCase();
+    host = host.replace(/^[a-z][a-z0-9+.-]*:\/\//, "");
+    host = host.split(/[/?#]/, 1)[0] ?? "";
+    host = host.replace(/:\d+$/, "");
+    host = host.replace(/^www\./, "");
+    if (
+        !host.includes(".") ||
+        host.length > 253 ||
+        !/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(host)
+    )
+        return undefined;
+    return host;
+};
 
 /**
  * Upstream `normalize_simple_icon_name`: fold Latin accents, spell out the
@@ -197,13 +220,20 @@ export function createIconCatalog(
         resolve: (provider) => {
             const title = normalizeProviderTitle(provider);
             if (!title) return undefined;
-            const exact = lookup.get(title);
-            if (exact) return exact;
-            for (const separator of ["(", "."]) {
+            const candidates = new Set<string>([title]);
+            const host = providerHost(title);
+            if (host) {
+                candidates.add(host);
+                for (const label of host.split(".")) {
+                    if (label && label !== "www") candidates.add(label);
+                }
+            }
+            for (const separator of ["(", ".", ":"]) {
                 const cut = title.indexOf(separator);
-                if (cut <= 0) continue;
-                const prefix = title.slice(0, cut);
-                const match = lookup.get(prefix);
+                if (cut > 0) candidates.add(title.slice(0, cut));
+            }
+            for (const candidate of candidates) {
+                const match = lookup.get(candidate);
                 if (match) return match;
             }
             return undefined;

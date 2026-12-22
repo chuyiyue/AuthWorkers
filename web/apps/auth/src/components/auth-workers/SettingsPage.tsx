@@ -10,14 +10,14 @@ import {
     ShieldKeyIcon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Stack, Typography } from "@mui/material";
+import { Box, Stack, Typography } from "@mui/material";
 import { FocusVisibleButton } from "ente-base/components/mui/FocusVisibleButton";
 import { t } from "i18next";
 import { useRouter } from "next/router";
 import React from "react";
 import { BrandLogo } from "./BrandLogo";
 import { backTargetFor } from "./navigation";
-import { AuthWorkersCard, InfoHint, SettingsRow } from "./primitives";
+import { AuthWorkersCard, SettingsRow } from "./primitives";
 import { useAdminSession } from "./session";
 import { SettingsShell } from "./SettingsShell";
 
@@ -47,50 +47,49 @@ const SettingsPage: React.FC = () => {
 
     if (state.status != "signed-in") return <></>;
 
-    // One line per destination. The explanation that used to be a second line
-    // under every title is in the ⓘ beside it, so the list is a list rather
-    // than a page of paragraphs.
+    // One row per destination: a leading icon, a large title over a small
+    // subtitle, and the arrow that marks it as a way out of this screen.
     const destinations: {
         href: string;
         icon: typeof ShieldKeyIcon;
         title: string;
-        hint: string;
+        body: string;
     }[] = [
         {
             href: "/vault",
             icon: ShieldKeyIcon,
             title: t("aw_vault_codes_tab"),
-            hint: `${t("aw_settings_vault_body")} · ${t("aw_settings_vault_hint")}`,
+            body: t("aw_settings_vault_body"),
         },
         {
             href: "/vault?panel=trash",
             icon: Delete02Icon,
             title: t("aw_vault_trash"),
-            hint: t("aw_settings_trash_body"),
+            body: t("aw_settings_trash_body"),
         },
         {
             href: "/vault?panel=sync",
             icon: Refresh03Icon,
             title: t("aw_vault_sync_now"),
-            hint: t("aw_settings_sync_body"),
+            body: t("aw_settings_sync_body"),
         },
         {
             href: "/data-sources",
             icon: DatabaseIcon,
             title: t("aw_datasource_title"),
-            hint: t("aw_settings_datasources_body"),
+            body: t("aw_settings_datasources_body"),
         },
         {
             href: "/export",
             icon: FileDownloadIcon,
             title: t("aw_export_title"),
-            hint: `${t("aw_settings_export_body")} · ${t("aw_settings_export_hint")}`,
+            body: t("aw_settings_export_body"),
         },
         {
             href: "/about",
             icon: InformationCircleIcon,
             title: t("aw_about_title"),
-            hint: t("aw_settings_about_body"),
+            body: t("aw_settings_about_body"),
         },
     ];
 
@@ -106,30 +105,31 @@ const SettingsPage: React.FC = () => {
                 >
                     <BrandLogo size={28} />
                     <Stack sx={{ flex: 1, minWidth: 0, gap: 0.25 }}>
-                        <Stack
-                            direction="row"
-                            sx={{ gap: 0.5, alignItems: "center" }}
-                        >
-                            <Typography
-                                component="h2"
-                                sx={{ fontSize: 15, fontWeight: 700 }}
-                            >
-                                {appBrandName}
-                            </Typography>
-                            <InfoHint
-                                text={t("aw_welcome_signed_in_as", {
-                                    username: state.session.username,
-                                })}
-                            />
-                        </Stack>
                         <Typography
+                            component="h2"
                             sx={{
-                                fontSize: 12,
-                                fontWeight: 500,
-                                color: "text.muted",
+                                fontSize: 15,
+                                fontWeight: 700,
+                                lineHeight: "20px",
                             }}
                         >
-                            {t("aw_about_version", { version: appVersion })}
+                            {appBrandName}
+                        </Typography>
+                        <Typography
+                            component="p"
+                            sx={{
+                                m: 0,
+                                fontSize: 12.5,
+                                fontWeight: 500,
+                                lineHeight: "18px",
+                                color: "text.muted",
+                                textWrap: "pretty",
+                            }}
+                        >
+                            {t("aw_about_version", { version: appVersion })} ·{" "}
+                            {t("aw_welcome_signed_in_as", {
+                                username: state.session.username,
+                            })}
                         </Typography>
                     </Stack>
                 </Stack>
@@ -152,84 +152,18 @@ const SettingsPage: React.FC = () => {
                             }),
                         })}
                     >
-                        <FocusVisibleButton
-                            color="secondary"
+                        <SettingsRow
+                            icon={destination.icon}
+                            title={destination.title}
+                            description={destination.body}
+                            arrow
                             onClick={() => void router.push(destination.href)}
-                            aria-label={destination.title}
-                            sx={(theme) => ({
-                                ...rowSx,
-                                "&:hover": {
-                                    backgroundColor: "rgba(0, 0, 0, 0.03)",
-                                },
-                                "&:active": {
-                                    backgroundColor: "rgba(0, 0, 0, 0.06)",
-                                },
-                                "&.Mui-focusVisible": {
-                                    outline: "2px solid",
-                                    outlineColor: "accent.main",
-                                    outlineOffset: -2,
-                                },
-                                ...theme.applyStyles("dark", {
-                                    "&:hover": {
-                                        backgroundColor:
-                                            "rgba(255, 255, 255, 0.05)",
-                                    },
-                                    "&:active": {
-                                        backgroundColor:
-                                            "rgba(255, 255, 255, 0.09)",
-                                    },
-                                }),
-                            })}
-                        >
-                            <Stack
-                                sx={{
-                                    display: "flex",
-                                    color: "text.muted",
-                                    flexShrink: 0,
-                                }}
-                            >
-                                <HugeiconsIcon
-                                    icon={destination.icon}
-                                    size={19}
-                                    strokeWidth={1.8}
-                                />
-                            </Stack>
-                            <Stack
-                                direction="row"
-                                sx={{
-                                    flex: 1,
-                                    minWidth: 0,
-                                    gap: 0.5,
-                                    alignItems: "center",
-                                }}
-                            >
-                                <Typography
-                                    noWrap
-                                    sx={{ fontSize: 14, fontWeight: 600 }}
-                                >
-                                    {destination.title}
-                                </Typography>
-                                <InfoHint text={destination.hint} />
-                            </Stack>
-                            <Stack
-                                sx={{
-                                    display: "flex",
-                                    color: "text.faint",
-                                    flexShrink: 0,
-                                }}
-                            >
-                                <HugeiconsIcon
-                                    icon={ArrowRight01Icon}
-                                    size={16}
-                                    strokeWidth={2}
-                                />
-                            </Stack>
-                        </FocusVisibleButton>
+                        />
                     </Stack>
                 ))}
             </AuthWorkersCard>
 
-            <AuthWorkersCard>
+            <AuthWorkersCard sx={{ px: 2, py: 1.25 }}>
                 <SettingsRow
                     title={t("aw_onboarding_title")}
                     end={
@@ -255,14 +189,26 @@ const SettingsPage: React.FC = () => {
                 direction="row"
                 sx={{ gap: 0.5, alignItems: "center", px: 0.5 }}
             >
-                <HugeiconsIcon
-                    icon={Settings01Icon}
-                    size={13}
-                    strokeWidth={1.8}
-                    color="currentColor"
-                />
+                <Box
+                    aria-hidden
+                    sx={{ display: "flex", flexShrink: 0, color: "text.faint" }}
+                >
+                    <HugeiconsIcon
+                        icon={Settings01Icon}
+                        size={13}
+                        strokeWidth={1.8}
+                        color="currentColor"
+                    />
+                </Box>
                 <Typography
-                    sx={{ fontSize: 11.5, fontWeight: 500, color: "text.faint" }}
+                    component="p"
+                    sx={{
+                        m: 0,
+                        minWidth: 0,
+                        fontSize: 11.5,
+                        fontWeight: 500,
+                        color: "text.faint",
+                    }}
                 >
                     {t("aw_settings_menu_note")}
                 </Typography>
@@ -270,25 +216,6 @@ const SettingsPage: React.FC = () => {
         </SettingsShell>
     );
 };
-
-const rowSx = (theme: import("@mui/material").Theme) => ({
-    minWidth: 0,
-    width: "100%",
-    minHeight: 46,
-    justifyContent: "flex-start",
-    alignItems: "center",
-    gap: 1.5,
-    px: 2,
-    py: 1,
-    borderRadius: 0,
-    textAlign: "left",
-    textTransform: "none",
-    fontSize: 14,
-    fontWeight: 600,
-    color: "text.base",
-    backgroundColor: "transparent",
-    ...theme.applyStyles("dark", { color: "text.base" }),
-});
 
 const secondaryButtonSx = (theme: import("@mui/material").Theme) => ({
     minWidth: 0,

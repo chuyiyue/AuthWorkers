@@ -1,9 +1,8 @@
 import type { ReadonlyEntryView } from "@/components/auth-workers/contract";
-import { DataSourceFooter } from "@/components/auth-workers/DataSourceFooter";
 import { ReadonlyCodeCard } from "@/components/auth-workers/ReadonlyCodeCard";
 import { useAdminSession } from "@/components/auth-workers/session";
 import { SourceFilter } from "@/components/auth-workers/SourceFilter";
-import { AuthLayout, groundDark, groundLight } from "@/components/AuthLayout";
+import { AuthLayout } from "@/components/AuthLayout";
 import { AuthShell } from "@/components/AuthShell";
 import { masterKeyFromSession } from "@/services/account-keys";
 import type { Code } from "@/services/code";
@@ -265,7 +264,7 @@ const CodeGrid: React.FC = () => {
                     </Button>
                 </Stack>
             ) : codes.length == 0 ? (
-                <DataSourceFooter empty />
+                <Box sx={{ flex: 1 }} />
             ) : (
                 <Stack
                     sx={{ flex: 1, px: { xs: 2, sm: 3 }, pt: { xs: 1, sm: 3 } }}
@@ -298,7 +297,6 @@ const CodeGrid: React.FC = () => {
                             ))}
                         </Box>
                     )}
-                    {!isPopup && <Footer />}
                 </Stack>
             )}
         </AuthLayout>
@@ -309,26 +307,3 @@ const CodeGrid: React.FC = () => {
         layout
     );
 };
-
-const Footer: React.FC = () => (
-    <Box
-        sx={(theme) => ({
-            mt: "auto",
-            pt: 6,
-            pb: { xs: 2, sm: 3 },
-            [theme.breakpoints.down("sm")]: {
-                position: "sticky",
-                bottom: 0,
-                zIndex: 3,
-                mx: -2,
-                pt: 6,
-                background: `linear-gradient(to bottom, transparent, ${groundLight} 32px)`,
-                ...theme.applyStyles("dark", {
-                    background: `linear-gradient(to bottom, transparent, ${groundDark} 32px)`,
-                }),
-            },
-        })}
-    >
-        <DataSourceFooter />
-    </Box>
-);

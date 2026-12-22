@@ -422,6 +422,32 @@ test("uses independent direct-read indexes and entries for Ente sources", async 
     expect(store.has(`vault:source:${b}:entry:${id}`)).toBe(true);
 });
 
+test("re-saving an existing source recreates a missing partition index", async () => {
+    const { send, store } = fixture();
+    await send("/key", "POST", createBody());
+    const source = crypto.randomUUID();
+    expect(
+        (
+            await send("/sources", "PATCH", {
+                id: source,
+                displayName: "Fixture",
+            })
+        ).status,
+    ).toBe(200);
+    expect(store.has(`vault:source:${source}:index`)).toBe(true);
+    store.delete(`vault:source:${source}:index`);
+    expect(
+        (
+            await send("/sources", "PATCH", {
+                id: source,
+                displayName: "Fixture again",
+            })
+        ).status,
+    ).toBe(200);
+    expect(store.has(`vault:source:${source}:index`)).toBe(true);
+    expect((await send(`?sourceId=${source}`)).status).toBe(200);
+});
+
 test("Ente sessions are opaque, authorized, source scoped, and removable", async () => {
     const { send, store } = fixture();
     const a = crypto.randomUUID();

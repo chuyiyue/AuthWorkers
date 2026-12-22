@@ -9,6 +9,7 @@ import {
     getEntries,
     getProviders,
     getUiSettings,
+    getVaultDisplayName,
     getVaultStatus,
     isUnlocked,
     mirrorSourceIntoVault,
@@ -60,7 +61,9 @@ const DataSourcesPage: React.FC = () => {
     const router = useRouter();
     const [revision, setRevision] = useState(0);
     const [editingVault, setEditingVault] = useState(false);
-    const [status, setStatus] = useState<VaultStatus>();
+    const [status, setStatus] = useState<VaultStatus | undefined>(
+        unlockedStatus,
+    );
     const [notice, setNotice] = useState<
         { tone: "ok" | "error"; text: string } | undefined
     >();
@@ -84,10 +87,13 @@ const DataSourcesPage: React.FC = () => {
                     return;
                 }
                 const next = await getVaultStatus().catch(() => undefined);
-                if (alive) setStatus(next);
+                if (alive)
+                    setStatus(
+                        next?.initialized ? next : unlockedStatus(),
+                    );
             })
             .catch(() => {
-                if (alive) setStatus(undefined);
+                if (alive) setStatus(unlockedStatus());
             });
         return () => {
             alive = false;
@@ -535,6 +541,22 @@ const subLineSx = {
     lineHeight: "16px",
     color: "text.muted",
 } as const;
+
+/**
+ * The unlocked session already knows the vault is there; a status read that
+ * failed or returned a stale uninitialized answer must not paint the vault row
+ * as unreachable while the rest of the screen is reading its providers.
+ */
+function unlockedStatus(): VaultStatus | undefined {
+    if (!isUnlocked()) return undefined;
+    return {
+        initialized: true,
+        displayName: getVaultDisplayName() ?? "",
+        entryCount: getEntries("kv").length,
+        vaultRevision: 0,
+        migrated: true,
+    };
+}
 
 const primaryButtonSx = (theme: Theme) => ({
     minWidth: 0,

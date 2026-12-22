@@ -295,3 +295,55 @@ test("the legacy unlock, PIN, lock policy and password routes are gone", async (
         expect(answer.body.error.code).toBe("NOT_FOUND");
     }
 });
+
+test("status treats a filed key record as migrated even without the meta marker", async () => {
+    const { send, store } = fixture();
+    const vaultId = crypto.randomUUID();
+    expect(
+        (
+            await send("/key", "POST", {
+                key: b64(32, 10),
+                vaultId,
+                envelope: envelopeOf(vaultId),
+                wrap: wrapOf(),
+            })
+        ).status,
+    ).toBe(201);
+    const meta = JSON.parse(store.get("vault:meta")!) as Record<string, unknown>;
+    delete meta.migrated;
+    store.set("vault:meta", JSON.stringify(meta));
+    expect(await send("/status")).toMatchObject({
+        body: { data: { initialized: true, migrated: true } },
+    });
+});
+
+test("signing out keeps the wrapped vault key and the encrypted Ente sessions", async () => {
+    const { send, store, worker, env, cookie } = fixture();
+    const vaultId = crypto.randomUUID();
+    await send("/key", "POST", {
+        key: b64(32, 11),
+        vaultId,
+        envelope: envelopeOf(vaultId),
+        wrap: wrapOf(),
+    });
+    const source = crypto.randomUUID();
+    await send("/sources", "PATCH", { id: source, displayName: "Fixture" });
+    const box = { ciphertext: b64(30), nonce: b64(24) };
+    await send(`/sources/${source}/session`, "PUT", box);
+
+    const logout = await worker.fetch(
+        new Request(`${origin}/api/v1/auth/logout`, {
+            method: "POST",
+            headers: { Cookie: await cookie(), Origin: origin },
+        }),
+        env,
+        {} as ExecutionContext,
+    );
+    expect(logout.status).toBe(200);
+    expect(store.has("vault:key")).toBe(true);
+    expect(store.has(`vault:source:${source}:session`)).toBe(true);
+    expect(await send("/key")).toMatchObject({
+        status: 200,
+        body: { data: { vaultId, key: b64(32, 11) } },
+    });
+});

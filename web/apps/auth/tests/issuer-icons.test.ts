@@ -10,6 +10,7 @@ import {
     fallbackAvatar,
     normalizeProviderTitle,
     normalizeSimpleIconName,
+    providerHost,
     simpleIconAssetStem,
 } from "../src/components/auth-workers/issuer-icons";
 import { issuerIconAspect } from "../src/components/auth-workers/issuer-icon-aspect";
@@ -42,6 +43,38 @@ test("simple icon names fold accents and spell out punctuation", () => {
     ).toBe("aaaaaeeeeiiiioooouuuucnrsz");
     expect(simpleIconAssetStem("github")).toBe("github");
     expect(simpleIconAssetStem("1xbet", "1x_bet")).toBe("1x_bet");
+});
+
+test("domain, case and spacing variants still resolve a bundled brand", () => {
+    const catalog = createIconCatalog(registry, assetExists);
+    const binance = catalog.resolve("Binance");
+    expect(binance).toBeDefined();
+    for (const variant of [
+        "Binance.com",
+        "BINANCE.COM",
+        " binance . com ",
+        "www.Binance.com",
+        "https://www.binance.com/login?next=1",
+        "Binance (Main)",
+    ])
+        expect(catalog.resolve(variant), variant).toBe(binance);
+    expect(catalog.resolve("accounts.google.com")?.stem).toBe("google");
+    expect(providerHost("https://Example.com:8443/login")).toBe(
+        "example.com",
+    );
+    expect(providerHost("Example Bank")).toBeUndefined();
+});
+
+test("the read-only code card uses the same issuer icon path as the vault card", () => {
+    const card = readFileSync(
+        join(
+            __dirname,
+            "../src/components/auth-workers/ReadonlyCodeCard.tsx",
+        ),
+        "utf8",
+    );
+    expect(card).toContain("<IssuerIcon");
+    expect(card).not.toContain("IssuerAvatar");
 });
 
 test("the catalog resolves exact titles, alt names and parenthesised titles", () => {

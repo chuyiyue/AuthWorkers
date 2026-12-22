@@ -94,17 +94,24 @@ const entries: VaultEntry[] = [
     entry(`${sourceA}-notion`, sourceA, otp({ issuer: "Notion", account: "notes@example.com" })),
     entry(`${sourceA}-amazon`, sourceA, otp({ issuer: "Amazon", account: "shop@example.com" })),
     entry(`${sourceA}-gitlab`, sourceA, otp({ issuer: "GitLab", account: "dev@example.com" })),
+    entry(`${sourceA}-binance`, sourceA, otp({ issuer: "Binance.com", account: "trader@example.com" })),
     entry(`${sourceA}-dropbox`, sourceA, otp({ issuer: "Dropbox", account: "files@example.com" })),
     entry(`${sourceB}-bank`, sourceB, otp({ issuer: "Example Bank", account: "demo.user@example.com" }), {
         tags: ["finance"],
+        displayOnly: true,
     }),
     entry(`${sourceB}-host`, sourceB, otp({ issuer: "Example Host", account: "ops@example.com" }), {
         tags: ["infra"],
+        displayOnly: true,
     }),
-    // No bundled artwork for this one, so it shows the letter avatar: the
-    // fallback is visible in the same screenshot as the matches.
-    entry(`${sourceB}-gym`, sourceB, otp({ issuer: "Example Gym", account: "member@example.com" })),
-    entry(`${sourceB}-discord`, sourceB, otp({ issuer: "Discord", account: "demo-user" })),
+    // No bundled artwork for this one, so it exercises the remote fallback
+    // through this deployment's lookup endpoint (stubbed in installVaultDemo).
+    entry(`${sourceB}-gym`, sourceB, otp({ issuer: "Example Gym", account: "member@example.com" }), {
+        displayOnly: true,
+    }),
+    entry(`${sourceB}-discord`, sourceB, otp({ issuer: "Discord", account: "demo-user" }), {
+        displayOnly: true,
+    }),
     entry(
         "kv-cycle",
         LOCAL_SOURCE_ID,
@@ -135,6 +142,9 @@ const sources = [
         syncStatus: "idle" as const,
     },
 ];
+
+const remoteGymIcon =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0ea5e9"/><circle cx="18" cy="32" r="7" fill="#fff"/><circle cx="46" cy="32" r="7" fill="#fff"/><rect x="18" y="29" width="28" height="6" fill="#fff"/></svg>';
 
 /**
  * Preferences the harness account "already has". Real preferences live in the
@@ -260,10 +270,27 @@ export const installVaultDemo = async () => {
                 displayName: "Vault",
                 entryCount: entries.filter((row) => row.sourceId === LOCAL_SOURCE_ID).length,
                 vaultRevision: 1,
+                migrated: true,
             });
 
         if (path.endsWith("/api/v1/vault") && method === "GET")
             return json(snapshot(built, sourceId));
+
+        // One synthetic remote mark through this deployment's lookup path, so
+        // the screenshot can show local domain matching and the remote fallback
+        // in the same list. Any other issuer is a harmless miss.
+        if (path.endsWith("/api/v1/icons") && method === "GET") {
+            const issuer = parsed.searchParams.get("issuer") ?? "";
+            if (issuer === "Example Gym")
+                return new Response(remoteGymIcon, {
+                    status: 200,
+                    headers: { "Content-Type": "image/svg+xml" },
+                });
+            return new Response(JSON.stringify({}), {
+                status: 200,
+                headers: { "Content-Type": "application/json" },
+            });
+        }
 
         if (path.endsWith("/api/v1/vault/entries/batch")) {
             const ids = JSON.parse(String(init?.body ?? "{}")).ids as string[];
@@ -290,17 +317,29 @@ export const installVaultDemo = async () => {
         }
 
         if (path.endsWith("/api/v1/vault/sources") && method === "PATCH") {
-            const body = JSON.parse(String(init?.body ?? "{}"));
+            const body = JSON.parse(String(init?.body ?? "{}")) as {
+                id: string;
+                displayName?: string;
+                icon?: string;
+                mode?: "display" | "mirror";
+            };
             const existing = sources.find((source) => source.id === body.id);
+            const saved = {
+                id: body.id,
+                type: "ente" as const,
+                displayName: body.displayName ?? existing?.displayName ?? "",
+                icon: body.icon,
+                mode: body.mode ?? existing?.mode ?? ("mirror" as const),
+                syncStatus: existing?.syncStatus ?? ("idle" as const),
+                ...(existing?.lastSyncedAt !== undefined && {
+                    lastSyncedAt: existing.lastSyncedAt,
+                }),
+            };
+            if (existing) Object.assign(existing, saved);
+            else sources.push(saved as (typeof sources)[number]);
             // Mirrors the Worker: `icon` is the legacy per-source field, and the
             // label the picker writes lives in the settings record instead.
-            return json({
-                id: body.id,
-                type: "ente",
-                displayName: body.displayName ?? existing?.displayName,
-                icon: body.icon,
-                mode: body.mode ?? existing?.mode ?? "mirror",
-            });
+            return json(saved);
         }
 
         return await original(input, init);

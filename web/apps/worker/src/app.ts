@@ -3,7 +3,6 @@ import {
     type VaultKV,
     type VaultKeySecrets,
 } from "./vault";
-import { forgetVaultKey } from "./vault-key";
 import { resolveIssuerIcon } from "./icons";
 import { Hono } from "hono";
 import { createLogin, sameOrigin, unauthorized } from "./login";
@@ -227,30 +226,10 @@ const handleApi = async (
                     failure("LOGOUT_UNAVAILABLE", "Session storage is temporarily unavailable"),
                     503,
                 );
-            if (env.AUTH_KV) {
-                // The cleanup route needs no session of its own: this request
-                // already proved one, and the previous cookie is already dead.
-                const cleanup = await vault(
-                    new Request(request.url, {
-                        method: "DELETE",
-                        headers: request.headers,
-                    }),
-                    "/vault/sessions",
-                    env.AUTH_KV,
-                    session,
-                    keySecrets(env),
-                );
-                if (!cleanup.ok) return cleanup;
-            }
-            // The password record goes with the session: a replayed cookie must
-            // not be able to talk a reload back into the vault.
+            // The vault key and the encrypted Ente sessions stay in KV: the
+            // session sign-in is the only way to reach them, and there is no
+            // vault password left to re-file them after a sign-out.
             await forgetPassword(env.AUTH_KV).catch(() => undefined);
-            // And the wrapped master key goes too. Signing out is now the only
-            // lock there is, so this is the lock: with the record deleted the
-            // next sign-in has nothing to open until it asks for the vault
-            // password once — which is what a forgotten sign-in should cost.
-            if (env.AUTH_KV)
-                await forgetVaultKey(env.AUTH_KV).catch(() => undefined);
             const response = jsonResponse(success({}), 200);
             response.headers.set("Set-Cookie", sessionCookie("", 0));
             return response;

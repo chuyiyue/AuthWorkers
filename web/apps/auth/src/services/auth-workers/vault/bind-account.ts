@@ -47,14 +47,16 @@ export async function bindVerifiedEnteAccount(
         byte.toString(16).padStart(2, "0"),
     ).join("");
     const id = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-    if (!getProviders().some((provider) => provider.id === id)) {
-        await saveEnteProvider({
-            id,
-            displayName: email,
-            disconnected: false,
-            mode: bindingMode,
-        });
-    }
+    const existing = getProviders().find((provider) => provider.id === id);
+    // Always upsert the provider record. The in-memory provider can predate a
+    // KV reset, and skipping the write then leaves the binding missing from
+    // the Worker even though this tab still shows it.
+    await saveEnteProvider({
+        id,
+        displayName: email,
+        disconnected: false,
+        mode: existing?.mode ?? bindingMode,
+    });
     await saveEnteSession(id, { token, masterKey });
     await removeAuthToken();
     updateSavedLocalUser({

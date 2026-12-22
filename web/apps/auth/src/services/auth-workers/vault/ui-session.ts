@@ -135,6 +135,7 @@ export const getVaultStatus = vaultApi.status;
 export {
     getEntries,
     getProviders,
+    getVaultDisplayName,
     isUnlocked as vaultUnlocked,
     mirrorSourceIntoVault,
     setProviderMode,

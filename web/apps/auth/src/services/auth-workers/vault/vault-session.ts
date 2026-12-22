@@ -64,6 +64,7 @@ interface UnlockedVault {
     /** The master key, in memory only, zeroed the moment the vault closes. */
     key: Uint8Array;
     vaultId: string;
+    displayName?: string;
     entries: Map<string, { entry: VaultEntry; revision: number }>;
     enteSessions?: Promise<ReturnType<typeof createEnteSessionStore>>;
     restoration?: Promise<Record<string, EnteRestoration>>;
@@ -128,6 +129,7 @@ function close() {
 export const updateMetadata = vaultApi.updateMetadata;
 
 export const isUnlocked = () => active !== undefined;
+export const getVaultDisplayName = () => active?.displayName;
 export const getEntries = (sourceId?: string): VaultEntry[] =>
     listEntries(false, sourceId);
 export const getTrashedEntries = (sourceId?: string): VaultEntry[] =>
@@ -483,6 +485,8 @@ async function loadSources(
     check: () => void,
 ) {
     const entries = await load(vault, snapshot, check);
+    if (snapshot.displayName !== undefined)
+        vault.displayName = snapshot.displayName;
     const providers = new Map<string, VaultProvider>([
         [
             LOCAL_SOURCE_ID,
@@ -495,7 +499,9 @@ async function loadSources(
             },
         ],
     ]);
+    const snapshotProviders = new Set<string>();
     for (const provider of snapshot.providers ?? []) {
+        snapshotProviders.add(provider.id);
         const partition = await vaultApi.get(provider.id);
         check();
         if (partition.envelope.vaultId !== vault.vaultId)
@@ -514,6 +520,18 @@ async function loadSources(
             ...vault.providers.get(provider.id),
             ...provider,
         });
+    }
+    // A snapshot that raced the provider registration must not erase a source
+    // this tab already has open, nor the rows loaded from its partition.
+    for (const [id, provider] of vault.providers) {
+        if (id === LOCAL_SOURCE_ID || providers.has(id)) continue;
+        providers.set(id, provider);
+    }
+    for (const [id, row] of vault.entries) {
+        if (entries.has(id) || row.entry.sourceId === LOCAL_SOURCE_ID) continue;
+        if (snapshotProviders.has(row.entry.sourceId)) continue;
+        if (!providers.has(row.entry.sourceId)) continue;
+        entries.set(id, row);
     }
     check();
     vault.providers = providers;

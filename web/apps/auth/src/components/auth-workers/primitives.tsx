@@ -1,4 +1,5 @@
 import {
+    ArrowRight01Icon,
     InformationCircleIcon,
     Logout03Icon,
     MoreVerticalIcon,
@@ -188,48 +189,146 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
 /**
  * One row of a settings list. `end` holds the trailing control (a status, a
  * button); the row keeps its height and alignment so a mix of enabled and
- * disabled rows still lines up.
+ * disabled rows still lines up. With `onClick` the whole row is the button,
+ * `icon` sits to the left of the title and description, and `arrow` marks it as
+ * a destination.
  */
 interface SettingsRowProps extends React.PropsWithChildren {
     title: string;
     description?: string;
     end?: React.ReactNode;
+    icon?: typeof InformationCircleIcon;
+    onClick?: () => void;
+    arrow?: boolean;
 }
 
 export const SettingsRow: React.FC<SettingsRowProps> = ({
     title,
     description,
     end,
+    icon,
+    onClick,
+    arrow,
     children,
-}) => (
-    <Stack sx={{ gap: 1 }}>
-        <Stack
-            direction="row"
-            sx={{ gap: 1.5, alignItems: "center", flexWrap: "wrap" }}
+}) => {
+    const leading = icon && (
+        <Box
+            aria-hidden
+            sx={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                flexShrink: 0,
+                color: "text.muted",
+            }}
         >
-            <Stack sx={{ flex: 1, minWidth: 160, gap: 0.25 }}>
-                <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
-                    {title}
+            <HugeiconsIcon icon={icon} size={20} strokeWidth={1.8} />
+        </Box>
+    );
+
+    const text = (
+        <Stack sx={{ flex: 1, minWidth: 0, gap: 0.25 }}>
+            <Typography
+                sx={{ fontSize: 14.5, fontWeight: 600, lineHeight: "20px" }}
+            >
+                {title}
+            </Typography>
+            {description && (
+                <Typography
+                    sx={{
+                        fontSize: 12.5,
+                        fontWeight: 500,
+                        lineHeight: "18px",
+                        color: "text.muted",
+                        textWrap: "pretty",
+                    }}
+                >
+                    {description}
                 </Typography>
-                {description && (
-                    <Typography
-                        sx={{
-                            fontSize: 12,
-                            fontWeight: 500,
-                            lineHeight: "18px",
-                            color: "text.muted",
-                            textWrap: "pretty",
-                        }}
-                    >
-                        {description}
-                    </Typography>
-                )}
-            </Stack>
-            {end}
+            )}
         </Stack>
-        {children}
-    </Stack>
-);
+    );
+
+    const trailing = arrow && (
+        <Box
+            aria-hidden
+            sx={{
+                display: "flex",
+                alignItems: "center",
+                flexShrink: 0,
+                color: "text.faint",
+            }}
+        >
+            <HugeiconsIcon
+                icon={ArrowRight01Icon}
+                size={16}
+                strokeWidth={2}
+            />
+        </Box>
+    );
+
+    if (onClick)
+        return (
+            <FocusVisibleButton
+                color="secondary"
+                onClick={onClick}
+                aria-label={title}
+                sx={(theme) => ({
+                    minWidth: 0,
+                    width: "100%",
+                    minHeight: 60,
+                    justifyContent: "flex-start",
+                    alignItems: "center",
+                    gap: 1.5,
+                    px: 2,
+                    py: 1.25,
+                    borderRadius: 0,
+                    textAlign: "left",
+                    textTransform: "none",
+                    fontSize: 14,
+                    fontWeight: 600,
+                    color: "text.base",
+                    backgroundColor: "transparent",
+                    "&:hover": { backgroundColor: "rgba(0, 0, 0, 0.03)" },
+                    "&:active": { backgroundColor: "rgba(0, 0, 0, 0.06)" },
+                    "&.Mui-focusVisible": {
+                        outline: "2px solid",
+                        outlineColor: "accent.main",
+                        outlineOffset: -2,
+                    },
+                    ...theme.applyStyles("dark", {
+                        color: "text.base",
+                        "&:hover": {
+                            backgroundColor: "rgba(255, 255, 255, 0.05)",
+                        },
+                        "&:active": {
+                            backgroundColor: "rgba(255, 255, 255, 0.09)",
+                        },
+                    }),
+                })}
+            >
+                {leading}
+                {text}
+                {end}
+                {trailing}
+            </FocusVisibleButton>
+        );
+
+    return (
+        <Stack sx={{ gap: 1 }}>
+            <Stack
+                direction="row"
+                sx={{ gap: 1.5, alignItems: "center", flexWrap: "wrap" }}
+            >
+                {leading}
+                {text}
+                {end}
+                {trailing}
+            </Stack>
+            {children}
+        </Stack>
+    );
+};
 
 const toolbarButtonSx = (theme: Theme) => ({
     minWidth: 0,
