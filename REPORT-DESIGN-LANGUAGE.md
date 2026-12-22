@@ -36,3 +36,7 @@ Chromium 以 390×844 和 1280×900 视口检查六页、两主题，共 24 组�
 ## 部署
 
 部署标签 `deploy-20261223-5`。
+
+- 部署提交 `4600feb2ac`。集成支构建与标签部署均成功。[集成构建](https://github.com/chuyiyue/AuthWorkers/actions/runs/51117546174) · [标签部署](https://github.com/chuyiyue/AuthWorkers/actions/runs/51117555686)
+- 部署后匿名请求 `/`、`/api/v1/health`、`/settings`、`/data-sources`、`/export`、`/cloud-sync`、`/vault?panel=trash`、`/mcp-settings` 全部返回 HTTP 200。健康检查返回 `ok`，版本为 `0.1.0`。
+- 已校验 26 个 PNG 文件的像素宽度。重拍时隐藏了浏览器滚动条。截图及部署结果的补充提交只更新报告和 PNG。
