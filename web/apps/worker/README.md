@@ -33,7 +33,7 @@ Both endpoints are implemented. Every `/api/*` response carries
 | any | unknown `/api/*` | `404` `{ success: false, error: { code: "NOT_FOUND", message } }` |
 | wrong | known `/api/v1/*` path | `405` `{ success: false, error: { code: "METHOD_NOT_ALLOWED", message } }` with `Allow` |
 | POST | `/mcp` | the MCP protocol endpoint; `405` with `Allow: POST` for every other method, `403` while MCP is off |
-| GET | `/mcp` with `text/html` first in `Accept` | the static MCP settings page (`mcp.html`); `405` for any other `GET`, so a JSON client never gets HTML |
+| GET | `/mcp` | `405` `METHOD_NOT_ALLOWED` with `Allow: POST`, whatever `Accept` says: the path is the protocol, never a page |
 | GET | non-`/api/*`, non-`/mcp` | passed to `env.ASSETS.fetch`; `503` `ASSETS_UNAVAILABLE` if the binding is missing or throws |
 
 `HEAD` is accepted where `GET` is. The bare `/api` and `/api/` roots return the
@@ -51,9 +51,11 @@ vault's role and consistency limits.
 `web/wrangler.jsonc` points `assets.directory` at `./apps/auth/out` with
 `run_worker_first: ["/api/*", "/mcp"]`, so `/api/*` and `/mcp` reach the Worker
 first and all other paths are served by the asset binding. `/mcp` is listed
-because the export contains `mcp.html` (the settings screen); without the entry
-the asset answered `POST /mcp` in production. The Worker then sends a browser
-`GET` to the page and keeps the protocol for everything else. That directory does not exist yet: the
+because the export once contained `mcp.html` and, without the entry, the asset
+answered `POST /mcp` in production. The MCP settings screen is now
+`/mcp-settings` (from `pages/mcp-settings.tsx`), so `/mcp` stays a protocol
+endpoint for every method and `/mcp-settings` is an ordinary page of the export.
+That directory does not exist yet: the
 original frontend build is still blocked (see `docs/upstream-audit.md`), so
 `wrangler deploy` and `wrangler dev` in this workspace need it to be present.
 Until then `/api/*` works on its own.

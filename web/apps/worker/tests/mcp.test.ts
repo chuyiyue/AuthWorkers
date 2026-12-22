@@ -924,36 +924,35 @@ describe("admin API", () => {
 });
 
 /**
- * `/mcp` is one path with two audiences: a browser opening the settings screen
- * and a program speaking the protocol. The deployment gives the path to the
- * Worker (`run_worker_first`), so these cases pin down what the Worker does with
- * it — including the one that broke in production, where the export's
- * `mcp.html` answered `POST /mcp` and the endpoint never ran.
+ * `/mcp` is the protocol endpoint and nothing else: the settings screen is
+ * `/mcp-settings`, an ordinary page of the export. The deployment still gives
+ * `/mcp` to the Worker (`run_worker_first`), so these cases pin down that the
+ * Worker never diverts the path to the asset binding — whatever the request's
+ * `Accept` says — because the production failure behind this design change was
+ * `GET /mcp` with `Accept: text/html` reaching `assets.fetch` and returning a
+ * `500` instead of the `405` the protocol's own method rule answers.
  */
-describe("/mcp serves both the settings page and the protocol", () => {
+describe("/mcp is the protocol endpoint, never a page", () => {
     beforeEach(async () => {
         f = await fixture();
     });
     let f: Fixture;
 
-    /** A stand-in for the export: `mcp.html` exists, nothing else does. */
+    /** A stand-in for the export: anything it is asked for, it records. */
     const exportAssets = () => {
         const fetched: string[] = [];
         const assets = {
             fetch: async (request: Request): Promise<Response> => {
-                const pathname = new URL(request.url).pathname;
-                fetched.push(pathname);
-                if (pathname === "/mcp.html")
-                    return new Response("<!doctype html><title>MCP settings</title>", {
-                        headers: { "Content-Type": "text/html; charset=utf-8" },
-                    });
-                return new Response("not found", { status: 404 });
+                fetched.push(new URL(request.url).pathname);
+                return new Response("<!doctype html><title>static</title>", {
+                    headers: { "Content-Type": "text/html; charset=utf-8" },
+                });
             },
         };
         return { assets, fetched };
     };
 
-    it("answers GET with an HTML Accept from the static settings page", async () => {
+    it("answers GET with an HTML Accept with 405, and never touches the assets", async () => {
         const { assets, fetched } = exportAssets();
         const response = await f.worker.fetch(
             new Request(`${ORIGIN}/mcp`, {
@@ -965,16 +964,15 @@ describe("/mcp serves both the settings page and the protocol", () => {
             {} as ExecutionContext,
         );
 
-        expect(response.status).toBe(200);
-        expect(response.headers.get("Content-Type")).toContain("text/html");
-        expect(await response.text()).toContain("MCP settings");
-        // The asset named after the route, not the route as if it were a file.
-        expect(fetched).toEqual(["/mcp.html"]);
-        // A page keeps the asset header rules.
-        expect(response.headers.get("X-Frame-Options")).toBe("DENY");
+        expect(response.status).toBe(405);
+        expect(response.headers.get("Allow")).toBe("POST");
+        // The reply is the MCP surface's own, not this Worker's envelope.
+        expect(response.headers.get("Content-Type")).toContain("application/json");
+        expect(await response.text()).toContain("METHOD_NOT_ALLOWED");
+        expect(fetched).toEqual([]);
     });
 
-    it("answers GET with a JSON Accept with 405, never with the page", async () => {
+    it("answers GET with a JSON Accept with 405 too", async () => {
         const { assets, fetched } = exportAssets();
         const response = await f.worker.fetch(
             new Request(`${ORIGIN}/mcp`, {
@@ -986,22 +984,32 @@ describe("/mcp serves both the settings page and the protocol", () => {
 
         expect(response.status).toBe(405);
         expect(response.headers.get("Allow")).toBe("POST");
-        expect(response.headers.get("Content-Type")).toContain("application/json");
-        expect((await response.json()) as unknown).toMatchObject({
-            success: false,
-            error: { code: "METHOD_NOT_ALLOWED" },
-        });
         expect(fetched).toEqual([]);
     });
 
-    it("answers POST initialize with 403 when MCP is off, even with no token", async () => {
+    it("answers a wildcard-only or absent Accept the same way", async () => {
+        const { assets, fetched } = exportAssets();
+        for (const headers of [
+            { Accept: "*/*" },
+            {} as Record<string, string>,
+        ]) {
+            const response = await f.worker.fetch(
+                new Request(`${ORIGIN}/mcp`, { headers }),
+                { ...f.env, ASSETS: assets },
+                {} as ExecutionContext,
+            );
+            expect(response.status).toBe(405);
+        }
+        expect(fetched).toEqual([]);
+    });
+
+    it("answers POST initialize with 403 when MCP is off, even with a browser Accept", async () => {
         const { assets, fetched } = exportAssets();
         const response = await f.worker.fetch(
             new Request(`${ORIGIN}/mcp`, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
-                    // A browser-shaped Accept must not divert a POST.
                     Accept: "text/html,application/xhtml+xml,*/*;q=0.8",
                 },
                 body: JSON.stringify(
@@ -1029,18 +1037,6 @@ describe("/mcp serves both the settings page and the protocol", () => {
                 method: "DELETE",
                 headers: { Accept: "text/html,application/xhtml+xml,*/*;q=0.8" },
             }),
-            { ...f.env, ASSETS: assets },
-            {} as ExecutionContext,
-        );
-
-        expect(response.status).toBe(405);
-        expect(fetched).toEqual([]);
-    });
-
-    it("does not hand a wildcard-only GET the page either", async () => {
-        const { assets, fetched } = exportAssets();
-        const response = await f.worker.fetch(
-            new Request(`${ORIGIN}/mcp`, { headers: { Accept: "*/*" } }),
             { ...f.env, ASSETS: assets },
             {} as ExecutionContext,
         );

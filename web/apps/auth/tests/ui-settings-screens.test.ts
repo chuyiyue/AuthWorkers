@@ -50,7 +50,7 @@ const settingsHrefs = [
     "/export",
     "/cloud-sync",
     "/vault?panel=trash",
-    "/mcp",
+    "/mcp-settings",
 ];
 
 test("no screen or string offers a vault password, a PIN or a lock again", () => {

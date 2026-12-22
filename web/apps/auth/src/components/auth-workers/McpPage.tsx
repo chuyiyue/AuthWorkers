@@ -143,7 +143,7 @@ const McpPage: React.FC = () => {
         <PageShell
             title={t("aw_mcp_title")}
             subtitle={t("aw_mcp_subtitle")}
-            backTo={backTargetFor("/mcp")}
+            backTo={backTargetFor("/mcp-settings")}
         >
             <MotionKeyframes />
             {failure && <Notice>{failure}</Notice>}
