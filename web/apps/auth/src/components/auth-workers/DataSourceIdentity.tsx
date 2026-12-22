@@ -3,6 +3,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Box, Stack, Typography } from "@mui/material";
 import type { Theme } from "@mui/material";
 import React, { useEffect, useState } from "react";
+import { codeCardRadius } from "./design";
 import { AppButton } from "./ui";
 import { tileBacking, tileBackingDark, tileRing } from "./icon-shape";
 
@@ -203,7 +204,7 @@ export const TagChip: React.FC<{
             tone={selected ? "primary" : "secondary"}
             onClick={onClick}
             aria-pressed={!!selected}
-            sx={{ maxWidth: "100%" }}
+            sx={{ minHeight: 30, px: 1.5, py: 0.5, borderRadius: codeCardRadius }}
         />
     ) : (
         <Box component="span" sx={sx}>

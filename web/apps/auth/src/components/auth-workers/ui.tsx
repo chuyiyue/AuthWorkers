@@ -39,6 +39,7 @@ import {
     rowGap,
     rowIconSize,
     rowMinHeight,
+    settingsRowHeight,
     shownTags,
     visibleTagCount,
 } from "./design";
@@ -395,6 +396,7 @@ const rowDividerSx = (last: boolean | undefined) => ({
 });
 
 interface ListRowProps extends React.PropsWithChildren {
+    variant?: "settings";
     /** Line one: the row's own name. */
     title: React.ReactNode;
     /** Line two: the account, the state, or one short sentence. */
@@ -478,6 +480,7 @@ export const ListIcon: React.FC<{ icon: IconType; color?: string }> = ({
  * title rather than widening the page.
  */
 export const ListRow: React.FC<ListRowProps> = ({
+    variant,
     title,
     description,
     leading,
@@ -492,11 +495,12 @@ export const ListRow: React.FC<ListRowProps> = ({
     sx,
     children,
 }) => {
+    const settings = variant === "settings";
     const body = (
         <Stack
             direction="row"
             sx={{
-                flexWrap: { xs: "wrap", sm: "nowrap" },
+                flexWrap: settings ? "nowrap" : { xs: "wrap", sm: "nowrap" },
                 alignItems: "center",
                 columnGap: rowGap,
                 rowGap: 0.5,
@@ -571,7 +575,12 @@ export const ListRow: React.FC<ListRowProps> = ({
                     {trailing}
                 </Box>
             )}
-            {onClick && !trailing && <ListIcon icon={ArrowRight01Icon} />}
+            {onClick && !trailing && (
+                <ListIcon
+                    icon={ArrowRight01Icon}
+                    color={settings ? "text.faint" : undefined}
+                />
+            )}
         </Stack>
     );
 
@@ -580,8 +589,8 @@ export const ListRow: React.FC<ListRowProps> = ({
             sx={{
                 pl: 2,
                 pr: 1.5,
-                py: "14px",
-                minHeight: rowMinHeight,
+                py: settings ? 0 : "14px",
+                minHeight: settings ? settingsRowHeight : rowMinHeight,
                 justifyContent: "center",
                 gap: 1,
             }}
@@ -593,7 +602,7 @@ export const ListRow: React.FC<ListRowProps> = ({
     );
 
     return (
-        <Box sx={{ ...rowDividerSx(last), ...sx }}>
+        <Box sx={{ ...rowDividerSx(last || settings), ...sx }}>
             {onClick || href ? (
                 href ? (
                     <Box
@@ -612,14 +621,34 @@ export const ListRow: React.FC<ListRowProps> = ({
                         aria-label={
                             typeof title == "string" ? title : undefined
                         }
-                        sx={{
+                        sx={(theme) => ({
                             ...rowLinkSx,
+                            ...(settings && {
+                                position: "relative",
+                                ...(!last && {
+                                    "&::after": {
+                                        content: '""',
+                                        position: "absolute",
+                                        bottom: 0,
+                                        left: 16,
+                                        right: 12,
+                                        borderBottom: "1px solid",
+                                        borderColor: "divider",
+                                    },
+                                }),
+                                "&:hover": { bgcolor: "rgba(0, 0, 0, 0.03)" },
+                                "&:active": { bgcolor: "rgba(0, 0, 0, 0.06)" },
+                                ...theme.applyStyles("dark", {
+                                    "&:hover": { bgcolor: "rgba(255, 255, 255, 0.03)" },
+                                    "&:active": { bgcolor: "rgba(255, 255, 255, 0.06)" },
+                                }),
+                            }),
                             "&.Mui-focusVisible": {
                                 outline: "2px solid",
                                 outlineColor: "accent.main",
                                 outlineOffset: -2,
                             },
-                        }}
+                        })}
                     >
                         {inner}
                     </FocusVisibleButton>

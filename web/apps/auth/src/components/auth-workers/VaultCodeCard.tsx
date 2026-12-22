@@ -30,7 +30,7 @@ import {
 } from "../auth-layout-styles";
 import { CodeCopy, useCodeCopy } from "./CodeCopy";
 import { DataSourceIcon } from "./DataSourceIdentity";
-import { codeLayouts, type CodeLayout } from "./design";
+import { codeCardRadius, codeLayouts, type CodeLayout } from "./design";
 import { IssuerIcon } from "./IssuerIcon";
 import { sourceIconSrc } from "./source-icons";
 import { AppButton, Tags, ToolButton } from "./ui";
@@ -494,7 +494,7 @@ const cardSurfaceSx =
         display: "flex",
         flexDirection: "column",
         width: "100%",
-        borderRadius: "20px",
+        borderRadius: codeCardRadius,
         overflow: "hidden",
         color: "text.base",
         backgroundColor: islandSurfaceLight,

@@ -54,7 +54,6 @@ export const zhTW = {
     aw_ente_passkey_option_web_action: "開啟 Ente Auth 網頁版",
     aw_entry_restore_title: "還原備份",
     aw_entry_restore_body: "從加密備份檔還原驗證碼",
-    aw_about_version: "版本 {{version}}",
     aw_datasource_title: "資料來源",
     aw_datasource_ente_name: "Ente Auth",
     aw_datasource_ente_kind: "唯讀綁定",
