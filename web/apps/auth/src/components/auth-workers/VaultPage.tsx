@@ -36,7 +36,6 @@ import { t } from "i18next";
 import { useRouter } from "next/router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { groundDark, groundLight } from "../AuthLayout";
-import { AppNav } from "./AppNav";
 import { BrandLogo } from "./BrandLogo";
 import { BrandWordmark } from "./BrandWordmark";
 import { TagChip } from "./DataSourceIdentity";
@@ -386,7 +385,6 @@ const VaultPage: React.FC = () => {
                         void logout();
                     }}
                 />
-                <AppNav pathname="/vault" />
                 <Stack
                     component="main"
                     sx={(theme) => ({
