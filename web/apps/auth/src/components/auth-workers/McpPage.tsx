@@ -913,7 +913,7 @@ const AuditRow: React.FC<{
             >
                 {shortTime(event.at)}
                 {event.account && ` · ${event.account}`}
-                {event.reason && !event.entryId && !event.reason.startsWith("entries:") && ` · ${event.reason}`}
+                {detailReason(event) && ` · ${detailReason(event)}`}
             </Typography>
         }
     />
@@ -940,6 +940,33 @@ const toolLabel = (tool: string) =>
     AUDIT_TOOLS.has(tool)
         ? `aw_mcp_tool_${tool.replace(/[./]/g, "_")}`
         : "aw_mcp_audit_unknown_tool";
+
+/**
+ * Why a call was refused, as a phrase.
+ *
+ * The Worker logs a category, never an argument's value, so each category has a
+ * short wording of its own. `entries:<n>` is the one success that carries a
+ * reason: the size of a page, which is a count and not a category, so it is not
+ * shown at all. A category this build does not know is dropped rather than
+ * drawn as a code — the row still names the tool and the verdict.
+ */
+const AUDIT_REASONS = new Set([
+    "disabled",
+    "credential",
+    "rate_limited",
+    "unknown_tool",
+    "invalid_params",
+    "not_found",
+    "unsupported_entry",
+    "vault_unavailable",
+    "audit_unavailable",
+]);
+
+/** The reason line for an event, or `undefined` when there is nothing to say. */
+const detailReason = (event: MCPAuditEvent) =>
+    !event.reason || event.entryId || !AUDIT_REASONS.has(event.reason)
+        ? undefined
+        : t(`aw_mcp_audit_reason_${event.reason}`);
 
 /** What a credential may read, in one line: the summary under its name. */
 const grantSummary = (grants: MCPGrant[], sources: MCPSource[]) => {

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import { vaultEnUS, vaultZhCN, vaultZhTW } from "../src/i18n/vault";
+import { mcpEnUS } from "../src/i18n/mcp";
 
 /**
  * The screens after the vault password was removed.
@@ -110,6 +111,37 @@ test("the vault screen has no lock control and asks for nothing on a plain open"
     // The migration is the only password field left, and it says "once".
     expect(unlock).toContain('type="password"');
     expect(vaultEnUS.aw_vault_migrate_title).toMatch(/once/i);
+});
+
+test("the access log names a reason, never the Worker's code for it", () => {
+    // The Worker logs a category (`not_found`, `credential`, …). Each one has a
+    // short wording of its own; a category this build does not know is dropped
+    // instead of being drawn as the code, and `entries:<n>` is a count, not a
+    // category, so a successful page read says nothing extra.
+    const page = read("components/auth-workers/McpPage.tsx");
+    // The row draws the mapped phrase, and the one template literal left is the
+    // mapping itself, which only runs for a reason in the list above.
+    const row = page.slice(page.indexOf("const AuditRow"), page.indexOf("const AUDIT_TOOLS"));
+    expect(row).toContain("detailReason(event)");
+    expect(row).not.toContain("event.reason");
+    expect(page).toContain("AUDIT_REASONS.has(event.reason)");
+    expect(page).toContain("event.entryId ||");
+    for (const reason of [
+        "disabled",
+        "credential",
+        "rate_limited",
+        "unknown_tool",
+        "invalid_params",
+        "not_found",
+        "unsupported_entry",
+        "vault_unavailable",
+        "audit_unavailable",
+    ]) {
+        expect(mcpEnUS).toMatchObject({
+            [`aw_mcp_audit_reason_${reason}`]: expect.any(String),
+        });
+        expect(page).toContain(`"${reason}"`);
+    }
 });
 
 test("settings is one flat list, and the menu keeps only settings and sign-out", () => {
