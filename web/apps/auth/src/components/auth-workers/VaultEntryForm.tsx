@@ -29,12 +29,11 @@ import {
     Typography,
     type Theme,
 } from "@mui/material";
-import { FocusVisibleButton } from "ente-base/components/mui/FocusVisibleButton";
 import { t } from "i18next";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { DataSourceIcon } from "./DataSourceIdentity";
 import { sourceIconSrc } from "./source-icons";
-import { buttonSx, InfoHint, SegmentedControl } from "./ui";
+import { AppButton, SegmentedControl } from "./ui";
 
 /**
  * One form for adding and for editing. The brief asks for exactly that: the
@@ -215,17 +214,6 @@ export const VaultEntryForm: React.FC<VaultEntryFormProps> = ({
                                 ? t("aw_vault_add_title")
                                 : t("aw_vault_edit_title")}
                         </Typography>
-                        <Typography
-                            sx={{
-                                fontSize: 12,
-                                fontWeight: 500,
-                                color: "text.muted",
-                            }}
-                        >
-                            {mode == "add"
-                                ? t("aw_vault_add_subtitle")
-                                : t("aw_vault_edit_subtitle")}
-                        </Typography>
                     </Stack>
                 </Stack>
 
@@ -261,14 +249,11 @@ export const VaultEntryForm: React.FC<VaultEntryFormProps> = ({
                                 }}
                                 sx={fieldSx}
                             />
-                            <FocusVisibleButton
-                                color="secondary"
+                            <AppButton
                                 onClick={applyURI}
                                 disabled={!uriText.trim()}
-                                sx={buttonSx("secondary", "page")}
-                            >
-                                {t("aw_vault_uri_fill")}
-                            </FocusVisibleButton>
+                                label={t("aw_vault_uri_fill")}
+                            />
                         </Stack>
                         <Stack
                             direction="row"
@@ -363,16 +348,15 @@ export const VaultEntryForm: React.FC<VaultEntryFormProps> = ({
                         }}
                         sx={fieldSx}
                     />
-                    <FocusVisibleButton
-                        color="secondary"
+                    <AppButton
                         onClick={() => setSecretVisible((visible) => !visible)}
-                        sx={buttonSx("secondary", "page")}
                         aria-pressed={secretVisible}
-                    >
-                        {secretVisible
-                            ? t("aw_vault_secret_hide")
-                            : t("aw_vault_secret_show")}
-                    </FocusVisibleButton>
+                        label={t(
+                            secretVisible
+                                ? "aw_vault_secret_hide"
+                                : "aw_vault_secret_show",
+                        )}
+                    />
                 </Stack>
 
                 <AdvancedToggle
@@ -653,26 +637,22 @@ export const VaultEntryForm: React.FC<VaultEntryFormProps> = ({
                             : t("aw_vault_edit_success")}
                     </Stack>
                 )}
-                <FocusVisibleButton
-                    color="secondary"
+                <AppButton
                     onClick={onCancel}
                     disabled={isSubmitting}
-                    sx={cancelButtonSx}
-                >
-                    {t("cancel")}
-                </FocusVisibleButton>
-                <FocusVisibleButton
-                    color="primary"
+                    label={t("cancel")}
+                />
+                <AppButton
+                    tone="primary"
                     type="submit"
                     disabled={!canSubmit}
-                    sx={buttonSx("primary", "page")}
-                >
-                    {isSubmitting
-                        ? t("aw_vault_submitting")
-                        : mode == "add"
-                          ? t("aw_vault_add_submit")
-                          : t("aw_vault_edit_submit")}
-                </FocusVisibleButton>
+                    busy={isSubmitting}
+                    label={t(
+                        mode === "add"
+                            ? "aw_vault_add_submit"
+                            : "aw_vault_edit_submit",
+                    )}
+                />
             </Stack>
         </Stack>
     );
@@ -716,7 +696,11 @@ const SyncTargetsField: React.FC<{
                     {t("aw_vault_sync_section")}
                 </Typography>
                 <Typography
-                    sx={{ fontSize: 11.5, fontWeight: 500, color: "text.faint" }}
+                    sx={{
+                        fontSize: 11.5,
+                        fontWeight: 500,
+                        color: "text.faint",
+                    }}
                 >
                     {isCopy
                         ? t("aw_vault_sync_copy_note")
@@ -730,11 +714,14 @@ const SyncTargetsField: React.FC<{
                 <Typography sx={{ fontSize: 13, fontWeight: 600 }}>
                     {t("aw_vault_sync_section")}
                 </Typography>
-                <InfoHint text={t("aw_vault_sync_section_hint")} />
             </Stack>
             {candidates.length == 0 ? (
                 <Typography
-                    sx={{ fontSize: 11.5, fontWeight: 500, color: "text.faint" }}
+                    sx={{
+                        fontSize: 11.5,
+                        fontWeight: 500,
+                        color: "text.faint",
+                    }}
                 >
                     {t("aw_vault_sync_no_targets")}
                 </Typography>
@@ -936,20 +923,14 @@ const DuplicateNotice: React.FC<DuplicateNoticeProps> = ({
             </Typography>
         </Stack>
         <Stack direction="row" sx={{ gap: 1 }}>
-            <FocusVisibleButton
-                color="secondary"
+            <AppButton
                 onClick={onCancel}
-                sx={buttonSx("secondary", "page")}
-            >
-                {t("aw_vault_duplicate_cancel")}
-            </FocusVisibleButton>
-            <FocusVisibleButton
-                color="secondary"
+                label={t("aw_vault_duplicate_cancel")}
+            />
+            <AppButton
                 onClick={onContinue}
-                sx={buttonSx("secondary", "page")}
-            >
-                {t("aw_vault_duplicate_continue")}
-            </FocusVisibleButton>
+                label={t("aw_vault_duplicate_continue")}
+            />
         </Stack>
     </Box>
 );
@@ -1006,11 +987,6 @@ const fieldSx = {
 };
 
 /** The cancel control sits at the far end of the action row. */
-const cancelButtonSx = (theme: Theme) => ({
-    ...buttonSx("secondary", "page")(theme),
-    ml: "auto",
-});
-
 const tagPillSx = (theme: Theme) => ({
     display: "inline-flex",
     alignItems: "center",
@@ -1034,4 +1010,3 @@ const tagPillSx = (theme: Theme) => ({
     },
     ...theme.applyStyles("dark", { borderColor: "#3a3a3a" }),
 });
-

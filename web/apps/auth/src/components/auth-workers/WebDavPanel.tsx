@@ -28,7 +28,7 @@ import {
     needsPassword,
     scopedFormat,
 } from "./export-formats";
-import { Card, DisabledNote, SectionHeader } from "./ui";
+import { Card, SectionHeader } from "./ui";
 import type { ExportDraft } from "./useExportAction";
 
 /**
@@ -167,10 +167,7 @@ export const WebDavPanel: React.FC<{
     return (
         <Card>
             <Stack sx={{ gap: 1.5 }}>
-                <SectionHeader
-                    title={t("aw_webdav_title")}
-                    hint={t("aw_webdav_hint")}
-                />
+                <SectionHeader title={t("aw_webdav_title")} />
                 <Stack sx={{ gap: 1 }}>
                     <TextField
                         value={url}
@@ -219,9 +216,6 @@ export const WebDavPanel: React.FC<{
                     </Stack>
                 </Stack>
 
-                <DisabledNote reason={t("aw_webdav_cors_hint")} />
-                <DisabledNote reason={t("aw_webdav_cors_note")} />
-
                 <Stack sx={{ gap: 1 }}>
                     <Typography sx={{ fontSize: 13, fontWeight: 700 }}>
                         {t("aw_webdav_upload")}
@@ -233,9 +227,7 @@ export const WebDavPanel: React.FC<{
                             overflowWrap: "anywhere",
                         }}
                     >
-                        {lastFile
-                            ? lastFile.filename
-                            : t("aw_webdav_upload_needs_backup")}
+                        {lastFile ? lastFile.filename : null}
                     </Typography>
                     <Stack
                         direction="row"
@@ -243,7 +235,6 @@ export const WebDavPanel: React.FC<{
                     >
                         <ActionButton
                             label={t("aw_webdav_upload")}
-                            workingLabel={t("aw_webdav_uploading")}
                             status={uploadStatus}
                             onClick={upload}
                             blockedReason={
@@ -300,7 +291,6 @@ export const WebDavPanel: React.FC<{
                     >
                         <ActionButton
                             label={t("aw_webdav_download")}
-                            workingLabel={t("aw_webdav_downloading")}
                             status={downloadStatus}
                             onClick={fetchAndPreview}
                             blockedReason={

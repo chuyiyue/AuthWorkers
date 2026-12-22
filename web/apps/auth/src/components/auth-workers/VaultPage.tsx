@@ -108,7 +108,7 @@ const VaultPage: React.FC = () => {
             return;
         }
         if (panel === "trash") setSection("trash");
-        else if (router.query.panel !== undefined) setSection("codes");
+        else setSection("codes");
     }, [router.isReady, router.query.panel, router]);
     const [query, setQuery] = useState("");
     const [sourceFilter, setSourceFilter] = useState("all");
@@ -441,18 +441,11 @@ const VaultPage: React.FC = () => {
     return (
         <PageShell
             title={sectionTitle ?? t("aw_vault_codes_tab")}
-            subtitle={
-                section == "codes"
-                    ? entries.length
-                        ? t("aw_vault_codes_count", { count: entries.length })
-                        : t("aw_vault_codes_subtitle_empty")
-                    : section == "trash"
-                      ? t("aw_settings_trash_body")
-                      : undefined
-            }
             backTo={section == "codes" ? undefined : "/vault"}
             actions={
-                form.mode == "closed" && section == "codes"
+                form.mode == "closed" &&
+                section == "codes" &&
+                entries.length > 0
                     ? addAction
                     : undefined
             }
@@ -488,7 +481,9 @@ const VaultPage: React.FC = () => {
                     {...(form.mode == "edit" ? { entry: form.entry } : {})}
                     entries={entries}
                     submission={submission}
-                    onSubmit={(input, targets) => void submitEntry(input, targets)}
+                    onSubmit={(input, targets) =>
+                        void submitEntry(input, targets)
+                    }
                     onCancel={() => {
                         setForm({ mode: "closed" });
                         setSubmission({ status: "idle" });
@@ -510,6 +505,8 @@ const VaultPage: React.FC = () => {
             ) : (
                 <>
                     <VaultToolbar
+                        query={query}
+                        onQuery={setQuery}
                         sources={sourceOptions}
                         source={sourceFilter}
                         onSourceChange={setSourceFilter}
@@ -523,6 +520,16 @@ const VaultPage: React.FC = () => {
                         <EmptyState
                             icon={Search01Icon}
                             title={t("aw_vault_no_results")}
+                            action={
+                                <AppButton
+                                    label={t("clear_search")}
+                                    onClick={() => {
+                                        setQuery("");
+                                        setSourceFilter("all");
+                                        setSelectedTag(undefined);
+                                    }}
+                                />
+                            }
                         />
                     ) : (
                         <Box
@@ -558,7 +565,9 @@ const VaultPage: React.FC = () => {
                                         setForm({ mode: "edit", entry: value });
                                     }}
                                     onDelete={setPendingDelete}
-                                    onTogglePin={(value) => void togglePin(value)}
+                                    onTogglePin={(value) =>
+                                        void togglePin(value)
+                                    }
                                     onAdvanceCounter={advanceCounter}
                                 />
                             ))}
@@ -566,15 +575,6 @@ const VaultPage: React.FC = () => {
                     )}
                 </>
             )}
-            <SearchDock
-                value={query}
-                onChange={setQuery}
-                hidden={
-                    view != "list" ||
-                    form.mode != "closed" ||
-                    entries.length == 0
-                }
-            />
             {pendingDelete && (
                 <DeleteConfirm
                     entry={pendingDelete}
@@ -629,6 +629,8 @@ const conflictMessage = (e: unknown, t: typeof import("i18next").t) => {
 };
 
 interface VaultFiltersProps {
+    query: string;
+    onQuery: (value: string) => void;
     sources: { id: string; label: string }[];
     source: string;
     onSourceChange: (id: string) => void;
@@ -660,6 +662,8 @@ const layoutOptions = [
  * neither the source menu nor the tags is squeezed out at 390 px.
  */
 const VaultToolbar: React.FC<VaultFiltersProps> = ({
+    query,
+    onQuery,
     sources,
     source,
     onSourceChange,
@@ -669,19 +673,26 @@ const VaultToolbar: React.FC<VaultFiltersProps> = ({
     layout,
     onLayoutChange,
 }) => (
-    <Stack
-        direction={{ xs: "column", md: "row" }}
-        sx={{
-            gap: 1,
-            flexWrap: "wrap",
-            alignItems: { xs: "stretch", md: "center" },
-        }}
-    >
-        <SourceFilter
-            value={source}
-            onChange={onSourceChange}
-            sources={sources}
-        />
+    <Stack sx={{ gap: 1 }}>
+        <Stack direction="row" sx={{ gap: 0.75, alignItems: "center" }}>
+            <SearchField value={query} onChange={onQuery} />
+            <SourceFilter
+                value={source}
+                onChange={onSourceChange}
+                sources={sources}
+            />
+            <SegmentedControl
+                label={t("aw_vault_layout_label")}
+                iconsOnly
+                value={layout}
+                options={layoutOptions.map((option) => ({
+                    value: option.value,
+                    label: t(option.label),
+                    icon: option.icon,
+                }))}
+                onChange={onLayoutChange}
+            />
+        </Stack>
         {tags.length > 0 && (
             <Stack
                 direction="row"
@@ -704,21 +715,6 @@ const VaultToolbar: React.FC<VaultFiltersProps> = ({
                 ))}
             </Stack>
         )}
-        <SegmentedControl
-            label={t("aw_vault_layout_label")}
-            iconsOnly
-            value={layout}
-            options={layoutOptions.map((option) => ({
-                value: option.value,
-                label: t(option.label),
-                icon: option.icon,
-            }))}
-            onChange={onLayoutChange}
-            sx={{
-                alignSelf: { xs: "flex-start", md: "auto" },
-                ml: { md: "auto" },
-            }}
-        />
     </Stack>
 );
 
@@ -734,7 +730,6 @@ const TrashList: React.FC<{
                 <EmptyState
                     icon={Delete02Icon}
                     title={t("aw_vault_trash_empty")}
-                    body={t("aw_settings_trash_body")}
                 />
             </Card>
         );
@@ -753,9 +748,7 @@ const TrashList: React.FC<{
                                 label={t("aw_vault_restore")}
                                 size="row"
                                 onClick={() =>
-                                    void Promise.resolve(
-                                        restoreEntry(entry.id),
-                                    )
+                                    void Promise.resolve(restoreEntry(entry.id))
                                         .then(onChange)
                                         .catch(onError)
                                 }
@@ -784,69 +777,33 @@ const TrashList: React.FC<{
     );
 };
 
-/**
- * Search stays docked on mobile: the list is long and the field would otherwise
- * scroll away. On desktop it is inline above the grid.
- */
-const SearchDock: React.FC<{
+const SearchField: React.FC<{
     value: string;
     onChange: (value: string) => void;
-    hidden: boolean;
-}> = ({ value, onChange, hidden }) => (
+}> = ({ value, onChange }) => (
     <Stack
         direction="row"
-        sx={(theme) => ({
-            display: hidden ? "none" : "flex",
-            position: "sticky",
-            bottom: { xs: 12, sm: 20 },
+        sx={{
+            flex: 1,
+            minWidth: 0,
+            height: 36,
+            px: 1,
+            gap: 0.5,
             alignItems: "center",
-            gap: 1,
-            mx: "auto",
-            mb: { xs: 2, sm: 3 },
-            mt: 2,
-            px: 1.5,
-            width: { xs: "calc(100% - 32px)", sm: 420 },
-            height: 44,
-            borderRadius: "12px",
-            backgroundColor: theme.vars.palette.background.paper,
             border: "1px solid",
             borderColor: "stroke.faint",
-            boxShadow: "0 8px 24px rgba(0, 0, 0, 0.12)",
-            zIndex: 10,
-            "&:focus-within": { borderColor: "stroke.muted" },
-            ...theme.applyStyles("dark", { backgroundColor: "#212121" }),
-        })}
+            borderRadius: "10px",
+        }}
     >
-        <Box sx={{ display: "flex", color: "text.faint" }}>
-            <HugeiconsIcon icon={Search01Icon} size={17} strokeWidth={1.8} />
-        </Box>
+        <HugeiconsIcon icon={Search01Icon} size={16} strokeWidth={1.8} />
         <InputBase
             value={value}
-            onChange={(e) => onChange(e.target.value)}
+            onChange={(event) => onChange(event.target.value)}
             placeholder={t("aw_vault_search_placeholder")}
             fullWidth
             inputProps={{ "aria-label": t("aw_vault_search_placeholder") }}
-            sx={{ fontSize: 14, fontWeight: 500 }}
+            sx={{ fontSize: 13, minWidth: 0 }}
         />
-        {value && (
-            <Box
-                component="button"
-                type="button"
-                onClick={() => onChange("")}
-                aria-label={t("clear_search")}
-                sx={{
-                    border: "none",
-                    background: "transparent",
-                    font: "inherit",
-                    fontSize: 12,
-                    fontWeight: 600,
-                    color: "text.muted",
-                    cursor: "pointer",
-                }}
-            >
-                {t("aw_vault_clear")}
-            </Box>
-        )}
     </Stack>
 );
 

@@ -16,12 +16,10 @@ import {
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
     Box,
-    ButtonBase,
     Divider,
     Menu,
     MenuItem,
     Stack,
-    Tooltip,
     Typography,
     type SxProps,
     type Theme,
@@ -37,6 +35,7 @@ import {
 import { DataSourceIcon, TagChip } from "./DataSourceIdentity";
 import { codeLayouts, rowMinHeight, type CodeLayout } from "./design";
 import { IssuerIcon } from "./IssuerIcon";
+import { AppButton } from "./ui";
 import { sourceIconSrc } from "./source-icons";
 
 /**
@@ -176,25 +175,20 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
     const isList = layout == "list";
 
     const copyControl = isList ? (
-        <CopyControl {...{ copyStatus, copyCode }} />
+        <CopyButton {...{ copyStatus, copyCode }} iconOnly />
     ) : (
         <CopyButton {...{ copyStatus, copyCode }} />
     );
 
     const nextCodeLine = isCounterBased ? (
         <Stack direction="row" sx={{ gap: 1, alignItems: "center" }}>
-            <ButtonBase
+            <AppButton
+                label={t("aw_vault_next_code")}
+                size="row"
+                startIcon={ArrowRightDoubleIcon}
                 onClick={() => void onAdvanceCounter(entry)}
-                disabled={isAdvancing}
-                sx={hotpButtonSx}
-            >
-                <HugeiconsIcon
-                    icon={ArrowRightDoubleIcon}
-                    size={14}
-                    strokeWidth={2}
-                />
-                {t("aw_vault_next_code")}
-            </ButtonBase>
+                busy={isAdvancing}
+            />
             {!isList && (
                 <Typography
                     sx={{
@@ -224,7 +218,7 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
                     fontVariantNumeric: "tabular-nums",
                 }}
             >
-                {prettyFormatCode(nextOTP)}
+                <span data-demo-mask>{prettyFormatCode(nextOTP)}</span>
             </Typography>
         </Stack>
     );
@@ -419,7 +413,9 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
                                     letterSpacing: "0.02em",
                                 }}
                             >
-                                {prettyFormatCode(otp)}
+                                <span data-demo-mask>
+                                    {prettyFormatCode(otp)}
+                                </span>
                             </Typography>
                             {nextCodeLine}
                         </Stack>
@@ -518,7 +514,7 @@ export const VaultCodeCard: React.FC<VaultCodeCardProps> = ({
                             letterSpacing: "0.02em",
                         }}
                     >
-                        {prettyFormatCode(otp)}
+                        <span data-demo-mask>{prettyFormatCode(otp)}</span>
                     </Typography>
                     {copyControl}
                 </Stack>
@@ -613,135 +609,34 @@ interface CopyButtonProps {
     copyCode: () => Promise<void>;
 }
 
-/**
- * The copy control doubles as the result. Keeping both in the same place means
- * the feedback appears where the pointer already is, and the card does not need
- * a snackbar that covers the next card down.
- */
-const CopyButton: React.FC<CopyButtonProps> = ({ copyStatus, copyCode }) => (
-    <Box
-        component="button"
-        type="button"
-        onClick={() => void copyCode()}
-        aria-label={t("aw_vault_copy")}
-        sx={(theme) => ({
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 0.5,
-            ml: "auto",
-            mb: "3px",
-            px: 1,
-            height: 28,
-            borderRadius: "8px",
-            border: "1px solid",
-            borderColor: "transparent",
-            fontSize: 12,
-            fontWeight: 700,
-            fontFamily: "inherit",
-            cursor: "pointer",
-            color:
-                copyStatus == "failed"
-                    ? "critical.main"
-                    : copyStatus == "copied"
-                      ? progressColor
-                      : "text.muted",
-            backgroundColor: "transparent",
-            transition: "background-color 120ms ease-in-out, color 120ms",
-            "&:hover": { backgroundColor: islandControlLight },
-            "&:focus-visible": {
-                outline: "2px solid",
-                outlineColor: progressColor,
-                outlineOffset: 1,
-            },
-            ...theme.applyStyles("dark", {
-                "&:hover": { backgroundColor: islandControlDark },
-            }),
-        })}
-    >
-        {copyStatus ? (
-            <>
-                <HugeiconsIcon
-                    icon={copyStatus == "failed" ? AlertCircleIcon : Tick02Icon}
-                    size={15}
-                    strokeWidth={2.4}
-                />
-                {copyStatus == "failed"
-                    ? t("auth_copy_code_failed")
-                    : t("copied")}
-            </>
-        ) : (
-            <>
-                <HugeiconsIcon icon={Copy01Icon} size={15} strokeWidth={1.9} />
-                {t("aw_vault_copy")}
-            </>
-        )}
-    </Box>
-);
-
-/**
- * The copy affordance of a compact row: the icon alone, with the label in the
- * tooltip and the result in the icon's place, so a row keeps the code and both
- * controls on one line at 390 px.
- */
-const CopyControl: React.FC<CopyButtonProps> = ({ copyStatus, copyCode }) => (
-    <Tooltip
+const CopyButton: React.FC<CopyButtonProps & { iconOnly?: boolean }> = ({
+    copyStatus,
+    copyCode,
+    iconOnly,
+}) => (
+    <AppButton
+        label={t("aw_vault_copy")}
         title={
-            copyStatus == "failed"
+            copyStatus === "failed"
                 ? t("auth_copy_code_failed")
-                : copyStatus == "copied"
+                : copyStatus === "copied"
                   ? t("copied")
                   : t("aw_vault_copy")
         }
-    >
-        <Box
-            component="button"
-            type="button"
-            onClick={() => void copyCode()}
-            aria-label={t("aw_vault_copy")}
-            sx={(theme) => ({
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                width: 30,
-                height: 30,
-                flexShrink: 0,
-                p: 0,
-                borderRadius: "8px",
-                border: "none",
-                font: "inherit",
-                cursor: "pointer",
-                color:
-                    copyStatus == "failed"
-                        ? "critical.main"
-                        : copyStatus == "copied"
-                          ? progressColor
-                          : "text.muted",
-                backgroundColor: "transparent",
-                transition: "background-color 120ms ease-in-out, color 120ms",
-                "&:hover": { backgroundColor: islandControlLight },
-                "&:focus-visible": {
-                    outline: "2px solid",
-                    outlineColor: progressColor,
-                    outlineOffset: 1,
-                },
-                ...theme.applyStyles("dark", {
-                    "&:hover": { backgroundColor: islandControlDark },
-                }),
-            })}
-        >
-            <HugeiconsIcon
-                icon={
-                    copyStatus == "failed"
-                        ? AlertCircleIcon
-                        : copyStatus == "copied"
-                          ? Tick02Icon
-                          : Copy01Icon
-                }
-                size={17}
-                strokeWidth={1.9}
-            />
-        </Box>
-    </Tooltip>
+        aria-label={t("aw_vault_copy")}
+        startIcon={
+            copyStatus === "failed"
+                ? AlertCircleIcon
+                : copyStatus === "copied"
+                  ? Tick02Icon
+                  : Copy01Icon
+        }
+        tone={copyStatus === "failed" ? "danger" : "secondary"}
+        onClick={() => void copyCode()}
+        size="row"
+        iconOnly={iconOnly}
+        sx={{ ml: "auto" }}
+    />
 );
 
 interface FocusableIconButtonProps {
@@ -757,43 +652,16 @@ const FocusableIconButton: React.FC<FocusableIconButtonProps> = ({
     onClick,
     children,
 }) => (
-    <Tooltip title={label}>
-        <Box
-            component="button"
-            type="button"
-            aria-label={label}
-            aria-haspopup="menu"
-            aria-expanded={open}
-            onClick={onClick}
-            sx={(theme) => ({
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                width: 28,
-                height: 28,
-                flexShrink: 0,
-                ml: "auto",
-                p: 0,
-                borderRadius: "8px",
-                border: "none",
-                font: "inherit",
-                cursor: "pointer",
-                color: "text.muted",
-                backgroundColor: "transparent",
-                "&:hover": { backgroundColor: islandControlLight },
-                "&:focus-visible": {
-                    outline: "2px solid",
-                    outlineColor: progressColor,
-                    outlineOffset: 1,
-                },
-                ...theme.applyStyles("dark", {
-                    "&:hover": { backgroundColor: islandControlDark },
-                }),
-            })}
-        >
-            {children}
-        </Box>
-    </Tooltip>
+    <AppButton
+        label={label}
+        iconOnly
+        size="row"
+        leading={children}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={onClick}
+        sx={{ ml: "auto" }}
+    />
 );
 
 const ValidityBar: React.FC<{ entry: VaultEntry; timeOffset: number }> = ({
@@ -893,30 +761,6 @@ const cardSurfaceSx =
         transition: "box-shadow 150ms ease-in-out",
         ...theme.applyStyles("dark", { backgroundColor: islandControlDark }),
     });
-
-const hotpButtonSx = (theme: Theme) => ({
-    display: "inline-flex",
-    alignItems: "center",
-    gap: 0.5,
-    height: 26,
-    px: 1,
-    borderRadius: "7px",
-    fontSize: 12,
-    fontWeight: 700,
-    color: progressColor,
-    backgroundColor: "rgba(114, 46, 209, 0.09)",
-    "&:hover": { backgroundColor: "rgba(114, 46, 209, 0.16)" },
-    "&.Mui-disabled": { opacity: 0.5 },
-    "&.Mui-focusVisible": {
-        outline: "2px solid",
-        outlineColor: progressColor,
-        outlineOffset: 1,
-    },
-    ...theme.applyStyles("dark", {
-        backgroundColor: "rgba(199, 108, 255, 0.16)",
-        "&:hover": { backgroundColor: "rgba(199, 108, 255, 0.24)" },
-    }),
-});
 
 const menuPaperSx = (theme: Theme) => ({
     mt: 0.5,

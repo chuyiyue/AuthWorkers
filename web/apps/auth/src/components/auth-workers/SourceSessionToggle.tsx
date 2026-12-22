@@ -9,7 +9,6 @@ import log from "ente-base/log";
 import { t } from "i18next";
 import React, { useEffect, useState } from "react";
 import { fontSize } from "./design";
-import { InfoHint } from "./ui";
 
 /**
  * The Ente session's own sync switch, inside the source's card.
@@ -81,7 +80,6 @@ export const SourceSessionToggle: React.FC<{
                     },
                 }}
             />
-            <InfoHint text={t("aw_datasource_session_sync_hint")} />
             {failed && (
                 <Typography
                     role="alert"

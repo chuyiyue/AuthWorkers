@@ -9,11 +9,9 @@
 export const vaultEnUS = {
     aw_vault_sync_detach: "Move the old Ente copy to trash? Cancel keeps it",
     aw_vault_codes_tab: "Codes",
-    aw_vault_codes_subtitle_empty: "Nothing here yet: add a code, or link a source to read its codes",
-    aw_vault_codes_count: "{{count}} codes, newest first",
     aw_vault_trash: "Trash",
     aw_vault_restore: "Restore",
-    aw_vault_purge: "Delete permanently",
+    aw_vault_purge: "Delete",
     aw_vault_purge_confirm: "Permanently delete this code?",
     aw_vault_sync_now: "Sync",
     aw_vault_sync_running: "Syncing",
@@ -37,8 +35,6 @@ export const vaultEnUS = {
     aw_vault_pull_counts:
         "Pulled {{pulled}} · Shown {{shown}} · Trashed {{trash}} · Failed {{failed}}",
     aw_sync_history_title: "Sync history",
-    aw_sync_history_hint:
-        "Every run in this vault, newest first: what it pulled, added, updated and removed, and why a run failed",
     aw_sync_history_refresh: "Refresh",
     aw_sync_history_loading: "Loading sync history",
     aw_sync_history_load_error: "Couldn’t load sync history",
@@ -67,24 +63,17 @@ export const vaultEnUS = {
         "Codes are copied into the vault, so the backup and the export include them",
     aw_datasource_mode_display_status: "Show only, nothing copied to the vault",
     aw_datasource_mode_mirror_status: "Synced to the vault",
-    aw_datasource_mode_vault_note: "Always this deployment’s own store",
     aw_datasource_mode_saved: "Storing mode saved",
     aw_datasource_mode_failed: "Couldn’t change the storing mode",
     aw_datasource_mirror_now: "Sync to vault now",
     aw_datasource_mirror_saved: "Vault updated",
     aw_datasource_mirror_done:
         "{{total}} codes read, {{added}} added, {{updated}} updated, {{trashed}} moved to trash",
-    aw_datasource_empty: "No Ente source bound yet",
-    aw_datasource_session_sync_hint:
-        "Keeps this account’s Ente session synced here; the account and its codes stay on Ente",
-    aw_datasource_kv_unreachable: "Couldn’t read the vault status",
     aw_vault_shared_code: "one code in both",
     aw_vault_sources_label: "Shown from {{count}} data sources",
     aw_vault_trash_empty: "The trash is empty",
     aw_vault_back_to_list: "Back to codes",
     aw_vault_sync_section: "Sync to",
-    aw_vault_sync_section_hint:
-        "Tick every data source this code should be copied to. A copy is not synced again, so ticked sources never chain",
     aw_vault_sync_no_targets:
         "No other data source to sync to yet, bind one under data sources",
     aw_vault_sync_origin_note:
@@ -102,11 +91,9 @@ export const vaultEnUS = {
         "Only one source is bound, so there is nothing to filter yet",
 
     // Toolbar and list
-    aw_vault_add_action: "Add code",
     aw_vault_add_short: "Add",
     aw_vault_loading: "Opening the vault",
     aw_vault_search_placeholder: "Search issuer, account or tag",
-    aw_vault_clear: "Clear",
     aw_vault_tag_all: "All tags",
     aw_vault_no_results: "Nothing matches this search",
     aw_vault_copy: "Copy",
@@ -125,9 +112,7 @@ export const vaultEnUS = {
 
     // Form
     aw_vault_add_title: "Add code",
-    aw_vault_add_subtitle: "Stored encrypted in this deployment’s vault",
     aw_vault_edit_title: "Edit code",
-    aw_vault_edit_subtitle: "Changes are saved to the same entry",
     aw_vault_issuer: "Issuer",
     aw_vault_issuer_placeholder: "Example Bank",
     aw_vault_account: "Account",
@@ -153,7 +138,6 @@ export const vaultEnUS = {
     aw_vault_tag_remove: "Remove tag {{tag}}",
     aw_vault_note: "Note",
     aw_vault_pinned: "Pin to top of the list",
-    aw_vault_submitting: "Saving",
     aw_vault_add_submit: "Add",
     aw_vault_edit_submit: "Save",
     aw_vault_add_success: "Added",
@@ -197,30 +181,16 @@ export const vaultEnUS = {
 
     // Empty state
     aw_vault_empty_title: "No codes yet",
-    aw_vault_empty_body:
-        "Add the first one with its secret key or an otpauth:// link",
-    aw_vault_empty_footnote:
-        "Codes are encrypted before they leave this browser and stored in this deployment’s vault",
-
-    // First-run initialization and the one-time migration
     aw_vault_prepare_failed_title: "Couldn’t open the vault",
-    aw_vault_prepare_failed_body:
-        "This deployment’s vault could not be opened, try again or rebuild it",
     aw_retry: "Try again",
     aw_vault_migrate_title: "Unlock this vault once",
-    aw_vault_migrate_body:
-        "This vault was created with a vault password, which is asked for one last time to move it to your account. Your codes are not re-encrypted and nothing is lost",
-    aw_vault_migrate_hint:
-        "After this, signing in opens the vault; the vault password is never asked for again. A wrong password changes nothing and can be retried",
     aw_vault_migrate_label: "Current vault password",
-    aw_vault_migrate_submit: "Move to my account",
+    aw_vault_migrate_submit: "Move",
     aw_vault_migrate_submitting: "Moving",
     aw_vault_migrate_invalid: "That is not this vault's password",
     aw_vault_migrate_conflict:
         "The vault changed elsewhere, reload and try again",
     aw_vault_unreadable_title: "This vault cannot be opened",
-    aw_vault_unreadable_body:
-        "The key kept for this vault cannot be read with the server’s current secret, rebuild the vault to bind again",
     aw_vault_key_unreadable:
         "The vault key cannot be read with the server's current secret",
 
@@ -231,13 +201,7 @@ export const vaultEnUS = {
         "Your codes, encrypted and stored in this deployment",
     aw_welcome_vault_action: "Open",
     aw_entry_ente_advanced: "Advanced",
-    aw_datasource_subtitle: "Where the codes on the vault screen come from",
     aw_datasource_accounts_title: "Accounts",
-    aw_datasource_accounts_body: "One row per account: what it holds, its state, its actions",
-    aw_datasource_empty_body: "Link an Ente account to read its codes here, or keep adding codes to the vault",
-    aw_datasource_add_action: "Link",
-    aw_datasource_footnote:
-        "Codes are read from Ente and cannot be changed here. Unbinding never deletes anything on Ente",
     aw_datasource_kv_name: "Vault",
     aw_datasource_kv_kind: "This deployment, editable",
     aw_datasource_kv_hint:
@@ -275,31 +239,25 @@ export const vaultEnUS = {
     aw_sync_time_failed: "{{time}}",
     aw_datasource_kv_entries: "{{count}} codes",
     aw_vault_rebuild_title: "Vault recovery",
-    aw_vault_rebuild_body:
-        "Rebuild the vault to bind Ente again; this clears this deployment’s vault data, your Ente cloud data stays intact and can be pulled back after binding again",
-    aw_vault_rebuild_action: "Rebuild vault",
+    aw_vault_rebuild_action: "Rebuild",
     aw_vault_rebuild_confirm_title: "Rebuild the vault?",
     aw_vault_rebuild_confirm_body:
         "This clears all codes and bindings in this deployment’s vault; your Ente cloud data is untouched and can be pulled back right after rebuilding",
-    aw_vault_rebuild_confirm_action: "Clear and rebuild",
+    aw_vault_rebuild_confirm_action: "Confirm",
     aw_vault_rebuild_failed: "Couldn’t rebuild the vault, try again",
     aw_binding_vault_unavailable:
         "The vault is not ready, recover it on the data sources page before binding",
     aw_binding_session_disabled:
         "Ente session sync is off for this source, turn it on before binding",
     aw_binding_failed: "Couldn’t save the Ente binding, try again",
-    aw_export_subtitle:
-        "Exports read the vault and the bound Ente source, and are not available yet",
 };
 
 export const vaultZhCN: typeof vaultEnUS = {
     aw_vault_sync_detach: "将旧 Ente 副本移入回收站？取消则保留",
     aw_vault_codes_tab: "验证码",
-    aw_vault_codes_subtitle_empty: "还没有验证码：添加一个，或绑定数据源读取它的验证码",
-    aw_vault_codes_count: "{{count}} 个验证码，新的在上",
     aw_vault_trash: "回收站",
     aw_vault_restore: "恢复",
-    aw_vault_purge: "彻底删除",
+    aw_vault_purge: "删除",
     aw_vault_purge_confirm: "彻底删除此验证码？",
     aw_vault_sync_now: "同步",
     aw_vault_sync_running: "正在同步",
@@ -326,24 +284,17 @@ export const vaultZhCN: typeof vaultEnUS = {
         "验证码复制进保险库，备份与导出会包含这些条目",
     aw_datasource_mode_display_status: "只展示，未复制进保险库",
     aw_datasource_mode_mirror_status: "已同步到保险库",
-    aw_datasource_mode_vault_note: "本部署自有，始终存放",
     aw_datasource_mode_saved: "存储方式已保存",
     aw_datasource_mode_failed: "存储方式修改失败",
     aw_datasource_mirror_now: "立刻同步给保险库",
     aw_datasource_mirror_saved: "保险库已更新",
     aw_datasource_mirror_done:
         "读取 {{total}} 条，新增 {{added}} 条，更新 {{updated}} 条，移到回收站 {{trashed}} 条",
-    aw_datasource_empty: "还没有绑定 Ente 数据源",
-    aw_datasource_session_sync_hint:
-        "让这个账号的 Ente 会话在本部署保持同步；账号与验证码仍留在 Ente",
-    aw_datasource_kv_unreachable: "无法读取保险库状态",
     aw_vault_shared_code: "两个来源同一码",
     aw_vault_sources_label: "来自 {{count}} 个数据源",
     aw_vault_trash_empty: "回收站是空的",
     aw_vault_back_to_list: "返回验证码",
     aw_vault_sync_section: "同步给",
-    aw_vault_sync_section_hint:
-        "勾选这条验证码要复制到的数据源。副本不会再同步，勾选的来源不会层层复制",
     aw_vault_sync_no_targets: "暂无可同步的其他数据源，可先在数据源页绑定",
     aw_vault_sync_origin_note: "这条验证码来自 Ente Auth，不会再同步回去",
     aw_vault_sync_copy_note: "这是同步产生的副本，不会再继续同步",
@@ -353,8 +304,6 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_vault_pull_counts:
         "拉取 {{pulled}} · 展示 {{shown}} · 回收站 {{trash}} · 失败 {{failed}}",
     aw_sync_history_title: "同步历史",
-    aw_sync_history_hint:
-        "这个保险库的每次同步，从新到旧：拉取、新增、更新、删除了多少条，失败的原因",
     aw_sync_history_refresh: "刷新",
     aw_sync_history_loading: "正在加载同步历史",
     aw_sync_history_load_error: "无法加载同步历史",
@@ -376,11 +325,9 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_source_ente_unbound: "尚未绑定，绑定后才会出现在这里",
     aw_source_filter_single_reason: "当前仅绑定一个数据源，暂无可筛选内容",
 
-    aw_vault_add_action: "添加验证码",
     aw_vault_add_short: "添加",
     aw_vault_loading: "正在打开保险库",
     aw_vault_search_placeholder: "搜索发行方、账号或标签",
-    aw_vault_clear: "清除",
     aw_vault_tag_all: "全部标签",
     aw_vault_no_results: "没有匹配的条目",
     aw_vault_copy: "复制",
@@ -398,9 +345,7 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_vault_layout_unstored: "布局未保存，已回到上一布局",
 
     aw_vault_add_title: "添加验证码",
-    aw_vault_add_subtitle: "加密后存放在本部署的保险库中",
     aw_vault_edit_title: "编辑验证码",
-    aw_vault_edit_subtitle: "保存后覆盖同一条目",
     aw_vault_issuer: "发行方",
     aw_vault_issuer_placeholder: "示例银行",
     aw_vault_account: "账号",
@@ -425,7 +370,6 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_vault_tag_remove: "移除标签 {{tag}}",
     aw_vault_note: "备注",
     aw_vault_pinned: "置顶显示",
-    aw_vault_submitting: "正在保存",
     aw_vault_add_submit: "添加",
     aw_vault_edit_submit: "保存",
     aw_vault_add_success: "已添加",
@@ -463,27 +407,15 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_vault_delete_success: "已删除",
 
     aw_vault_empty_title: "还没有验证码",
-    aw_vault_empty_body: "用密钥或 otpauth:// 链接添加第一个",
-    aw_vault_empty_footnote:
-        "验证码在离开浏览器前已加密，存放在本部署的保险库中",
-
-    // First-run initialization and the one-time migration
     aw_vault_prepare_failed_title: "打不开保险库",
-    aw_vault_prepare_failed_body: "无法打开本部署的保险库，请重试或重建保险库",
     aw_retry: "重试",
     aw_vault_migrate_title: "最后解锁一次",
-    aw_vault_migrate_body:
-        "这个保险库当初设了保险库密码，需要再输入一次把它搬到账号下。验证码不会重新加密，也不会丢",
-    aw_vault_migrate_hint:
-        "完成后登录即打开保险库，保险库密码以后不再询问。输错不会改动任何东西，可以重试",
     aw_vault_migrate_label: "当前保险库密码",
-    aw_vault_migrate_submit: "搬到我的账号",
+    aw_vault_migrate_submit: "迁移",
     aw_vault_migrate_submitting: "正在迁移",
     aw_vault_migrate_invalid: "这不是这个保险库的密码",
     aw_vault_migrate_conflict: "保险库已在别处变化，刷新后重试",
     aw_vault_unreadable_title: "这个保险库打不开",
-    aw_vault_unreadable_body:
-        "服务端当前密钥读不出这个保险库保存的密钥，可重建保险库后重新绑定",
     aw_vault_key_unreadable: "服务端当前密钥读不出保险库密钥",
 
     aw_welcome_title: "设置",
@@ -491,13 +423,7 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_welcome_vault_body: "验证码加密后存放在本部署",
     aw_welcome_vault_action: "打开",
     aw_entry_ente_advanced: "高级",
-    aw_datasource_subtitle: "保险库页面上的验证码来自这里",
     aw_datasource_accounts_title: "账户",
-    aw_datasource_accounts_body: "每个账户一行：存了什么、状态、操作",
-    aw_datasource_empty_body: "绑定 Ente 账户后可直接在这里读取它的验证码，也可以继续往保险库里添加",
-    aw_datasource_add_action: "绑定",
-    aw_datasource_footnote:
-        "验证码从 Ente 读取，这里不能修改。解绑不会删除 Ente 上的任何内容",
     aw_datasource_kv_name: "保险库",
     aw_datasource_kv_kind: "本部署自有，可编辑",
     aw_datasource_kv_hint:
@@ -533,28 +459,23 @@ export const vaultZhCN: typeof vaultEnUS = {
     aw_sync_time_failed: "{{time}}",
     aw_datasource_kv_entries: "{{count}} 条验证码",
     aw_vault_rebuild_title: "保险库需要恢复",
-    aw_vault_rebuild_body:
-        "可以重建保险库后重新绑定 Ente；重建会清空本部署的保险库数据，Ente 云端数据完好，重新绑定即可拉回",
-    aw_vault_rebuild_action: "重建保险库",
+    aw_vault_rebuild_action: "重建",
     aw_vault_rebuild_confirm_title: "确认重建保险库？",
     aw_vault_rebuild_confirm_body:
         "将清空本部署保险库中的全部验证码与绑定；Ente 云端数据不受影响，重建后可直接重新绑定拉回",
-    aw_vault_rebuild_confirm_action: "清空并重建",
+    aw_vault_rebuild_confirm_action: "确认",
     aw_vault_rebuild_failed: "重建保险库失败，请重试",
     aw_binding_vault_unavailable: "保险库尚未就绪，请先在数据源页恢复后再绑定",
     aw_binding_session_disabled: "该数据源已关闭 Ente 会话同步，请先开启再绑定",
     aw_binding_failed: "绑定保存失败，请重试",
-    aw_export_subtitle: "导出会读取保险库与已绑定的 Ente 数据源，暂未开放",
 };
 
 export const vaultZhTW: typeof vaultEnUS = {
     aw_vault_sync_detach: "將舊 Ente 副本移到回收筒？取消則保留",
     aw_vault_codes_tab: "驗證碼",
-    aw_vault_codes_subtitle_empty: "還沒有驗證碼：加入一個，或綁定資料來源讀取它的驗證碼",
-    aw_vault_codes_count: "{{count}} 個驗證碼，新的在上",
     aw_vault_trash: "回收筒",
     aw_vault_restore: "還原",
-    aw_vault_purge: "永久刪除",
+    aw_vault_purge: "刪除",
     aw_vault_purge_confirm: "永久刪除此驗證碼？",
     aw_vault_sync_now: "同步",
     aw_vault_sync_running: "正在同步",
@@ -581,24 +502,17 @@ export const vaultZhTW: typeof vaultEnUS = {
         "驗證碼複製進保險庫，備份與匯出會包含這些項目",
     aw_datasource_mode_display_status: "只顯示，未複製進保險庫",
     aw_datasource_mode_mirror_status: "已同步到保險庫",
-    aw_datasource_mode_vault_note: "本部署自有，始終存放",
     aw_datasource_mode_saved: "儲存方式已儲存",
     aw_datasource_mode_failed: "儲存方式修改失敗",
     aw_datasource_mirror_now: "立刻同步給保險庫",
     aw_datasource_mirror_saved: "保險庫已更新",
     aw_datasource_mirror_done:
         "讀取 {{total}} 組，新增 {{added}} 組，更新 {{updated}} 組，移到回收筒 {{trashed}} 組",
-    aw_datasource_empty: "還沒有綁定 Ente 資料來源",
-    aw_datasource_session_sync_hint:
-        "讓這個帳號的 Ente 工作階段在本部署保持同步；帳號與驗證碼仍留在 Ente",
-    aw_datasource_kv_unreachable: "無法讀取保險庫狀態",
     aw_vault_shared_code: "兩個來源同一組碼",
     aw_vault_sources_label: "來自 {{count}} 個資料來源",
     aw_vault_trash_empty: "回收筒是空的",
     aw_vault_back_to_list: "返回驗證碼",
     aw_vault_sync_section: "同步給",
-    aw_vault_sync_section_hint:
-        "勾選這組驗證碼要複製到的資料來源。副本不會再同步，勾選的來源不會層層複製",
     aw_vault_sync_no_targets: "暫無可同步的其他資料來源，可先在資料來源頁綁定",
     aw_vault_sync_origin_note: "這組驗證碼來自 Ente Auth，不會再同步回去",
     aw_vault_sync_copy_note: "這是同步產生的副本，不會再繼續同步",
@@ -608,8 +522,6 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_vault_pull_counts:
         "拉取 {{pulled}} · 顯示 {{shown}} · 回收桶 {{trash}} · 失敗 {{failed}}",
     aw_sync_history_title: "同步歷史",
-    aw_sync_history_hint:
-        "這個保險庫的每次同步，從新到舊：拉取、新增、更新、刪除了多少筆，失敗的原因",
     aw_sync_history_refresh: "重新整理",
     aw_sync_history_loading: "正在載入同步歷史",
     aw_sync_history_load_error: "無法載入同步歷史",
@@ -631,11 +543,9 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_source_ente_unbound: "尚未綁定，綁定後才會出現在這裡",
     aw_source_filter_single_reason: "目前僅綁定一個資料來源，暫無可篩選內容",
 
-    aw_vault_add_action: "新增驗證碼",
     aw_vault_add_short: "新增",
     aw_vault_loading: "正在開啟保險庫",
     aw_vault_search_placeholder: "搜尋發行方、帳號或標籤",
-    aw_vault_clear: "清除",
     aw_vault_tag_all: "全部標籤",
     aw_vault_no_results: "沒有符合的項目",
     aw_vault_copy: "複製",
@@ -653,9 +563,7 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_vault_layout_unstored: "版面未儲存，已回到上一版面",
 
     aw_vault_add_title: "新增驗證碼",
-    aw_vault_add_subtitle: "加密後存放於本部署的保險庫",
     aw_vault_edit_title: "編輯驗證碼",
-    aw_vault_edit_subtitle: "儲存後覆蓋同一項目",
     aw_vault_issuer: "發行方",
     aw_vault_issuer_placeholder: "範例銀行",
     aw_vault_account: "帳號",
@@ -680,7 +588,6 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_vault_tag_remove: "移除標籤 {{tag}}",
     aw_vault_note: "備註",
     aw_vault_pinned: "置頂顯示",
-    aw_vault_submitting: "正在儲存",
     aw_vault_add_submit: "新增",
     aw_vault_edit_submit: "儲存",
     aw_vault_add_success: "已新增",
@@ -718,26 +625,15 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_vault_delete_success: "已刪除",
 
     aw_vault_empty_title: "還沒有驗證碼",
-    aw_vault_empty_body: "用金鑰或 otpauth:// 連結新增第一組",
-    aw_vault_empty_footnote: "驗證碼在離開瀏覽器前已加密，存放於本部署的保險庫",
-
-    // First-run initialization and the one-time migration
     aw_vault_prepare_failed_title: "打不開保險庫",
-    aw_vault_prepare_failed_body: "無法開啟本部署的保險庫，請重試或重建保險庫",
     aw_retry: "重試",
     aw_vault_migrate_title: "最後解鎖一次",
-    aw_vault_migrate_body:
-        "這個保險庫當初設了保險庫密碼，需要再輸入一次把它搬到帳號下。驗證碼不會重新加密，也不會遺失",
-    aw_vault_migrate_hint:
-        "完成後登入即打開保險庫，保險庫密碼之後不再詢問。輸入錯誤不會改動任何東西，可以重試",
     aw_vault_migrate_label: "目前保險庫密碼",
-    aw_vault_migrate_submit: "搬到我的帳號",
+    aw_vault_migrate_submit: "搬移",
     aw_vault_migrate_submitting: "正在搬移",
     aw_vault_migrate_invalid: "這不是這個保險庫的密碼",
     aw_vault_migrate_conflict: "保險庫已在別處變動，重新整理後重試",
     aw_vault_unreadable_title: "這個保險庫打不開",
-    aw_vault_unreadable_body:
-        "伺服器目前金鑰讀不出這個保險庫保存的金鑰，可重建保險庫後重新連結",
     aw_vault_key_unreadable: "伺服器目前金鑰讀不出保險庫金鑰",
 
     aw_welcome_title: "設定",
@@ -745,13 +641,7 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_welcome_vault_body: "驗證碼加密後存放於本部署",
     aw_welcome_vault_action: "開啟",
     aw_entry_ente_advanced: "進階",
-    aw_datasource_subtitle: "保險庫頁面上的驗證碼來自這裡",
     aw_datasource_accounts_title: "帳戶",
-    aw_datasource_accounts_body: "每個帳戶一行：存了什麼、狀態、操作",
-    aw_datasource_empty_body: "綁定 Ente 帳戶後可直接在這裡讀取它的驗證碼，也可以繼續往保險庫裡加入",
-    aw_datasource_add_action: "綁定",
-    aw_datasource_footnote:
-        "驗證碼從 Ente 讀取，這裡不能修改。解綁不會刪除 Ente 上的任何內容",
     aw_datasource_kv_name: "保險庫",
     aw_datasource_kv_kind: "本部署自有，可編輯",
     aw_datasource_kv_hint:
@@ -787,18 +677,15 @@ export const vaultZhTW: typeof vaultEnUS = {
     aw_sync_time_failed: "{{time}}",
     aw_datasource_kv_entries: "{{count}} 組驗證碼",
     aw_vault_rebuild_title: "保險庫需要恢復",
-    aw_vault_rebuild_body:
-        "可重建保險庫後重新連結 Ente；重建會清空本部署的保險庫資料，Ente 雲端資料完好，重新連結即可拉回",
-    aw_vault_rebuild_action: "重建保險庫",
+    aw_vault_rebuild_action: "重建",
     aw_vault_rebuild_confirm_title: "確認重建保險庫？",
     aw_vault_rebuild_confirm_body:
         "將清空本部署保險庫中的全部驗證碼與連結；Ente 雲端資料不受影響，重建後可直接重新連結拉回",
-    aw_vault_rebuild_confirm_action: "清空並重建",
+    aw_vault_rebuild_confirm_action: "確認",
     aw_vault_rebuild_failed: "重建保險庫失敗，請重試",
     aw_binding_vault_unavailable:
         "保險庫尚未就緒，請先在資料來源頁恢復後再連結",
     aw_binding_session_disabled:
         "此資料來源已關閉 Ente 工作階段同步，請先開啟再連結",
     aw_binding_failed: "連結儲存失敗，請重試",
-    aw_export_subtitle: "匯出會讀取保險庫與已綁定的 Ente 資料來源，暫未開放",
 };

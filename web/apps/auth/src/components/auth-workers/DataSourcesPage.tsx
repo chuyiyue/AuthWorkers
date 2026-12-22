@@ -1,5 +1,8 @@
 import type { VaultStatus } from "@/services/auth-workers/vault/types";
-import { sourceModeOf, type SourceMode } from "@/services/auth-workers/vault/types";
+import {
+    sourceModeOf,
+    type SourceMode,
+} from "@/services/auth-workers/vault/types";
 import {
     ensureVaultReady,
     getEntries,
@@ -14,11 +17,11 @@ import {
 import { removeEnteSession } from "@/services/auth-workers/vault/vault-session";
 import {
     Add01Icon,
-    DatabaseIcon,
+    ArrowDown01Icon,
     PencilEdit02Icon,
     Refresh01Icon,
 } from "@hugeicons/core-free-icons";
-import { Box, Stack } from "@mui/material";
+import { Stack } from "@mui/material";
 import log from "ente-base/log";
 import { t } from "i18next";
 import { useRouter } from "next/router";
@@ -37,13 +40,9 @@ import {
 import { SyncHistorySection } from "./SyncHistoryList";
 import {
     AppButton,
-    buttonSx,
     Card,
     Chip,
     ChoiceMenu,
-    DownChevron,
-    EmptyState,
-    Footnote,
     ListRow,
     MotionKeyframes,
     Notice,
@@ -148,53 +147,35 @@ const DataSourcesPage: React.FC = () => {
                 : ready && vaultStatus
                   ? "synced"
                   : "failed",
-        count:
-            ready && vaultStatus ? getEntries("kv").length : undefined,
+        count: ready && vaultStatus ? getEntries("kv").length : undefined,
     };
 
     return (
         <PageShell
             title={t("aw_datasource_title")}
-            subtitle={t("aw_datasource_subtitle")}
             backTo={backTargetFor("/data-sources")}
         >
             <MotionKeyframes />
 
-            <SectionHeader
-                title={t("aw_datasource_accounts_title")}
-                description={t("aw_datasource_accounts_body")}
-                end={
-                    ready ? (
-                        <AppButton
-                            label={t("aw_datasource_add_title")}
-                            size="row"
-                            startIcon={Add01Icon}
-                            onClick={() => void router.push("/login-ente")}
-                        />
-                    ) : undefined
-                }
-            />
+            <SectionHeader title={t("aw_datasource_accounts_title")} />
 
             <Card variant="plain">
                 <ListRow
                     title={
                         vaultStatus?.displayName || t("aw_datasource_kv_name")
                     }
-                    description={
-                        phase === "loading"
-                            ? t("aw_vault_loading")
-                            : !ready || !vaultStatus?.initialized
-                              ? t("aw_datasource_kv_unreachable")
-                              : t("aw_datasource_mode_vault_note")
+                    leading={
+                        <DataSourceIcon
+                            source="kv"
+                            markSrc={sourceIconSrc(icons.kv)}
+                        />
                     }
-                    leading={<DataSourceIcon source="kv" markSrc={sourceIconSrc(icons.kv)} />}
                     end={
                         <Chip
                             tone={chipTone(vaultSummary.state)}
                             dot
                             pulse={vaultSummary.state == "syncing"}
                             label={syncChipLabel(vaultSummary)}
-                            title={t("aw_datasource_mode_vault_note")}
                         />
                     }
                     actions={
@@ -207,7 +188,7 @@ const DataSourcesPage: React.FC = () => {
                             />
                         ) : undefined
                     }
-                    last={!enteProviders.length && !ready}
+                    last={!ready}
                 >
                     {editingVault && ready && (
                         <DataSourceEdit
@@ -229,7 +210,7 @@ const DataSourcesPage: React.FC = () => {
                         />
                     )}
                 </ListRow>
-                {enteProviders.map((provider, index) => (
+                {enteProviders.map((provider) => (
                     <EnteRow
                         key={provider.id}
                         id={provider.id}
@@ -241,37 +222,25 @@ const DataSourcesPage: React.FC = () => {
                         // The bound account is the line under the name; the
                         // provider's own display name is the email the binding
                         // wrote, so it stays the account even after a rename.
-                        sub={
-                            provider.displayName ||
-                            settings.sourceLabels?.[provider.id]?.note ||
-                            t("aw_datasource_ente_account")
-                        }
+                        sub={provider.displayName ?? undefined}
                         markSrc={sourceIconSrc(icons[provider.id])}
                         iconId={icons[provider.id]}
                         mode={sourceModeOf(provider)}
                         lastSyncedAt={provider.lastSyncedAt}
-                        last={
-                            index == enteProviders.length - 1 &&
-                            !(ready && !enteProviders.length)
-                        }
+                        last={!ready}
                         onChange={refresh}
                         onNotice={setNotice}
                     />
                 ))}
-                {ready && !enteProviders.length && (
-                    <EmptyState
-                        icon={DatabaseIcon}
-                        title={t("aw_datasource_empty")}
-                        body={t("aw_datasource_empty_body")}
-                        action={
-                            <AppButton
-                                label={t("aw_datasource_add_action")}
-                                tone="primary"
-                                startIcon={Add01Icon}
-                                onClick={() => void router.push("/login-ente")}
-                            />
-                        }
-                    />
+                {ready && (
+                    <Stack direction="row" sx={{ px: 1.5, py: 1.25 }}>
+                        <AppButton
+                            size="row"
+                            label={t("aw_datasource_add_title")}
+                            startIcon={Add01Icon}
+                            onClick={() => void router.push("/login-ente")}
+                        />
+                    </Stack>
                 )}
             </Card>
 
@@ -293,8 +262,6 @@ const DataSourcesPage: React.FC = () => {
             )}
 
             <SyncHistorySection />
-
-            <Footnote>{t("aw_datasource_footnote")}</Footnote>
         </PageShell>
     );
 };
@@ -307,7 +274,7 @@ const chipTone = (state: SyncBubbleState) =>
 interface EnteRowProps {
     id: string;
     name: string;
-    sub: string;
+    sub?: string;
     markSrc?: string;
     iconId?: string;
     mode: SourceMode;
@@ -441,41 +408,6 @@ const EnteRow: React.FC<EnteRowProps> = ({
                         busy={busy}
                         onClick={() => void syncNow()}
                     />
-                    <ChoiceMenu
-                        label={modeLabel(mode)}
-                        disabled={busy}
-                        items={[
-                            {
-                                label: modeLabel("display"),
-                                description: t("aw_datasource_mode_display_body"),
-                                selected: mode == "display",
-                                onSelect: () => void changeMode("display"),
-                            },
-                            {
-                                label: modeLabel("mirror"),
-                                description: t("aw_datasource_mode_mirror_body"),
-                                selected: mode == "mirror",
-                                onSelect: () => void changeMode("mirror"),
-                            },
-                        ]}
-                    >
-                        {({ open }) => (
-                            <Box
-                                component="button"
-                                type="button"
-                                disabled={busy}
-                                onClick={(e) => open(e.currentTarget)}
-                                aria-haspopup="menu"
-                                aria-label={t("aw_datasource_mode_label", {
-                                    mode: modeLabel(mode),
-                                })}
-                                sx={[buttonSx("secondary", "row"), { gap: 0.5 }]}
-                            >
-                                <Box component="span">{modeLabel(mode)}</Box>
-                                <DownChevron />
-                            </Box>
-                        )}
-                    </ChoiceMenu>
                     <AppButton
                         label={t("aw_datasource_edit_title")}
                         size="row"
@@ -508,6 +440,39 @@ const EnteRow: React.FC<EnteRowProps> = ({
                             });
                         }}
                     />
+                    <ChoiceMenu
+                        label={modeLabel(mode)}
+                        disabled={busy}
+                        items={[
+                            {
+                                label: modeLabel("display"),
+                                description: t(
+                                    "aw_datasource_mode_display_body",
+                                ),
+                                selected: mode == "display",
+                                onSelect: () => void changeMode("display"),
+                            },
+                            {
+                                label: modeLabel("mirror"),
+                                description: t(
+                                    "aw_datasource_mode_mirror_body",
+                                ),
+                                selected: mode == "mirror",
+                                onSelect: () => void changeMode("mirror"),
+                            },
+                        ]}
+                    >
+                        {({ open }) => (
+                            <AppButton
+                                label={modeLabel(mode)}
+                                size="row"
+                                disabled={busy}
+                                onClick={(event) => open(event.currentTarget)}
+                                aria-haspopup="menu"
+                                endIcon={ArrowDown01Icon}
+                            />
+                        )}
+                    </ChoiceMenu>
                     <SourceSessionToggle id={id} onChange={onChange} />
                 </Stack>
             )}

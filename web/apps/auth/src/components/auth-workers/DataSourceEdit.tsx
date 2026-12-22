@@ -4,23 +4,12 @@ import {
     saveUiSettings,
     updateVaultMeta,
 } from "@/services/auth-workers/vault/ui-session";
-import {
-    Delete02Icon,
-    PencilEdit02Icon,
-    Tick02Icon,
-} from "@hugeicons/core-free-icons";
+import { Tick02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import {
-    Stack,
-    TextField,
-    Typography,
-    type Theme,
-} from "@mui/material";
-import { FocusVisibleButton } from "ente-base/components/mui/FocusVisibleButton";
+import { Stack, TextField, Typography } from "@mui/material";
 import log from "ente-base/log";
 import { t } from "i18next";
 import React, { useCallback, useState } from "react";
-import { DataSourceIcon } from "./DataSourceIdentity";
 import { SourceIconPicker } from "./SourceIconPicker";
 import { AppButton } from "./ui";
 
@@ -231,90 +220,6 @@ export async function writeSourceIcon(
 function iconPatch(source: string, iconId: string | undefined) {
     return iconId ? { [source]: iconId } : {};
 }
-
-/** Name plus the pen that opens `DataSourceEdit` for it. */
-export const DataSourceEditButton: React.FC<{ onClick: () => void }> = ({
-    onClick,
-}) => (
-    <FocusVisibleButton
-        color="secondary"
-        onClick={onClick}
-        aria-label={t("aw_datasource_edit_title")}
-        title={t("aw_datasource_edit_title")}
-        sx={iconButtonSx}
-    >
-        <HugeiconsIcon icon={PencilEdit02Icon} size={15} strokeWidth={1.9} />
-    </FocusVisibleButton>
-);
-
-/** Unbind, for a bound Ente source. An icon, so no label has to be shortened. */
-export const DataSourceUnbindButton: React.FC<{
-    onClick: () => void;
-    disabled?: boolean;
-}> = ({ onClick, disabled }) => (
-    <FocusVisibleButton
-        color="secondary"
-        onClick={onClick}
-        disabled={disabled}
-        aria-label={t("aw_vault_unbind")}
-        title={t("aw_vault_unbind")}
-        sx={iconButtonSx}
-    >
-        <HugeiconsIcon icon={Delete02Icon} size={15} strokeWidth={1.9} />
-    </FocusVisibleButton>
-);
-
-/**
- * Mark, name and status, the way both the list and the filter draw a source.
- * The title is the line that identifies the source and the sub-line is what sits
- * under it — the account for Ente, the count for the vault.
- */
-export const DataSourceHeader: React.FC<{
-    source: "kv" | "ente";
-    name: string;
-    kind: string;
-    active?: boolean;
-    markSrc?: string;
-    end?: React.ReactNode;
-}> = ({ source, name, kind, active = true, markSrc, end }) => (
-    <Stack direction="row" sx={{ gap: 1.5, alignItems: "center", minWidth: 0 }}>
-        <DataSourceIcon {...{ source, active, markSrc }} />
-        <Stack sx={{ flex: 1, minWidth: 0, gap: 0.25 }}>
-            <Typography noWrap sx={{ fontSize: 14.5, fontWeight: 700 }}>
-                {name}
-            </Typography>
-            <Typography noWrap sx={subLineSx}>
-                {kind}
-            </Typography>
-        </Stack>
-        {end}
-    </Stack>
-);
-
-const subLineSx = {
-    fontSize: 11.5,
-    fontWeight: 500,
-    color: "text.muted",
-    lineHeight: "16px",
-} as const;
-
-const iconButtonSx = (theme: Theme) => ({
-    minWidth: 0,
-    width: 30,
-    height: 30,
-    p: 0,
-    flexShrink: 0,
-    borderRadius: "8px",
-    color: "text.muted",
-    backgroundColor: "transparent",
-    "&:hover": { backgroundColor: "fill.faint" },
-    "&.Mui-focusVisible": {
-        outline: "2px solid",
-        outlineColor: "accent.main",
-        outlineOffset: 1,
-    },
-    ...theme.applyStyles("dark", { color: "text.faint" }),
-});
 
 const fieldSx = {
     "& .MuiFormHelperText-root": {
