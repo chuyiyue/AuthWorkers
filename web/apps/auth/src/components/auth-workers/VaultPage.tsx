@@ -522,7 +522,7 @@ const VaultPage: React.FC = () => {
                             title={t("aw_vault_no_results")}
                             action={
                                 <AppButton
-                                    label={t("clear_search")}
+                                    label={t("reset")}
                                     onClick={() => {
                                         setQuery("");
                                         setSourceFilter("all");
