@@ -1,128 +1,41 @@
 import type { Theme } from "@mui/material";
+import { authTheme } from "ente-base/components/utils/theme";
+import {
+    groundDark,
+    groundLight,
+    topBarSx,
+} from "../auth-layout-styles";
 
-/**
- * The numbers and colours every screen shares.
- *
- * Before this file each screen carried its own copy: three card radii, five
- * "secondary button" style objects, four list-row heights, and a different
- * background white per surface. That is what made the same visual element look
- * like a different one from page to page. The values live here once; the
- * components below read them and the screens only pass data and copy.
- *
- * Dark mode follows the existing theme rather than a second palette: the ground
- * and the surfaces stay off-black (#161616 / #1f1f1f), which is what the app
- * already used, so nothing flips to pure black.
- */
-
-/** Ground the whole app sits on. */
-export const groundLight = "#f4f4f4";
-export const groundDark = "#161616";
-
-/** Raised surfaces: header controls, cards, menus. */
-export const surfaceLight = "#ffffff";
-export const surfaceDark = "#1f1f1f";
-
-/** Recessed surfaces: chips, small buttons, inline controls. */
-export const controlLight = "#f4f4f4";
-export const controlDark = "#262626";
-
-/** Hover and press tints for the interactive surfaces. */
-export const hoverLight = "#ececec";
-export const hoverDark = "#2b2b2b";
-export const pressLight = "#e2e2e2";
-export const pressDark = "#333333";
-
-/**
- * Row heights. A list row is 52 px: a 30 px mark and one 20 px line of text
- * centred in it, so a list of single-line destinations reads as a compact
- * column instead of a stack of cards, while a two-line row still fits.
- */
-export const rowMinHeight = 52;
-
-/**
- * The leading mark of a row, as a square. One number for the box and one for
- * the tile radius, so the icon column of a list has one left edge and one size
- * on both a desk and a phone.
- */
-export const rowIconSize = 30;
-export const rowIconRadius = "9px";
-
-/** The gap between a row's mark and its text, and between its text and the edge. */
+export const rowMinHeight = 48;
+export const rowIconSize = 20;
 export const rowGap = 1.25;
 
-/**
- * The wider columns the code list may take on a desktop: `grid` spreads to
- * `pageGridWidth` so its auto-fill settles on three or four columns instead of
- * two, `large` stops at `pageWideWidth`. Everything else — settings, data
- * sources, the form, the trash — keeps `pageMaxWidth`.
- */
+export const pageMaxWidth = 760;
 export const pageWideWidth = 960;
 export const pageGridWidth = 1120;
 
-/** The one content width for every screen, so the text column never changes
- * size when the reader moves between pages. */
-export const pageMaxWidth = 760;
-
-/**
- * A screen's content column, from the whole phone up to `width`. The padding
- * lives here so the app bar below can line up with it exactly.
- */
 export const pageColumnSx = (width: number) => ({
     width: "100%",
-    maxWidth: { xs: "100%", sm: width },
+    maxWidth: width,
     mx: "auto",
-    px: { xs: 1.5, sm: 2 },
+    px: topBarSx.px,
 });
 
-/**
- * The app bar's column: the content's own edge, plus the same padding and the
- * desktop padding on the other side. A page that grows keeps its header, its
- * title and its cards on one left edge instead of the header ending short of
- * the list.
- */
-export const appBarColumnSx = (width: number) => ({
-    width: "100%",
-    maxWidth: { xs: "100%", sm: width + 32 },
-    mx: "auto",
-    pl: { xs: 1.5, sm: 2 },
-    pr: { xs: 1.5, sm: 2 },
-});
-
-/** One border for cards, rows and menus. */
-export const borderWidth = "1px";
-
-/** Radii: the page card, the inner card, the control. */
-export const radiusPage = "18px";
-export const radiusCard = "14px";
-export const radiusControl = "9px";
-export const radiusPill = "999px";
-
-/**
- * Type scale. Three sizes only: a page title, a row title, and the muted
- * subtitle/supporting line that sits under either. Sizes are in px because the
- * app has always used px and the screenshots are compared at fixed widths.
- */
 export const fontSize = {
-    pageTitle: 19,
-    sectionTitle: 14.5,
-    rowTitle: 14,
-    body: 13,
-    caption: 12,
-    micro: 11,
-} as const;
+    sectionTitle: authTheme.typography.body.fontSize,
+    rowTitle: authTheme.typography.body.fontSize,
+    body: authTheme.typography.small.fontSize,
+    caption: authTheme.typography.small.fontSize,
+    micro: authTheme.typography.mini.fontSize,
+};
 
-/** The card surface: every panel on every screen. */
-export const cardSx = (theme: Theme) => ({
-    borderRadius: radiusCard,
-    border: `${borderWidth} solid`,
-    borderColor: "stroke.faint",
-    backgroundColor: surfaceLight,
+export const cardSx = {
+    borderRadius: 1,
+    border: "1px solid",
+    borderColor: "divider",
+    backgroundColor: "background.paper",
     overflow: "hidden",
-    ...theme.applyStyles("dark", { backgroundColor: surfaceDark }),
-});
-
-/** A card's inner padding, for the parts that are not rows. */
-export const cardPadding = { xs: 1.5, sm: 2 } as const;
+};
 
 /**
  * The two ways the code list can be drawn, and what each one changes.
@@ -196,54 +109,7 @@ export const pageGroundSx = (theme: Theme) => ({
     ...theme.applyStyles("dark", { backgroundColor: groundDark }),
 });
 
-/** The pinned app bar at the top of every signed-in screen. Its column follows
- * the page's width, so a wider list keeps the brand on the same left edge. */
-export const appBarSx = (theme: Theme, width: number = pageMaxWidth) => ({
-    flexShrink: 0,
-    py: { xs: 1, sm: 1.25 },
-    gap: 1,
-    ...appBarColumnSx(width),
-    ...theme.applyStyles("dark", {}),
-});
-
-/**
- * The rounded square every toolbar control is, so a back arrow, a small button
- * and the overflow menu line up on the header's centre line.
- */
-export const toolButtonSx = (theme: Theme) => ({
-    minWidth: 0,
-    width: 34,
-    height: 34,
-    p: 0,
-    flexShrink: 0,
-    borderRadius: radiusControl,
-    color: "text.base",
-    backgroundColor: surfaceLight,
-    border: `${borderWidth} solid`,
-    borderColor: "stroke.faint",
-    "&:hover": { backgroundColor: hoverLight },
-    "&:active": { backgroundColor: pressLight },
-    "&.Mui-focusVisible": {
-        outline: "2px solid",
-        outlineColor: "accent.main",
-        outlineOffset: 1,
-    },
-    ...theme.applyStyles("dark", {
-        backgroundColor: surfaceDark,
-        "&:hover": { backgroundColor: hoverDark },
-        "&:active": { backgroundColor: pressDark },
-    }),
-});
-
-/** The surface MUI's popups wear, so a menu matches the cards it opens over. */
-export const popupPaperSx = (theme: Theme) => ({
-    mt: 0.5,
-    borderRadius: radiusCard,
-    border: `${borderWidth} solid`,
-    borderColor: "stroke.faint",
-    boxShadow: "0 12px 32px rgba(0, 0, 0, 0.12)",
-    backgroundImage: "none",
-    backgroundColor: surfaceLight,
-    maxWidth: "calc(100vw - 24px)",
-    ...theme.applyStyles("dark", { backgroundColor: surfaceDark }),
+export const appBarSx = (width: number) => ({
+    ...topBarSx,
+    ...pageColumnSx(width),
 });

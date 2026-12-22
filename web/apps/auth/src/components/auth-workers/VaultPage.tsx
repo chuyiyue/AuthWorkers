@@ -1,3 +1,4 @@
+import { islandSurfaceDark, islandSurfaceLight } from "../auth-layout-styles";
 import {
     allTags,
     entryMatchesQuery,
@@ -50,8 +51,6 @@ import {
     codeLayouts,
     fontSize,
     pageMaxWidth,
-    surfaceDark,
-    surfaceLight,
 } from "./design";
 import { groupEntriesForDisplay } from "./entry-grouping";
 import { IssuerIcon } from "./IssuerIcon";
@@ -771,23 +770,25 @@ const SearchField: React.FC<{
         sx={{
             flex: 1,
             minWidth: 0,
-            height: 36,
-            px: 1,
-            gap: 0.5,
+            height: 40,
+            px: 1.5,
+            gap: 1,
             alignItems: "center",
             border: "1px solid",
-            borderColor: "stroke.faint",
-            borderRadius: "10px",
+            borderColor: "transparent",
+            bgcolor: "background.paper",
+            "&:focus-within": { borderColor: "stroke.muted" },
+            borderRadius: "12px",
         }}
     >
-        <HugeiconsIcon icon={Search01Icon} size={16} strokeWidth={1.8} />
+        <HugeiconsIcon icon={Search01Icon} size={18} strokeWidth={1.8} />
         <InputBase
             value={value}
             onChange={(event) => onChange(event.target.value)}
             placeholder={t("aw_vault_search_placeholder")}
             fullWidth
             inputProps={{ "aria-label": t("aw_vault_search_placeholder") }}
-            sx={{ fontSize: 13, minWidth: 0 }}
+            sx={{ typography: "small", minWidth: 0 }}
         />
     </Stack>
 );
@@ -834,9 +835,9 @@ const DeleteConfirm: React.FC<DeleteConfirmProps> = ({
                 borderRadius: "16px",
                 border: "1px solid",
                 borderColor: "stroke.faint",
-                backgroundColor: surfaceLight,
+                backgroundColor: islandSurfaceLight,
                 boxShadow: "0 20px 48px rgba(0, 0, 0, 0.2)",
-                ...theme.applyStyles("dark", { backgroundColor: surfaceDark }),
+                ...theme.applyStyles("dark", { backgroundColor: islandSurfaceDark }),
             })}
         >
             <Stack sx={{ gap: 0.5 }}>

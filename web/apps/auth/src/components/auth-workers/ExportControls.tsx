@@ -33,7 +33,7 @@ import {
     passwordScore,
     strengthLabels,
 } from "./password-strength";
-import { AppButton, DisabledNote } from "./ui";
+import { AppButton, DisabledNote, ListIcon } from "./ui";
 
 /**
  * The pieces the export, backup and restore panels share.
@@ -112,7 +112,7 @@ export const ActionStatusLine: React.FC<{ status: ActionStatus }> = ({
                 component="p"
                 sx={{
                     m: 0,
-                    fontSize: 12,
+                    typography: "mini",
                     fontWeight: 500,
                     lineHeight: "18px",
                     color: palette,
@@ -194,7 +194,7 @@ export const FormatRow: React.FC<FormatRowProps> = ({
             gap: 1.25,
             px: 1.25,
             py: 1,
-            borderRadius: "10px",
+            borderRadius: 1,
             border: "1px solid",
             borderColor: checked ? "accent.main" : "stroke.faint",
             backgroundColor: checked
@@ -224,7 +224,7 @@ export const FormatRow: React.FC<FormatRowProps> = ({
                 direction="row"
                 sx={{ gap: 0.75, alignItems: "center", flexWrap: "wrap" }}
             >
-                <Typography sx={{ fontSize: 13.5, fontWeight: 650 }}>
+                <Typography sx={{ typography: "small", fontWeight: "medium" }}>
                     {label}
                 </Typography>
                 {tag && (
@@ -239,7 +239,7 @@ export const FormatRow: React.FC<FormatRowProps> = ({
             {description && (
                 <Typography
                     sx={{
-                        fontSize: 12,
+                        typography: "mini",
                         fontWeight: 500,
                         lineHeight: "17px",
                         color: "text.muted",
@@ -266,7 +266,7 @@ export const FormatRow: React.FC<FormatRowProps> = ({
                     </Box>
                     <Typography
                         sx={{
-                            fontSize: 11.5,
+                            typography: "mini",
                             fontWeight: 500,
                             lineHeight: "16px",
                             color: "text.faint",
@@ -336,7 +336,7 @@ export const FormatCard: React.FC<{
             minHeight: 84,
             px: 1.5,
             py: 1.25,
-            borderRadius: "12px",
+            borderRadius: 1,
             border: "1px solid",
             borderColor: checked ? "accent.main" : "stroke.faint",
             backgroundColor: checked
@@ -364,26 +364,10 @@ export const FormatCard: React.FC<{
             sx={visuallyHidden}
         />
         <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
-            <Box
-                aria-hidden
-                sx={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    width: 30,
-                    height: 30,
-                    borderRadius: "9px",
-                    flexShrink: 0,
-                    color: checked ? "accent.main" : "text.muted",
-                    backgroundColor: "fill.faint",
-                }}
-            >
-                <HugeiconsIcon
-                    icon={formatGlyph[glyph]}
-                    size={17}
-                    strokeWidth={1.8}
-                />
-            </Box>
+            <ListIcon
+                icon={formatGlyph[glyph]}
+                color={checked ? "accent.main" : undefined}
+            />
             {checked && !disabled && (
                 <Box
                     aria-hidden
@@ -404,7 +388,7 @@ export const FormatCard: React.FC<{
         <Stack sx={{ gap: 0.4, minWidth: 0 }}>
             <Typography
                 noWrap
-                sx={{ fontSize: 13.5, fontWeight: 650, lineHeight: "18px" }}
+                sx={{ typography: "small", fontWeight: "medium", lineHeight: "18px" }}
             >
                 {label}
             </Typography>
@@ -479,7 +463,7 @@ export const CheckRow: React.FC<CheckRowProps> = ({
         />
         <Typography
             sx={{
-                fontSize: 12.5,
+                typography: "mini",
                 fontWeight: 550,
                 lineHeight: "18px",
                 color: warn ? "critical.main" : "text.base",
@@ -589,7 +573,7 @@ export const BackupPasswordPanel: React.FC<BackupPasswordPanelProps> = ({
     return (
         <Stack sx={{ gap: 1.25 }}>
             <Stack direction="row" sx={{ gap: 0.5, alignItems: "center" }}>
-                <Typography sx={{ fontSize: 13, fontWeight: 700 }}>
+                <Typography sx={{ typography: "small", fontWeight: "medium" }}>
                     {t("aw_backup_password_title")}
                 </Typography>
             </Stack>
@@ -643,8 +627,8 @@ export const BackupPasswordPanel: React.FC<BackupPasswordPanelProps> = ({
                         />
                         <Typography
                             sx={{
-                                fontSize: 11.5,
-                                fontWeight: 700,
+                                typography: "mini",
+                                fontWeight: "medium",
                                 minWidth: 32,
                                 textAlign: "right",
                                 color: "text.muted",
@@ -782,8 +766,8 @@ export const EntrySelectionList: React.FC<EntrySelectionListProps> = ({
                 <Typography
                     sx={{
                         ml: "auto",
-                        fontSize: 12,
-                        fontWeight: 700,
+                        typography: "mini",
+                        fontWeight: "medium",
                         color: noneSelected ? "text.faint" : "text.muted",
                         fontVariantNumeric: "tabular-nums",
                     }}
@@ -795,7 +779,7 @@ export const EntrySelectionList: React.FC<EntrySelectionListProps> = ({
                 <Typography
                     sx={{
                         py: 1.5,
-                        fontSize: 12,
+                        typography: "mini",
                         fontWeight: 500,
                         color: "text.faint",
                     }}
@@ -813,7 +797,7 @@ export const EntrySelectionList: React.FC<EntrySelectionListProps> = ({
                         overflowY: "auto",
                         border: "1px solid",
                         borderColor: "stroke.faint",
-                        borderRadius: "10px",
+                        borderRadius: 1,
                     }}
                 >
                     {visible.map((entry, index) => {
@@ -853,8 +837,8 @@ export const EntrySelectionList: React.FC<EntrySelectionListProps> = ({
                                         <Typography
                                             noWrap
                                             sx={{
-                                                fontSize: 13,
-                                                fontWeight: 650,
+                                                typography: "small",
+                                                fontWeight: "medium",
                                                 lineHeight: "18px",
                                             }}
                                         >
@@ -864,7 +848,7 @@ export const EntrySelectionList: React.FC<EntrySelectionListProps> = ({
                                         <Typography
                                             noWrap
                                             sx={{
-                                                fontSize: 11.5,
+                                                typography: "mini",
                                                 fontWeight: 500,
                                                 lineHeight: "16px",
                                                 color: "text.muted",
@@ -926,7 +910,7 @@ const tagSx = {
     px: 0.6,
     borderRadius: "5px",
     fontSize: 10.5,
-    fontWeight: 700,
+    fontWeight: "medium",
     color: "text.muted",
     backgroundColor: "fill.faint",
 };
@@ -941,7 +925,7 @@ const fieldSx = {
     "& .MuiFormHelperText-root": {
         mx: 0,
         mt: 0.5,
-        fontSize: 11.5,
+        typography: "mini",
         fontWeight: 500,
         lineHeight: "16px",
     },
@@ -951,7 +935,7 @@ const fieldSx = {
 const searchFieldSx = {
     "& .MuiOutlinedInput-root": {
         minHeight: 38,
-        fontSize: 12.5,
+        typography: "mini",
         backgroundColor: "fill.faint",
         "& fieldset": { borderColor: "transparent" },
         "&:hover fieldset": { borderColor: "stroke.faint" },

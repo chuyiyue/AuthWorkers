@@ -173,8 +173,8 @@ const SyncHistoryRow: React.FC<{
                 // Tighter than the 56 px row it replaced: the two lines are held
                 // to their own heights and the padding is the only slack.
                 py: 0.5,
-                borderTop: last ? "none" : "1px solid",
-                borderColor: "stroke.faint",
+                borderBottom: last ? "none" : "1px solid",
+                borderColor: "divider",
             }}
         >
             <Stack
@@ -187,7 +187,7 @@ const SyncHistoryRow: React.FC<{
                         flex: 1,
                         minWidth: 0,
                         fontSize: fontSize.rowTitle,
-                        fontWeight: 650,
+                        fontWeight: "medium",
                         lineHeight: "19px",
                     }}
                 >

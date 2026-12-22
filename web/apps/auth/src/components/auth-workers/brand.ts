@@ -7,7 +7,7 @@
  */
 export const appBrandName = "onme";
 
-export const appVersion = "0.1.0-dev";
+export const appVersion = "0.1.0";
 
 /** Source repository, linked from the About screen. */
 export const sourceRepoURL = "https://github.com/chuyiyue/AuthWorkers";

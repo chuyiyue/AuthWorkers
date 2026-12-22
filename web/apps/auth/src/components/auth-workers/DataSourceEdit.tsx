@@ -123,7 +123,7 @@ export const DataSourceEdit: React.FC<DataSourceEditProps> = ({
                     id={`datasource-icon-label-${source}`}
                     sx={{
                         m: 0,
-                        fontSize: 12,
+                        typography: "mini",
                         fontWeight: 600,
                         color: "text.muted",
                     }}
@@ -140,7 +140,7 @@ export const DataSourceEdit: React.FC<DataSourceEditProps> = ({
             {source == "ente" && (
                 <Typography
                     sx={{
-                        fontSize: 11.5,
+                        typography: "mini",
                         fontWeight: 500,
                         lineHeight: "17px",
                         color: "text.faint",
@@ -154,7 +154,7 @@ export const DataSourceEdit: React.FC<DataSourceEditProps> = ({
                 <Typography
                     role="alert"
                     sx={{
-                        fontSize: 11.5,
+                        typography: "mini",
                         fontWeight: 600,
                         color: "critical.main",
                     }}
@@ -173,7 +173,7 @@ export const DataSourceEdit: React.FC<DataSourceEditProps> = ({
                         size={14}
                         strokeWidth={2.4}
                     />
-                    <Typography sx={{ fontSize: 11.5, fontWeight: 600 }}>
+                    <Typography sx={{ typography: "mini", fontWeight: 600 }}>
                         {t("aw_datasource_edit_saved")}
                     </Typography>
                 </Stack>
@@ -225,7 +225,7 @@ const fieldSx = {
     "& .MuiFormHelperText-root": {
         mx: 0,
         mt: 0.5,
-        fontSize: 11.5,
+        typography: "mini",
         fontWeight: 500,
     },
 };

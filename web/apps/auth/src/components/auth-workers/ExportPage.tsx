@@ -99,7 +99,7 @@ const PlaintextWarning: React.FC = () => (
     <Box
         sx={(theme) => ({
             p: 1.5,
-            borderRadius: "12px",
+            borderRadius: 1,
             border: "1px solid",
             borderColor: "stroke.muted",
             backgroundColor: "rgba(247, 144, 9, 0.08)",
@@ -116,12 +116,12 @@ const PlaintextWarning: React.FC = () => (
                 <HugeiconsIcon icon={Alert02Icon} size={18} strokeWidth={2} />
             </Box>
             <Stack sx={{ gap: 0.25, minWidth: 0 }}>
-                <Typography sx={{ fontSize: 13, fontWeight: 700 }}>
+                <Typography sx={{ typography: "small", fontWeight: "medium" }}>
                     {t("aw_export_plaintext_warning_title")}
                 </Typography>
                 <Typography
                     sx={{
-                        fontSize: 11.5,
+                        typography: "mini",
                         fontWeight: 500,
                         lineHeight: "16px",
                         color: "text.muted",
@@ -228,7 +228,7 @@ const BackupCard: React.FC<{ workspace: ExportWorkspace }> = ({
                 {action.lastFile && (
                     <Typography
                         sx={{
-                            fontSize: 11.5,
+                            typography: "mini",
                             color: "text.faint",
                             overflowWrap: "anywhere",
                         }}
@@ -315,7 +315,7 @@ const ScopeSteps: React.FC<{
             )}
             <Typography
                 sx={{
-                    fontSize: 12,
+                    typography: "mini",
                     fontWeight: 600,
                     color: "text.muted",
                     fontVariantNumeric: "tabular-nums",
@@ -396,7 +396,7 @@ const SourceChoice: React.FC<{
             gap: 1.25,
             px: 1.5,
             py: 1,
-            borderRadius: "12px",
+            borderRadius: 1,
             border: "1px solid",
             borderColor: checked ? "accent.main" : "stroke.faint",
             backgroundColor: checked
@@ -419,13 +419,13 @@ const SourceChoice: React.FC<{
         />
         <DataSourceIcon source={source.kind} size="list" />
         <Stack sx={{ flex: 1, minWidth: 0, gap: "1px" }}>
-            <Typography noWrap sx={{ fontSize: 13.5, fontWeight: 650 }}>
+            <Typography noWrap sx={{ typography: "small", fontWeight: "medium" }}>
                 {sourceLabel(source)}
             </Typography>
             <Typography
                 noWrap
                 sx={{
-                    fontSize: 11.5,
+                    typography: "mini",
                     fontWeight: 500,
                     color: "text.muted",
                     fontVariantNumeric: "tabular-nums",

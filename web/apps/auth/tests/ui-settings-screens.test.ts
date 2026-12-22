@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
-import { vaultEnUS, vaultZhCN, vaultZhTW } from "../src/i18n/vault";
 import { mcpEnUS } from "../src/i18n/mcp";
+import { vaultEnUS, vaultZhCN, vaultZhTW } from "../src/i18n/vault";
 
 /**
  * The screens after the vault password was removed.
@@ -121,7 +121,10 @@ test("the access log names a reason, never the Worker's code for it", () => {
     const page = read("components/auth-workers/McpPage.tsx");
     // The row draws the mapped phrase, and the one template literal left is the
     // mapping itself, which only runs for a reason in the list above.
-    const row = page.slice(page.indexOf("const AuditRow"), page.indexOf("const AUDIT_TOOLS"));
+    const row = page.slice(
+        page.indexOf("const AuditRow"),
+        page.indexOf("const AUDIT_TOOLS"),
+    );
     expect(row).toContain("detailReason(event)");
     expect(row).not.toContain("event.reason");
     expect(page).toContain("AUDIT_REASONS.has(event.reason)");
@@ -144,7 +147,7 @@ test("the access log names a reason, never the Worker's code for it", () => {
     }
 });
 
-test("settings is one flat list, and the menu keeps only settings and sign-out", () => {
+test("settings is one flat list, and the menu keeps only trash, settings and sign-out", () => {
     // The list is data now (`navigation.ts`), so the page cannot grow a second
     // entry point beside it and the test reads the same source the page does.
     const settings = read("components/auth-workers/navigation.ts");
@@ -154,7 +157,8 @@ test("settings is one flat list, and the menu keeps only settings and sign-out",
     expect(found).toEqual(settingsHrefs);
     const page = read("components/auth-workers/SettingsPage.tsx");
     // Every row is the shared one; no screen carries its own list item.
-    expect(page).toContain("ListRow");
+    expect(page).toContain("RowButtonGroup");
+    expect(page).toContain("<RowButton");
     expect(page).toContain("settingsDestinations");
     // A flat list has no nested sections to open.
     expect(page).not.toContain("Accordion");
@@ -168,22 +172,25 @@ test("settings is one flat list, and the menu keeps only settings and sign-out",
             primitives.indexOf("export const AppMenu") + 1,
         ),
     );
-    // One destination, one action, and nothing else: every list of screens in
-    // the header is what made the menu a second settings page.
     for (const gone of [
         "onDataSources",
         "onExport",
         "onAbout",
-        "onTrash",
         "onSync",
         "onVault",
-        "extra",
+        "settingsDestinations",
+        "/cloud-sync",
+        "/mcp-settings",
         "/data-sources",
         "/export",
         "/about",
     ])
         expect(menu).not.toContain(gone);
-    for (const kept of ["onSettings", "onLogout"]) expect(menu).toContain(kept);
+    expect(
+        [...menu.matchAll(/onClick=\{run\((on\w+)\)\}/g)].map(
+            (match) => match[1],
+        ),
+    ).toEqual(["onTrash", "onSettings", "onLogout"]);
     // The sections the vault page used to carry in the menu are rows in
     // settings, and the vault screen reads them back from the URL.
     const vault = read("components/auth-workers/VaultPage.tsx");
@@ -198,31 +205,22 @@ test("settings is one flat list, and the menu keeps only settings and sign-out",
     );
 });
 
-/**
- * The settings list is one column of equal rows. These are the rules the row
- * layout depends on, checked at the shared layer so no screen can pass a style
- * that makes one row taller or tinted than the next.
- */
-test("the settings rows share one height and one icon box", () => {
+test("settings uses the upstream row group with unboxed list icons", () => {
     const design = read("components/auth-workers/design.ts");
     const settings = read("components/auth-workers/SettingsPage.tsx");
-    const ui = read("components/auth-workers/ui.tsx");
-
-    // One number for the row, shared by every list row.
-    expect(design).toMatch(/export const rowMinHeight = 52;/);
-    expect(ui).toContain("minHeight: rowMinHeight");
-    expect(settings).toContain("rowIconSize");
-    expect(settings).toContain("rowIconRadius");
-    // The icon square is a token now, not a literal per screen.
-    expect(settings).not.toMatch(/width: 30,\s*\n\s*height: 30/);
+    expect(design).toMatch(/export const rowMinHeight = 48;/);
+    expect(design).toMatch(/export const rowIconSize = 20;/);
+    expect(settings).toContain("ente-base/components/RowButton");
+    expect(settings).toContain("<RowButtonDivider");
+    expect(settings).toContain("<ListIcon");
 });
 
 test("no settings row carries a background of its own", () => {
     const settings = read("components/auth-workers/SettingsPage.tsx");
     const ui = read("components/auth-workers/ui.tsx");
     // The row links paint only on hover/active; the resting state is the card.
-    expect(ui).toContain("backgroundColor: \"transparent\"");
-    expect(settings).not.toMatch(/<ListRow[^>]*sx=\{\{[^}]*backgroundColor/);
+    expect(ui).toContain('backgroundColor: "transparent"');
+    expect(settings).not.toMatch(/<RowButton[^>]*sx=\{\{[^}]*backgroundColor/);
 });
 
 test("settings rows have no subtitles or hints", () => {
