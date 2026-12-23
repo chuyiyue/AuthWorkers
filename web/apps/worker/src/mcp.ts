@@ -4,6 +4,7 @@ import {
     authorizeBearer,
     grantFor,
     grantedSources,
+    markCredentialUsed,
     MCP_MAX_BODY_BYTES,
     MCP_PROTOCOL_VERSION,
     MCP_PROTOCOL_VERSIONS,
@@ -13,7 +14,6 @@ import {
     type McpAuditEvent,
     type McpCredential,
     type McpGrant,
-    updateCredential,
 } from "./mcp-store";
 import {
     listEntries,
@@ -40,14 +40,16 @@ import type { VaultKV, VaultKeySecrets } from "./vault";
  * - it **never returns a secret**. No tool reads an entry's `secret`, and an
  *   entry's response is built field by field, so a field added to `VaultOtp`
  *   later cannot leak by being spread.
- * - it **never writes**. Every tool is a read; HOTP's counter is echoed, never
- *   advanced and never stored, and the only `put` in this file is the audit
- *   append.
+ * - it **never writes the vault**. Every tool is a read; HOTP's counter is
+ *   echoed, never advanced and never stored. A tool call records an audit event
+ *   and a separate last-used timestamp. `initialize`, `ping` and `tools/list`
+ *   do neither: they are handshakes, and logging them floods the access log.
  * - it **decrypts only inside a granted partition** (`mcp-vault.ts`), with the
  *   master key the Worker can already open for a signed-in tab, so the new trust
  *   is the credential itself, not the decryption.
  * - it **fails closed**. MCP disabled is 403; an unparseable stored record is
- *   503; an audit write that fails refuses the call.
+ *   503; an audit write that fails refuses the tool call, before any code is
+ *   returned.
  *
  * Rate limiting: one in-memory token bucket per credential (60 calls a minute,
  * refilled continuously) plus a per-address bucket for requests carrying a bad
@@ -449,20 +451,12 @@ export function createMcpHandler() {
         // A notification has no id: acknowledged with 202 and no body. The
         // protocol's only notification here is `notifications/initialized`, but
         // any notification is answered the same way rather than with an error,
-        // which is what the spec asks a server to do.
+        // which is what the spec asks a server to do. Handshakes are not audited.
         if (!("id" in call) || call.id === undefined)
             return new Response(null, {
                 status: 202,
                 headers: { "Mcp-Protocol-Version": MCP_PROTOCOL_VERSION },
             });
-
-        /** A timestamp for the settings screen; a lost one is not a lost call. */
-        const touch = async () => {
-            await updateCredential(kv, credential.id, (record) => ({
-                ...record,
-                lastUsedAt: now,
-            })).catch(() => undefined);
-        };
 
         if (call.method === "initialize") {
             const requested = (call.params as { protocolVersion?: unknown } | undefined)
@@ -472,8 +466,6 @@ export function createMcpHandler() {
                 (MCP_PROTOCOL_VERSIONS as readonly string[]).includes(requested)
                     ? requested
                     : MCP_PROTOCOL_VERSION;
-            await touch();
-            await audit(kv, { ...identity, at: now, tool: "initialize", result: "ok" });
             return json({
                 jsonrpc: "2.0",
                 id,
@@ -485,19 +477,18 @@ export function createMcpHandler() {
             });
         }
 
-        if (call.method === "ping") {
-            await audit(kv, { ...identity, at: now, tool: "ping", result: "ok" });
+        if (call.method === "ping")
             return json({ jsonrpc: "2.0", id, result: {} });
-        }
 
-        if (call.method === "tools/list") {
-            await touch();
-            await audit(kv, { ...identity, at: now, tool: "tools/list", result: "ok" });
+        if (call.method === "tools/list")
             return json({ jsonrpc: "2.0", id, result: { tools: TOOL_DEFINITIONS } });
-        }
 
         if (call.method !== "tools/call")
             return rpcError(id, JSON_RPC_METHOD_NOT_FOUND, "Unknown method");
+
+        // Any tool call, including a refusal, counts as use. The write does not
+        // touch the credential record.
+        await markCredentialUsed(kv, credential.id, now);
 
         const params = call.params as { name?: unknown; arguments?: unknown } | undefined;
         const name = params?.name;
@@ -513,8 +504,16 @@ export function createMcpHandler() {
             return rpcError(id, JSON_RPC_INVALID_PARAMS, "Unknown tool");
         }
         const args = params?.arguments ?? {};
-        if (typeof args !== "object" || args === null || Array.isArray(args))
+        if (typeof args !== "object" || args === null || Array.isArray(args)) {
+            await audit(kv, {
+                ...identity,
+                at: now,
+                tool: name,
+                result: "denied",
+                reason: "invalid_params",
+            });
             return rpcError(id, JSON_RPC_INVALID_PARAMS, "Arguments must be an object");
+        }
         const callArgs = args as Record<string, unknown>;
 
         const refuse = async (reason: string, message: string) => {

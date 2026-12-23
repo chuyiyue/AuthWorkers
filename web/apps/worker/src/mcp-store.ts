@@ -10,10 +10,12 @@ import type { VaultKV } from "./vault";
  * code it produces — never for a secret. This module holds the three pieces
  * that decision rests on:
  *
- * 1. **The stored shape.** Three KV keys, beside the vault and never inside it:
- *    `mcp:config` (`{ enabled }`), `mcp:credentials` (an array of records) and
- *    `mcp:audit:*` (one key per event, expiring after 90 days). The vault's own
- *    keys and formats are untouched.
+ * 1. **The stored shape.** Beside the vault, never inside it: `mcp:config`
+ *    (`{ enabled }`), `mcp:credentials` (an array of records),
+ *    `mcp:last-used:{id}` (one timestamp per credential) and `mcp:audit:*`
+ *    (one key per event, expiring after 90 days). The vault's own keys and
+ *    formats are untouched. A use writes only its timestamp key, so it cannot
+ *    race a grant edit and put the old grants back.
  * 2. **The grant.** `{ sourceId, mode: "all" | "tags", tags?, includeUntagged? }`.
  *    A source without a grant is not readable at all — not listed, not
  *    searchable, not decodable — and the *partition* an entry was read from is
@@ -32,6 +34,8 @@ export const MCP_PATH = "/mcp";
 export const MCP_CONFIG_KEY = "mcp:config";
 export const MCP_CREDENTIALS_KEY = "mcp:credentials";
 export const MCP_AUDIT_PREFIX = "mcp:audit:";
+/** Per-credential use time. Kept off the credential record so a use cannot rewrite grants. */
+export const MCP_LAST_USED_PREFIX = "mcp:last-used:";
 
 /** Protocol revisions this server speaks, newest first. */
 export const MCP_PROTOCOL_VERSIONS = [
@@ -213,6 +217,18 @@ export const credentialView = ({
     grants,
 });
 
+/** The view the settings screen draws, with the newer of the two use timestamps. */
+export function viewCredential(
+    credential: McpCredential,
+    recorded?: number,
+): McpCredentialView {
+    const candidates = [credential.lastUsedAt, recorded].filter(isPositiveInteger);
+    const lastUsedAt = candidates.length ? Math.max(...candidates) : undefined;
+    return credentialView(
+        lastUsedAt === undefined ? credential : { ...credential, lastUsedAt },
+    );
+}
+
 export class McpStoreError extends Error {
     constructor(
         readonly code: "MCP_UNAVAILABLE" | "MCP_CONFIG_DAMAGED",
@@ -349,9 +365,9 @@ export const findCredential = (
 
 /**
  * Rewrites one record. KV has no compare-and-swap, so two isolates writing at
- * the same instant can lose one update; that is recorded as a known limit
- * instead of being papered over with a read-modify-write guard that cannot work
- * across isolates.
+ * the same instant can lose one update. Tool calls must not use this to store
+ * `lastUsedAt`: a stale read would put the old grants back. That timestamp
+ * lives on `mcp:last-used:{id}` instead.
  */
 export async function updateCredential(
     kv: McpKV,
@@ -412,6 +428,74 @@ export const entryTags = (entry: { tags?: unknown }): string[] => {
 };
 
 /* -------------------------------------------------------------------------- */
+/* Last used                                                                  */
+/* -------------------------------------------------------------------------- */
+
+export const lastUsedKey = (id: string) => `${MCP_LAST_USED_PREFIX}${id}`;
+
+const usedAt = (value: unknown): number | undefined => {
+    if (typeof value === "number") return isPositiveInteger(value) ? value : undefined;
+    if (typeof value !== "string" || !/^[1-9]\d{0,15}$/.test(value)) return undefined;
+    const parsed = Number(value);
+    return isPositiveInteger(parsed) ? parsed : undefined;
+};
+
+/**
+ * Records that `id` was used at `at`, without reading or writing the credential.
+ *
+ * A failure is ignored: losing a timestamp must not refuse a tool call, and
+ * the fix for that failure must not be a rewrite of the grants.
+ */
+export async function markCredentialUsed(kv: McpKV, id: string, at: number) {
+    if (!isPositiveInteger(at)) return;
+    try {
+        await kv.put(lastUsedKey(id), String(at));
+    } catch {
+        /* see the comment above */
+    }
+}
+
+/** Drops the timestamp when the credential itself is deleted. */
+export async function forgetLastUsed(kv: McpKV, id: string) {
+    try {
+        await kv.delete(lastUsedKey(id));
+    } catch {
+        /* an orphan timestamp cannot authenticate */
+    }
+}
+
+/** The timestamps for these credentials. Missing keys are simply absent. */
+export async function readLastUsed(
+    kv: McpKV,
+    ids: readonly string[],
+): Promise<Map<string, number>> {
+    const found = new Map<string, number>();
+    if (!ids.length) return found;
+    const keys = ids.map(lastUsedKey);
+    const take = (id: string, value: unknown) => {
+        const at = usedAt(value);
+        if (at !== undefined) found.set(id, at);
+    };
+    try {
+        const bulk = await kv.get(keys, "text");
+        for (const id of ids) take(id, bulk.get(lastUsedKey(id)));
+        return found;
+    } catch {
+        /* A binding without bulk get still answers one key at a time. */
+    }
+    await Promise.all(
+        ids.map(async (id) => {
+            try {
+                take(id, await kv.get(lastUsedKey(id), "text"));
+            } catch {
+                /* one missing timestamp does not hide the credential */
+            }
+        }),
+    );
+    return found;
+}
+
+/* -------------------------------------------------------------------------- */
 /* Audit                                                                      */
 /* -------------------------------------------------------------------------- */
 
@@ -420,6 +504,19 @@ const randomSuffix = () => {
     const bytes = crypto.getRandomValues(new Uint8Array(6));
     return urlBase64(bytes);
 };
+
+/**
+ * 16-digit space above any millisecond timestamp this deployment will store.
+ * Subtracting `at` makes newer events sort first, so a bounded `list` returns
+ * the recent log instead of the oldest keys.
+ */
+const AUDIT_INVERT = 9_000_000_000_000_000;
+const AUDIT_PAGE = 1000;
+/**
+ * Legacy keys are `mcp:audit:{ms}:…` and sort oldest-first. Recovery reads at
+ * most this many of them; it does not walk the namespace.
+ */
+const AUDIT_LEGACY_SCAN_CAP = 5000;
 
 /**
  * Appends one audit event.
@@ -431,7 +528,10 @@ const randomSuffix = () => {
  * is the structural reason the log cannot contain one.
  */
 export async function appendAudit(kv: McpKV, event: McpAuditEvent) {
-    const key = `${MCP_AUDIT_PREFIX}${event.at}:${randomSuffix()}`;
+    if (!isPositiveInteger(event.at) || event.at >= AUDIT_INVERT) throw unavailable();
+    const inverted = String(AUDIT_INVERT - event.at).padStart(16, "0");
+    // Leading 0 sorts these before legacy `mcp:audit:{ms}` keys (those start with 1).
+    const key = `${MCP_AUDIT_PREFIX}0${inverted}:${randomSuffix()}`;
     try {
         await kv.put(key, JSON.stringify(event), { expirationTtl: AUDIT_TTL });
     } catch {
@@ -455,33 +555,91 @@ const isAuditEvent = (value: unknown): value is McpAuditEvent =>
     (value.account === undefined || typeof value.account === "string") &&
     (value.sourceId === undefined || typeof value.sourceId === "string");
 
+/** Milliseconds encoded in an audit key, or `undefined` when the name is not one. */
+const timestampFromAuditKey = (name: string): number | undefined => {
+    if (!name.startsWith(MCP_AUDIT_PREFIX)) return undefined;
+    const rest = name.slice(MCP_AUDIT_PREFIX.length);
+    const newest = /^0(\d{16}):/.exec(rest);
+    if (newest) {
+        const at = AUDIT_INVERT - Number(newest[1]);
+        return isPositiveInteger(at) ? at : undefined;
+    }
+    const legacy = /^(\d{10,16}):/.exec(rest);
+    if (!legacy?.[1]) return undefined;
+    const at = Number(legacy[1]);
+    return isPositiveInteger(at) ? at : undefined;
+};
+
+/**
+ * Lists up to `cap` audit keys under `prefix`.
+ *
+ * `list` has to be invoked on the namespace. A detached call
+ * (`const list = kv.list; list()`) throws `Illegal invocation` on the
+ * production binding, and swallowing that error is what made the settings
+ * screen report an empty log after events had been written.
+ */
+async function listAuditKeys(
+    kv: McpKV,
+    prefix: string,
+    cap: number,
+): Promise<{ name: string; at: number }[]> {
+    const list = kv.list;
+    if (typeof list !== "function" || cap < 1) return [];
+    const found: { name: string; at: number }[] = [];
+    const seen = new Set<string>();
+    let cursor: string | undefined;
+    while (found.length < cap) {
+        const page = await list.call(kv, {
+            prefix,
+            limit: Math.min(AUDIT_PAGE, cap - found.length),
+            ...(cursor ? { cursor } : {}),
+        });
+        for (const key of page.keys) {
+            const at = timestampFromAuditKey(key.name);
+            if (at !== undefined) found.push({ name: key.name, at });
+            if (found.length >= cap) break;
+        }
+        if (page.list_complete) break;
+        if (seen.has(page.cursor)) break;
+        seen.add(page.cursor);
+        cursor = page.cursor;
+    }
+    return found;
+}
+
 /**
  * The most recent audit events, newest first.
  *
- * `list` is optional on the binding, exactly like the vault's reset path: with
- * it the whole log is paged, without it the admin sees nothing rather than a
- * guess. Entries that do not parse are skipped, so one bad write cannot make
- * the settings screen unreadable.
+ * New keys sort newest-first, so the first `limit` of them are enough. Legacy
+ * keys sort oldest-first; they are scanned only to fill a short page, and only
+ * up to `AUDIT_LEGACY_SCAN_CAP`. Entries that do not parse are skipped, so one
+ * bad write cannot make the settings screen unreadable. Without `list` the
+ * admin sees nothing rather than a guess.
  */
 export async function readAudit(kv: McpKV, limit: number): Promise<McpAuditEvent[]> {
-    const list = kv.list;
-    if (typeof list !== "function") return [];
-    const names: string[] = [];
+    if (typeof kv.list !== "function") return [];
+    const want = Math.min(
+        Math.max(Number.isSafeInteger(limit) ? limit : 1, 1),
+        AUDIT_PAGE,
+    );
+    let names: { name: string; at: number }[];
     try {
-        let cursor: string | undefined;
-        do {
-            const page = await list({ prefix: MCP_AUDIT_PREFIX, cursor });
-            for (const key of page.keys) names.push(key.name);
-            cursor = page.list_complete ? undefined : page.cursor;
-        } while (cursor);
+        const fresh = await listAuditKeys(kv, `${MCP_AUDIT_PREFIX}0`, want);
+        names = fresh;
+        if (fresh.length < want) {
+            const legacy = await listAuditKeys(
+                kv,
+                `${MCP_AUDIT_PREFIX}1`,
+                AUDIT_LEGACY_SCAN_CAP,
+            );
+            legacy.sort((a, b) => b.at - a.at);
+            names = [...fresh, ...legacy.slice(0, want - fresh.length)];
+        }
     } catch {
         return [];
     }
-    // The key starts with the event's timestamp, so the newest events are the
-    // lexicographically largest keys; only those pages are read.
-    const recent = names.sort().reverse().slice(0, limit);
     const records = await Promise.all(
-        recent.map(async (name) => {
+        names.map(async ({ name }) => {
             try {
                 const value = await kv.get(name, "json");
                 return isAuditEvent(value) ? value : undefined;

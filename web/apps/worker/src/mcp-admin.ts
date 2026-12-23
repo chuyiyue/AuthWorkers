@@ -4,6 +4,7 @@ import {
     createCredential,
     credentialView,
     EXPIRY_DAYS_MAX,
+    forgetLastUsed,
     McpStoreError,
     NAME_MAX_LENGTH,
     normalizeTags,
@@ -11,12 +12,19 @@ import {
     readAudit,
     readConfig,
     readCredentials,
+    readLastUsed,
+    viewCredential,
     writeConfig,
     writeCredentials,
     type McpCredential,
     type McpGrant,
 } from "./mcp-store";
-import { listEntries, readVaultSources } from "./mcp-vault";
+import {
+    listEntries,
+    readSourceNaming,
+    readVaultSources,
+    type SourceLabel,
+} from "./mcp-vault";
 import { failure, success } from "./response";
 import { isWrappedVaultKey, readVaultKey } from "./vault-key";
 import type { VaultKV, VaultKeySecrets } from "./vault";
@@ -40,14 +48,62 @@ import type { VaultKV, VaultKeySecrets } from "./vault";
 
 const AUDIT_LIMIT = 50;
 const MAX_BODY_BYTES = 32 * 1024;
+/** A card name longer than the vault's own name cap is not a name. */
+const CARD_NAME_MAX = 100;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const visibleCardName = (value: unknown): string | undefined => {
+    if (typeof value !== "string") return undefined;
+    const text = value.trim();
+    if (!text || text.length > CARD_NAME_MAX || EMAIL.test(text))
+        return undefined;
+    return text;
+};
+
+/**
+ * The name drawn on a credential card.
+ *
+ * Order is the custom name, then the note, then (for this deployment's own
+ * vault) the plaintext display name. An Ente binding stores the account email
+ * in `displayName`, so that field is not a candidate. A value that is empty,
+ * too long, or an email is skipped. When nothing remains the card uses
+ * `Vault` or `Ente Auth`, which the screen translates.
+ */
+export function adminSourceName(
+    source: {
+        sourceId: string;
+        type: "kv" | "ente";
+        registryName: string;
+        providerNote?: string;
+    },
+    labels: ReadonlyMap<string, SourceLabel>,
+): string {
+    const own = labels.get(source.sourceId);
+    const vault =
+        source.type === "kv" || source.sourceId === LOCAL_SOURCE_ID;
+    const legacy = vault ? undefined : labels.get("ente");
+    const candidates = vault
+        ? [own?.name, own?.note, source.registryName, source.providerNote]
+        : [own?.name, own?.note, legacy?.name, legacy?.note, source.providerNote];
+    for (const candidate of candidates) {
+        const text = visibleCardName(candidate);
+        if (text) return text;
+    }
+    return vault ? "Vault" : "Ente Auth";
+}
 
 export interface McpSourceSummary {
     sourceId: string;
+    /**
+     * The name the credential card shows: a custom label, or the stable default
+     * `Vault` / `Ente Auth`. Never the bound account email, and never the
+     * source id. The screen localizes the two defaults.
+     */
     name: string;
     type: "kv" | "ente";
     mode: "display" | "mirror";
     entryCount: number;
-    /** True for a `display` source: its entries are not in this KV at all. */
+    /** False for a `display` source: its entries are not in this KV at all. */
     readable: boolean;
     tags: string[];
 }
@@ -179,6 +235,10 @@ async function sourceSummaries(
             ? stored.key
             : undefined;
     try {
+        const naming = await readSourceNaming(kv, vaultId, key).catch(() => ({
+            labels: new Map<string, SourceLabel>(),
+            notes: new Map<string, string>(),
+        }));
         const summaries: McpSourceSummary[] = [];
         for (const source of vault.sources) {
             const readable = source.mode !== "display";
@@ -198,9 +258,15 @@ async function sourceSummaries(
                 }
             summaries.push({
                 sourceId: source.sourceId,
-                name:
-                    source.name ||
-                    (source.sourceId === LOCAL_SOURCE_ID ? "Vault" : source.sourceId),
+                name: adminSourceName(
+                    {
+                        sourceId: source.sourceId,
+                        type: source.type,
+                        registryName: source.name,
+                        providerNote: naming.notes.get(source.sourceId),
+                    },
+                    naming.labels,
+                ),
                 type: source.type,
                 mode: source.mode,
                 entryCount: source.entryCount ?? 0,
@@ -272,9 +338,15 @@ export function createMcpAdminHandler() {
                     sourceSummaries(store(), secrets),
                     readAudit(store(), AUDIT_LIMIT),
                 ]);
+                const used = await readLastUsed(
+                    store(),
+                    credentials.map((credential) => credential.id),
+                );
                 const data: McpAdminData = {
                     enabled: config.enabled,
-                    credentials: credentials.map(credentialView),
+                    credentials: credentials.map((credential) =>
+                        viewCredential(credential, used.get(credential.id)),
+                    ),
                     sources: inventory.sources,
                     audit,
                     limits: {
@@ -351,7 +423,10 @@ export function createMcpAdminHandler() {
                     );
                     await writeCredentials(store(), next);
                     await record(store(), "mcp.credential.update", { reason: id });
-                    return respond({ credential: credentialView(updated) });
+                    const used = await readLastUsed(store(), [id]);
+                    return respond({
+                        credential: viewCredential(updated, used.get(id)),
+                    });
                 }
 
                 if (request.method === "DELETE") {
@@ -363,6 +438,7 @@ export function createMcpAdminHandler() {
                         store(),
                         credentials.filter((credential) => credential.id !== id),
                     );
+                    await forgetLastUsed(store(), id);
                     await record(store(), "mcp.credential.delete", { reason: id });
                     return respond({ removed: id });
                 }

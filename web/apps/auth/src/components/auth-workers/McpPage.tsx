@@ -46,6 +46,11 @@ import {
     type MCPGrant,
     type MCPSource,
 } from "./api";
+import {
+    displaySourceName,
+    grantLines,
+    type GrantCopy,
+} from "./mcp-card";
 import { backTargetFor } from "./navigation";
 import { useAdminSession } from "./session";
 import {
@@ -447,26 +452,24 @@ const CredentialRow: React.FC<{
     const expired =
         credential.expiresAt !== undefined &&
         credential.expiresAt <= Date.now();
+    const usage = credential.lastUsedAt
+        ? t("aw_mcp_last_used", { time: shortTime(credential.lastUsedAt) })
+        : t("aw_mcp_never_used");
+    const expiry =
+        credential.expiresAt !== undefined
+            ? t("aw_mcp_expires", { time: shortTime(credential.expiresAt) })
+            : undefined;
     return (
         <ListRow
             last={last}
-            sx={wrappingRowSx}
+            sx={credentialRowSx}
             leading={<ListIcon icon={Key01Icon} />}
             title={credential.name}
             description={grantSummary(credential.grants, sources)}
             end={
                 expired ? (
                     <Chip tone="critical" label={t("aw_mcp_expired")} />
-                ) : credential.lastUsedAt ? (
-                    <Chip
-                        tone="neutral"
-                        label={t("aw_mcp_last_used", {
-                            time: shortTime(credential.lastUsedAt),
-                        })}
-                    />
-                ) : (
-                    <Chip tone="neutral" label={t("aw_mcp_never_used")} />
-                )
+                ) : undefined
             }
             actions={
                 <>
@@ -492,11 +495,8 @@ const CredentialRow: React.FC<{
                     variant="mini"
                     sx={{ color: "text.muted", overflowWrap: "anywhere" }}
                 >
-                    {t("aw_mcp_created", {
-                        time: shortTime(credential.createdAt),
-                    })}
-                    {credential.expiresAt !== undefined &&
-                        ` · ${t("aw_mcp_expires", { time: shortTime(credential.expiresAt) })}`}
+                    {usage}
+                    {expiry && ` · ${expiry}`}
                 </Typography>
             }
         />
@@ -791,7 +791,7 @@ const SourceGrant: React.FC<{
                             fontWeight: "medium",
                         }}
                     >
-                        {displaySourceName(source)}
+                        {sourceLabel(source)}
                     </Typography>
                     <Typography variant="mini" sx={{ color: "text.muted" }}>
                         {source.readable
@@ -1095,29 +1095,24 @@ const detailReason = (event: MCPAuditEvent) =>
         ? undefined
         : t(`aw_mcp_audit_reason_${event.reason}`);
 
-/** What a credential may read, in one line: the summary under its name. */
-const grantSummary = (grants: MCPGrant[], sources: MCPSource[]) => {
-    if (!grants.length) return t("aw_mcp_grant_none");
-    return grants
-        .map((grant) => {
-            const name = sourceName(sources, grant.sourceId) ?? grant.sourceId;
-            return grant.mode === "all"
-                ? `${name} · ${t("aw_mcp_grant_all")}`
-                : `${name} · ${t("aw_mcp_grant_tags", {
-                      tags: (grant.tags ?? []).join(", "),
-                  })}`;
-        })
-        .join("   ");
-};
+const grantCopy = (): GrantCopy => ({
+    vault: t("aw_datasource_kv_name"),
+    ente: t("aw_datasource_ente_name"),
+    all: t("aw_mcp_source_all"),
+    untagged: t("aw_mcp_untagged"),
+    none: t("aw_mcp_grant_none"),
+});
 
-const displaySourceName = (source: MCPSource) =>
-    source.type === "kv" && source.name === "Vault"
-        ? t("aw_datasource_kv_name")
-        : source.name;
+/** What a credential may read: one short line per source, under its name. */
+const grantSummary = (grants: MCPGrant[], sources: MCPSource[]) =>
+    grantLines(grants, sources, grantCopy()).join("\n");
+
+const sourceLabel = (source: MCPSource) =>
+    displaySourceName(source, grantCopy());
 
 const sourceName = (sources: MCPSource[], sourceId?: string) => {
     const source = sources.find((entry) => entry.sourceId === sourceId);
-    return source && displaySourceName(source);
+    return source && sourceLabel(source);
 };
 
 /** A short, locale-aware stamp: the settings screen shows minutes, not ISO. */
@@ -1127,11 +1122,20 @@ const shortTime = (at: number) =>
         day: "numeric",
         hour: "2-digit",
         minute: "2-digit",
+        hourCycle: "h23",
     });
 
 const wrappingRowSx = {
     "& .MuiTypography-noWrap": {
         whiteSpace: "normal",
+        overflowWrap: "anywhere",
+    },
+};
+
+/** Grant lines are separated by newlines, so the row keeps those breaks. */
+const credentialRowSx = {
+    "& .MuiTypography-noWrap": {
+        whiteSpace: "pre-line",
         overflowWrap: "anywhere",
     },
 };

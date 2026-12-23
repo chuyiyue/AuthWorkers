@@ -3,8 +3,15 @@ import { createWorker, type WorkerEnv } from "../src/app";
 import { base64, derivePassword, PASSWORD_ITERATIONS } from "../src/password";
 import { issueSession, SESSION_COOKIE } from "../src/session";
 import { sealVaultKey, WRAP_KEY } from "../src/vault-key";
+import { adminSourceName } from "../src/mcp-admin";
 import { createMcpHandler, TokenBucket } from "../src/mcp";
-import { MCP_CREDENTIALS_KEY, MCP_PROTOCOL_VERSION } from "../src/mcp-store";
+import {
+    AUDIT_TTL,
+    MCP_AUDIT_PREFIX,
+    MCP_CREDENTIALS_KEY,
+    MCP_LAST_USED_PREFIX,
+    MCP_PROTOCOL_VERSION,
+} from "../src/mcp-store";
 import { sealXChaCha20Poly1305 } from "../src/xchacha";
 import type { VaultKV } from "../src/vault";
 
@@ -745,6 +752,182 @@ describe("audit", () => {
         expect(result.content[0]!.text).toContain("audit");
         expect(JSON.stringify(result)).not.toContain("code");
     });
+
+    const auditOf = (body: unknown) =>
+        (body as { data: { audit: Record<string, unknown>[] } }).data.audit;
+    const credentialsOf = (body: unknown) =>
+        (
+            body as {
+                data: {
+                    credentials: {
+                        id: string;
+                        lastUsedAt?: number;
+                        grants: { sourceId: string; mode: string }[];
+                    }[];
+                };
+            }
+        ).data.credentials;
+
+    it("records each tool call, including a failed get_code, and moves lastUsed", async () => {
+        const f = await fixture();
+        const { token, id } = await authorize(f, [{ sourceId: "kv", mode: "all" }]);
+        const call = (name: string, args: Record<string, unknown> = {}) =>
+            f.mcp(rpc("tools/call", { name, arguments: args }), { token });
+
+        // Protocol chatter must not fill the log or flip the unused badge.
+        await f.mcp(
+            rpc("initialize", {
+                protocolVersion: "2025-06-18",
+                capabilities: {},
+                clientInfo: { name: "synthetic", version: "0" },
+            }),
+            { token },
+        );
+        await f.mcp(rpc("ping"), { token });
+        await f.mcp(rpc("tools/list"), { token });
+        const beforeTools = await f.admin("/mcp");
+        const handshake = auditOf(beforeTools.body).filter((event) =>
+            ["initialize", "ping", "tools/list"].includes(String(event.tool)),
+        );
+        expect(handshake).toEqual([]);
+        expect(credentialsOf(beforeTools.body)[0]?.lastUsedAt).toBeUndefined();
+
+        const listed = await call("list_sources");
+        const tags = await call("list_tags");
+        const entries = await call("list_entries");
+        const codeResponse = await call("get_code", {
+            entryId: "11111111-1111-4111-8111-111111111111",
+        });
+        const missing = await call("get_code", {
+            entryId: "99999999-9999-4999-8999-999999999999",
+        });
+        const badArgs = await call("list_entries", { limit: 0 });
+        expect(toolResultOf(listed.body).isError).toBe(false);
+        expect(toolResultOf(tags.body).isError).toBe(false);
+        expect(toolResultOf(entries.body).isError).toBe(false);
+        const code = toolResultOf(codeResponse.body).structuredContent as {
+            code: string;
+            nextCode: string;
+        };
+        expect(code.code).toMatch(/^\d{6}$/);
+        expect(toolResultOf(missing.body).isError).toBe(true);
+        expect(toolResultOf(badArgs.body).isError).toBe(true);
+
+        const settings = await f.admin("/mcp");
+        const audit = auditOf(settings.body);
+        for (const tool of ["list_sources", "list_tags", "list_entries", "get_code"]) {
+            expect(audit.some((event) => event.tool === tool && event.result === "ok")).toBe(true);
+        }
+        expect(audit.find((event) => event.tool === "get_code" && event.result === "ok")).toMatchObject({
+            credentialId: id,
+            credentialName: "Synthetic client",
+            issuer: "Example Mail",
+            account: "mail@example.com",
+            sourceId: "kv",
+        });
+        expect(
+            audit.find((event) => event.tool === "get_code" && event.result === "denied"),
+        ).toMatchObject({ credentialId: id, reason: "not_found" });
+        expect(
+            audit.find((event) => event.tool === "list_entries" && event.result === "denied"),
+        ).toMatchObject({ reason: "invalid_params" });
+
+        const serialized = JSON.stringify(audit);
+        expect(serialized).not.toContain(OTP_SECRET);
+        expect(serialized).not.toContain(code.code);
+        expect(serialized).not.toContain(code.nextCode);
+        expect(serialized).not.toContain(token);
+        expect(serialized).not.toMatch(/nextCode|secret|tokenHash/);
+
+        const credential = credentialsOf(settings.body).find((row) => row.id === id);
+        expect(credential?.lastUsedAt).toEqual(expect.any(Number));
+        expect(credential!.lastUsedAt!).toBeGreaterThan(Date.now() - 60_000);
+        // The use is not written back into the credential record, so a concurrent
+        // grant edit cannot be overwritten by the timestamp.
+        const stored = JSON.parse(f.store.get(MCP_CREDENTIALS_KEY)!) as {
+            id: string;
+            lastUsedAt?: number;
+            grants: { mode: string }[];
+        }[];
+        expect(stored.find((row) => row.id === id)?.lastUsedAt).toBeUndefined();
+        expect(stored.find((row) => row.id === id)?.grants).toEqual([{ sourceId: "kv", mode: "all" }]);
+        expect(f.store.get(`${MCP_LAST_USED_PREFIX}${id}`)).toBe(String(credential!.lastUsedAt));
+
+        const auditPut = f.kv.put;
+        const puts: { key: string; options?: { expirationTtl?: number } }[] = [];
+        f.kv.put = async (key, value, options) => {
+            puts.push({ key: String(key), options });
+            return auditPut(key, value, options);
+        };
+        await call("list_sources");
+        expect(puts.find((put) => put.key.startsWith(MCP_AUDIT_PREFIX))?.options).toEqual({
+            expirationTtl: AUDIT_TTL,
+        });
+    });
+
+    it("still lists events when KV list throws unless it is called as a method", async () => {
+        const f = await fixture();
+        const { token } = await authorize(f, [{ sourceId: "kv", mode: "all" }]);
+        await f.mcp(rpc("tools/call", { name: "list_sources", arguments: {} }), { token });
+        const bound = f.kv.list!.bind(f.kv);
+        f.kv.list = function (this: unknown, options) {
+            if (this !== f.kv) throw new TypeError("Illegal invocation");
+            return bound(options);
+        } as typeof f.kv.list;
+        const settings = await f.admin("/mcp");
+        expect(auditOf(settings.body).some((event) => event.tool === "list_sources")).toBe(true);
+    });
+
+    it("reads a legacy ascending audit key next to a newest-first key", async () => {
+        const f = await fixture();
+        const { token, id } = await authorize(f, [{ sourceId: "kv", mode: "all" }]);
+        const at = Date.now() - 60_000;
+        f.store.set(
+            `${MCP_AUDIT_PREFIX}${at}:legacy01`,
+            JSON.stringify({
+                at,
+                credentialId: id,
+                credentialName: "Synthetic client",
+                tool: "list_tags",
+                result: "ok",
+            }),
+        );
+        await f.mcp(rpc("tools/call", { name: "list_sources", arguments: {} }), { token });
+        const audit = auditOf((await f.admin("/mcp")).body);
+        expect(audit.some((event) => event.tool === "list_tags" && event.at === at)).toBe(true);
+        expect(audit.some((event) => event.tool === "list_sources")).toBe(true);
+    });
+
+    it("does not put the old grants back when a grant edit lands during lastUsed", async () => {
+        const f = await fixture();
+        const { token, id } = await authorize(f, [{ sourceId: "kv", mode: "all" }]);
+        const original = f.kv.put.bind(f.kv);
+        f.kv.put = async (key, value, options) => {
+            if (String(key).startsWith(MCP_LAST_USED_PREFIX)) {
+                const records = JSON.parse(f.store.get(MCP_CREDENTIALS_KEY)!) as {
+                    grants: unknown;
+                }[];
+                records[0]!.grants = [{ sourceId: SOURCE, mode: "all" }];
+                f.store.set(MCP_CREDENTIALS_KEY, JSON.stringify(records));
+            }
+            return original(key, value, options);
+        };
+        expect(
+            (await f.mcp(rpc("tools/call", { name: "list_sources", arguments: {} }), { token })).status,
+        ).toBe(200);
+        const credential = credentialsOf((await f.admin("/mcp")).body).find((row) => row.id === id);
+        expect(credential?.grants).toEqual([{ sourceId: SOURCE, mode: "all" }]);
+        expect(credential?.lastUsedAt).toEqual(expect.any(Number));
+    });
+
+    it("drops the lastUsed key when the credential is deleted", async () => {
+        const f = await fixture();
+        const { token, id } = await authorize(f, [{ sourceId: "kv", mode: "all" }]);
+        await f.mcp(rpc("tools/call", { name: "list_sources", arguments: {} }), { token });
+        expect(f.store.has(`${MCP_LAST_USED_PREFIX}${id}`)).toBe(true);
+        expect((await f.admin(`/mcp/credentials/${id}`, "DELETE")).status).toBe(200);
+        expect(f.store.has(`${MCP_LAST_USED_PREFIX}${id}`)).toBe(false);
+    });
 });
 
 describe("rate limiting", () => {
@@ -920,6 +1103,167 @@ describe("admin API", () => {
         const mirror = sources.find((source) => source.sourceId === SOURCE)!;
         expect(mirror.readable).toBe(false);
         expect(mirror.tags).toEqual([]);
+    });
+
+    it("names a source from its label and never returns the account email", async () => {
+        const f = await fixture();
+        const email = "bound.account@example.com";
+        const secret = "synthetic-webdav-secret";
+        patchMeta(f, (meta) => {
+            const providers = meta.providers as { displayName: string; note?: string }[];
+            providers[0]!.displayName = email;
+            providers[0]!.note = "柜台";
+            meta.settings = sealSettings({
+                sourceLabels: { [SOURCE]: { name: "个人" } },
+                webDav: {
+                    url: "https://dav.example",
+                    username: "u",
+                    password: secret,
+                },
+            });
+        });
+        const settings = await f.admin("/mcp");
+        expect(settings.status).toBe(200);
+        const body = JSON.stringify(settings.body);
+        expect(body).not.toContain(email);
+        expect(body).not.toContain(secret);
+        const sources = sourcesOf(settings.body);
+        expect(sources.find((source) => source.sourceId === "kv")!.name).toBe(
+            "Synthetic Vault",
+        );
+        expect(sources.find((source) => source.sourceId === SOURCE)!.name).toBe("个人");
+    });
+
+    it("falls back to a note, then the default name, when the label is missing", async () => {
+        const f = await fixture();
+        const email = "bound.account@example.com";
+        patchMeta(f, (meta) => {
+            const providers = meta.providers as { displayName: string; note?: string }[];
+            providers[0]!.displayName = email;
+            meta.settings = sealSettings({
+                sourceLabels: { [SOURCE]: { note: "旧备注" } },
+            });
+        });
+        expect(sourcesOf((await f.admin("/mcp")).body).find((source) => source.sourceId === SOURCE)!.name).toBe(
+            "旧备注",
+        );
+
+        patchMeta(f, (meta) => {
+            meta.settings = sealSettings({
+                sourceLabels: { ente: { name: "家里" } },
+            });
+        });
+        expect(sourcesOf((await f.admin("/mcp")).body).find((source) => source.sourceId === SOURCE)!.name).toBe(
+            "家里",
+        );
+
+        patchMeta(f, (meta) => {
+            const providers = meta.providers as { displayName: string; note?: string }[];
+            providers[0]!.note = "柜台";
+            delete meta.settings;
+        });
+        expect(sourcesOf((await f.admin("/mcp")).body).find((source) => source.sourceId === SOURCE)!.name).toBe(
+            "柜台",
+        );
+
+        patchMeta(f, (meta) => {
+            const providers = meta.providers as { note?: string }[];
+            delete providers[0]!.note;
+        });
+        const unnamed = await f.admin("/mcp");
+        expect(unnamed.status).toBe(200);
+        const unnamedBody = JSON.stringify(unnamed.body);
+        expect(unnamedBody).not.toContain(email);
+        expect(sourcesOf(unnamed.body).find((source) => source.sourceId === SOURCE)!.name).toBe(
+            "Ente Auth",
+        );
+
+        patchMeta(f, (meta) => {
+            meta.displayName = email;
+            meta.settings = { ciphertext: "aaaa", nonce: "aaaa", revision: 1 };
+        });
+        const damaged = await f.admin("/mcp");
+        expect(damaged.status).toBe(200);
+        expect(JSON.stringify(damaged.body)).not.toContain(email);
+        expect(sourcesOf(damaged.body).find((source) => source.sourceId === "kv")!.name).toBe("Vault");
+        expect(sourcesOf(damaged.body).find((source) => source.sourceId === SOURCE)!.name).toBe(
+            "Ente Auth",
+        );
+    });
+});
+
+const sealSettings = (value: unknown) => {
+    const nonce = crypto.getRandomValues(new Uint8Array(24));
+    const plaintext = new TextEncoder().encode(JSON.stringify(value));
+    const { ciphertext, tag } = sealXChaCha20Poly1305(
+        MASTER_KEY,
+        nonce,
+        plaintext,
+        new TextEncoder().encode(
+            JSON.stringify(["auth-workers:ui-settings", VAULT_ID, 1]),
+        ),
+    );
+    plaintext.fill(0);
+    return {
+        ciphertext: base64(new Uint8Array([...ciphertext, ...tag])),
+        nonce: base64(nonce),
+        revision: 1,
+    };
+};
+
+const patchMeta = (f: Fixture, patch: (meta: Record<string, unknown>) => void) => {
+    const meta = JSON.parse(f.store.get("vault:meta")!) as Record<string, unknown>;
+    patch(meta);
+    f.store.set("vault:meta", JSON.stringify(meta));
+};
+
+const sourcesOf = (body: unknown) =>
+    (body as { data: { sources: { sourceId: string; name: string }[] } }).data.sources;
+
+describe("adminSourceName", () => {
+    const email = "bound.account@example.com";
+    const ente = {
+        sourceId: SOURCE,
+        type: "ente" as const,
+        registryName: email,
+    };
+
+    it("uses the custom name, then the note, and skips emails", () => {
+        expect(
+            adminSourceName(
+                { ...ente, providerNote: "柜台" },
+                new Map([[SOURCE, { name: "个人", note: "旧备注" }]]),
+            ),
+        ).toBe("个人");
+        expect(
+            adminSourceName(ente, new Map([[SOURCE, { note: "旧备注" }]])),
+        ).toBe("旧备注");
+        expect(
+            adminSourceName(ente, new Map([["ente", { name: "家里" }]])),
+        ).toBe("家里");
+        expect(
+            adminSourceName({ ...ente, providerNote: "柜台" }, new Map()),
+        ).toBe("柜台");
+        expect(adminSourceName({ ...ente, providerNote: email }, new Map())).toBe(
+            "Ente Auth",
+        );
+        expect(
+            adminSourceName(
+                {
+                    sourceId: "kv",
+                    type: "kv",
+                    registryName: email,
+                    providerNote: email,
+                },
+                new Map(),
+            ),
+        ).toBe("Vault");
+        expect(
+            adminSourceName(
+                { sourceId: "kv", type: "kv", registryName: "保险库" },
+                new Map(),
+            ),
+        ).toBe("保险库");
     });
 });
 
