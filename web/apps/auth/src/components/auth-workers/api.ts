@@ -185,6 +185,10 @@ export interface MCPCredential {
 
 export interface MCPSource {
     sourceId: string;
+    /**
+     * Custom label, or the stable default `Vault` / `Ente Auth`. The card
+     * localizes those two and never draws an email in their place.
+     */
     name: string;
     type: "kv" | "ente";
     mode: "display" | "mirror";

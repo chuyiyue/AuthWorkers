@@ -207,6 +207,137 @@ const fromBase64 = (value: unknown) => {
     }
 };
 
+/** A custom name or note copied out of sealed UI settings. Nothing else is. */
+export interface SourceLabel {
+    name?: string;
+    note?: string;
+}
+
+/**
+ * What the credential card may use to name a source.
+ *
+ * `labels` come from `vault:meta.settings` (`sourceLabels`). That box is sealed
+ * with the vault key and also holds unrelated preferences, including a WebDAV
+ * password, so this reader copies only the name and the note and then zeroes
+ * the plaintext. `notes` are the plaintext notes on the vault and on each
+ * provider row. The bound account email stays in `providers[].displayName` and
+ * is not returned here.
+ */
+export interface SourceNaming {
+    labels: Map<string, SourceLabel>;
+    notes: Map<string, string>;
+}
+
+const SETTINGS_LABEL_CAP = 32;
+
+const settingsAad = (vaultId: string) =>
+    new TextEncoder().encode(
+        JSON.stringify(["auth-workers:ui-settings", vaultId, 1]),
+    );
+
+const emptyNaming = (): SourceNaming => ({
+    labels: new Map(),
+    notes: new Map(),
+});
+
+/** Name and note fields only. Every other settings key is dropped. */
+const labelsFromSettings = (parsed: unknown): Map<string, SourceLabel> => {
+    const labels = new Map<string, SourceLabel>();
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))
+        return labels;
+    const sourceLabels = (parsed as { sourceLabels?: unknown }).sourceLabels;
+    if (
+        typeof sourceLabels !== "object" ||
+        sourceLabels === null ||
+        Array.isArray(sourceLabels)
+    )
+        return labels;
+    for (const [id, entry] of Object.entries(sourceLabels).slice(
+        0,
+        SETTINGS_LABEL_CAP,
+    )) {
+        if (typeof entry !== "object" || entry === null) continue;
+        const row = entry as { name?: unknown; note?: unknown };
+        const label: SourceLabel = {};
+        if (typeof row.name === "string") label.name = row.name;
+        if (typeof row.note === "string") label.note = row.note;
+        if (label.name !== undefined || label.note !== undefined)
+            labels.set(id, label);
+    }
+    return labels;
+};
+
+const openSourceLabels = (
+    box: { ciphertext?: unknown; nonce?: unknown } | undefined,
+    vaultId: string | undefined,
+    key: Uint8Array | undefined,
+): Map<string, SourceLabel> => {
+    if (!box || !vaultId || !key) return new Map();
+    const ciphertext = fromBase64(box.ciphertext);
+    const nonce = fromBase64(box.nonce);
+    if (!ciphertext || !nonce || nonce.length !== 24) return new Map();
+    const tag = ciphertext.subarray(Math.max(0, ciphertext.length - 16));
+    const body = ciphertext.subarray(0, Math.max(0, ciphertext.length - 16));
+    let plaintext: Uint8Array | undefined;
+    try {
+        plaintext = openXChaCha20Poly1305(
+            key,
+            nonce,
+            body,
+            tag,
+            settingsAad(vaultId),
+        );
+        if (!plaintext) return new Map();
+        return labelsFromSettings(
+            JSON.parse(
+                new TextDecoder("utf-8", { fatal: true }).decode(plaintext),
+            ) as unknown,
+        );
+    } catch {
+        return new Map();
+    } finally {
+        plaintext?.fill(0);
+    }
+};
+
+/**
+ * Labels for the settings screen's source names.
+ *
+ * A missing box, a missing key, or a box that does not authenticate all return
+ * empty labels. The caller then uses the default name. This never throws: the
+ * card has to stay readable when settings are damaged.
+ */
+export async function readSourceNaming(
+    kv: VaultKV,
+    vaultId: string | undefined,
+    key: Uint8Array | undefined,
+): Promise<SourceNaming> {
+    const meta = await kv.get(META_KEY, "json").catch(() => null);
+    if (typeof meta !== "object" || meta === null || Array.isArray(meta))
+        return emptyNaming();
+    const record = meta as {
+        note?: unknown;
+        providers?: unknown;
+        settings?: { ciphertext?: unknown; nonce?: unknown };
+    };
+    const notes = new Map<string, string>();
+    if (typeof record.note === "string" && record.note.trim())
+        notes.set(LOCAL_SOURCE_ID, record.note);
+    if (Array.isArray(record.providers)) {
+        for (const provider of record.providers) {
+            if (typeof provider !== "object" || provider === null) continue;
+            const row = provider as { id?: unknown; note?: unknown };
+            if (typeof row.id !== "string") continue;
+            if (typeof row.note === "string" && row.note.trim())
+                notes.set(row.id, row.note);
+        }
+    }
+    return {
+        labels: openSourceLabels(record.settings, vaultId, key),
+        notes,
+    };
+}
+
 /** The index rows of a partition, or `undefined` when it has none. */
 async function readIndexRows(
     kv: VaultKV,

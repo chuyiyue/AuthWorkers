@@ -11,7 +11,8 @@ import React, { useEffect, useState } from "react";
  * Screenshot harness for the MCP settings screen.
  *
  * The real `McpPage` against a synthetic `/api/v1/mcp`: switch on, two data
- * sources (one of them a mirror), tags on both, one credential per grant shape,
+ * sources (one of them a mirror whose registry name is an email), one used
+ * credential granted both sources and one unused credential granted by tag,
  * a mixed access log, and a create endpoint that answers with a placeholder
  * token so the one-time panel can be captured. Nothing here is real — no
  * deployment, no account, no code — and every request stays on the page.
@@ -24,13 +25,24 @@ const LOCAL = "kv";
 const MIRROR = "6f1c0a2e-1f1e-4c1a-9b4e-1a2b3c4d5e02";
 // Relative to the capture, so the expiry chip reads as a live credential.
 const t0 = Date.now();
+/** 2026-12-23 20:42 SGT. The card prints this, not the created-at stamp. */
+const usedAt = Date.parse("2026-12-23T12:42:00.000Z");
 
 const credentials: MCPCredential[] = [
     {
         id: "cred-editor",
-        name: "编辑器插件",
+        name: "OpenMos",
         createdAt: t0 - 6 * 86_400_000,
-        lastUsedAt: t0 - 12 * 60_000,
+        lastUsedAt: usedAt,
+        grants: [
+            { sourceId: LOCAL, mode: "all" },
+            { sourceId: MIRROR, mode: "all" },
+        ],
+    },
+    {
+        id: "cred-mirror",
+        name: "Mirror reader",
+        createdAt: t0 - 2 * 86_400_000,
         grants: [
             {
                 sourceId: LOCAL,
@@ -40,28 +52,13 @@ const credentials: MCPCredential[] = [
             },
         ],
     },
-    {
-        id: "cred-mirror",
-        name: "Mirror reader",
-        createdAt: t0 - 2 * 86_400_000,
-        expiresAt: t0 + 88 * 86_400_000,
-        grants: [
-            { sourceId: LOCAL, mode: "all" },
-            {
-                sourceId: MIRROR,
-                mode: "tags",
-                tags: ["work", "money"],
-                includeUntagged: true,
-            },
-        ],
-    },
 ];
 
 const audit: MCPAuditEvent[] = [
     {
         at: t0 - 2 * 60_000,
         credentialId: "cred-editor",
-        credentialName: "编辑器插件",
+        credentialName: "OpenMos",
         tool: "get_code",
         result: "ok",
         issuer: "Example Mail",
@@ -79,7 +76,7 @@ const audit: MCPAuditEvent[] = [
     {
         at: t0 - 26 * 60_000,
         credentialId: "cred-editor",
-        credentialName: "编辑器插件",
+        credentialName: "OpenMos",
         tool: "get_code",
         result: "denied",
         reason: "not_found",
@@ -123,7 +120,8 @@ const adminData = (): MCPAdminData => ({
         },
         {
             sourceId: MIRROR,
-            name: "demo.user@example.com",
+            // The binding stores the account address here. The card must not.
+            name: "freyue@outlook.com",
             type: "ente",
             mode: "mirror",
             entryCount: 5,

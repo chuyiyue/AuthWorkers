@@ -3,6 +3,7 @@ import { createWorker, type WorkerEnv } from "../src/app";
 import { base64, derivePassword, PASSWORD_ITERATIONS } from "../src/password";
 import { issueSession, SESSION_COOKIE } from "../src/session";
 import { sealVaultKey, WRAP_KEY } from "../src/vault-key";
+import { adminSourceName } from "../src/mcp-admin";
 import { createMcpHandler, TokenBucket } from "../src/mcp";
 import {
     AUDIT_TTL,
@@ -1102,6 +1103,167 @@ describe("admin API", () => {
         const mirror = sources.find((source) => source.sourceId === SOURCE)!;
         expect(mirror.readable).toBe(false);
         expect(mirror.tags).toEqual([]);
+    });
+
+    it("names a source from its label and never returns the account email", async () => {
+        const f = await fixture();
+        const email = "bound.account@example.com";
+        const secret = "synthetic-webdav-secret";
+        patchMeta(f, (meta) => {
+            const providers = meta.providers as { displayName: string; note?: string }[];
+            providers[0]!.displayName = email;
+            providers[0]!.note = "柜台";
+            meta.settings = sealSettings({
+                sourceLabels: { [SOURCE]: { name: "个人" } },
+                webDav: {
+                    url: "https://dav.example",
+                    username: "u",
+                    password: secret,
+                },
+            });
+        });
+        const settings = await f.admin("/mcp");
+        expect(settings.status).toBe(200);
+        const body = JSON.stringify(settings.body);
+        expect(body).not.toContain(email);
+        expect(body).not.toContain(secret);
+        const sources = sourcesOf(settings.body);
+        expect(sources.find((source) => source.sourceId === "kv")!.name).toBe(
+            "Synthetic Vault",
+        );
+        expect(sources.find((source) => source.sourceId === SOURCE)!.name).toBe("个人");
+    });
+
+    it("falls back to a note, then the default name, when the label is missing", async () => {
+        const f = await fixture();
+        const email = "bound.account@example.com";
+        patchMeta(f, (meta) => {
+            const providers = meta.providers as { displayName: string; note?: string }[];
+            providers[0]!.displayName = email;
+            meta.settings = sealSettings({
+                sourceLabels: { [SOURCE]: { note: "旧备注" } },
+            });
+        });
+        expect(sourcesOf((await f.admin("/mcp")).body).find((source) => source.sourceId === SOURCE)!.name).toBe(
+            "旧备注",
+        );
+
+        patchMeta(f, (meta) => {
+            meta.settings = sealSettings({
+                sourceLabels: { ente: { name: "家里" } },
+            });
+        });
+        expect(sourcesOf((await f.admin("/mcp")).body).find((source) => source.sourceId === SOURCE)!.name).toBe(
+            "家里",
+        );
+
+        patchMeta(f, (meta) => {
+            const providers = meta.providers as { displayName: string; note?: string }[];
+            providers[0]!.note = "柜台";
+            delete meta.settings;
+        });
+        expect(sourcesOf((await f.admin("/mcp")).body).find((source) => source.sourceId === SOURCE)!.name).toBe(
+            "柜台",
+        );
+
+        patchMeta(f, (meta) => {
+            const providers = meta.providers as { note?: string }[];
+            delete providers[0]!.note;
+        });
+        const unnamed = await f.admin("/mcp");
+        expect(unnamed.status).toBe(200);
+        const unnamedBody = JSON.stringify(unnamed.body);
+        expect(unnamedBody).not.toContain(email);
+        expect(sourcesOf(unnamed.body).find((source) => source.sourceId === SOURCE)!.name).toBe(
+            "Ente Auth",
+        );
+
+        patchMeta(f, (meta) => {
+            meta.displayName = email;
+            meta.settings = { ciphertext: "aaaa", nonce: "aaaa", revision: 1 };
+        });
+        const damaged = await f.admin("/mcp");
+        expect(damaged.status).toBe(200);
+        expect(JSON.stringify(damaged.body)).not.toContain(email);
+        expect(sourcesOf(damaged.body).find((source) => source.sourceId === "kv")!.name).toBe("Vault");
+        expect(sourcesOf(damaged.body).find((source) => source.sourceId === SOURCE)!.name).toBe(
+            "Ente Auth",
+        );
+    });
+});
+
+const sealSettings = (value: unknown) => {
+    const nonce = crypto.getRandomValues(new Uint8Array(24));
+    const plaintext = new TextEncoder().encode(JSON.stringify(value));
+    const { ciphertext, tag } = sealXChaCha20Poly1305(
+        MASTER_KEY,
+        nonce,
+        plaintext,
+        new TextEncoder().encode(
+            JSON.stringify(["auth-workers:ui-settings", VAULT_ID, 1]),
+        ),
+    );
+    plaintext.fill(0);
+    return {
+        ciphertext: base64(new Uint8Array([...ciphertext, ...tag])),
+        nonce: base64(nonce),
+        revision: 1,
+    };
+};
+
+const patchMeta = (f: Fixture, patch: (meta: Record<string, unknown>) => void) => {
+    const meta = JSON.parse(f.store.get("vault:meta")!) as Record<string, unknown>;
+    patch(meta);
+    f.store.set("vault:meta", JSON.stringify(meta));
+};
+
+const sourcesOf = (body: unknown) =>
+    (body as { data: { sources: { sourceId: string; name: string }[] } }).data.sources;
+
+describe("adminSourceName", () => {
+    const email = "bound.account@example.com";
+    const ente = {
+        sourceId: SOURCE,
+        type: "ente" as const,
+        registryName: email,
+    };
+
+    it("uses the custom name, then the note, and skips emails", () => {
+        expect(
+            adminSourceName(
+                { ...ente, providerNote: "柜台" },
+                new Map([[SOURCE, { name: "个人", note: "旧备注" }]]),
+            ),
+        ).toBe("个人");
+        expect(
+            adminSourceName(ente, new Map([[SOURCE, { note: "旧备注" }]])),
+        ).toBe("旧备注");
+        expect(
+            adminSourceName(ente, new Map([["ente", { name: "家里" }]])),
+        ).toBe("家里");
+        expect(
+            adminSourceName({ ...ente, providerNote: "柜台" }, new Map()),
+        ).toBe("柜台");
+        expect(adminSourceName({ ...ente, providerNote: email }, new Map())).toBe(
+            "Ente Auth",
+        );
+        expect(
+            adminSourceName(
+                {
+                    sourceId: "kv",
+                    type: "kv",
+                    registryName: email,
+                    providerNote: email,
+                },
+                new Map(),
+            ),
+        ).toBe("Vault");
+        expect(
+            adminSourceName(
+                { sourceId: "kv", type: "kv", registryName: "保险库" },
+                new Map(),
+            ),
+        ).toBe("保险库");
     });
 });
 

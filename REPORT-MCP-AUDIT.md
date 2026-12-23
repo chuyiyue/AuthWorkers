@@ -79,7 +79,7 @@ const page = await list({ prefix: MCP_AUDIT_PREFIX, cursor });
 - `web/apps/worker/src/mcp-admin.ts`：列表和更新响应合并 lastUsed；删除凭据时丢掉该键。
 - `web/apps/worker/tests/mcp.test.ts`：四工具、失败调用、lastUsed、审计不含 secret/验证码/令牌、`this` 绑定、旧键、并发授权、删除。
 
-`McpPage`、文案和 `mcp-settings-demo.tsx` 夹具没有改。
+第一提交没有改 `McpPage`、文案和 `mcp-settings-demo.tsx`。凭据卡文案是第二提交，见下文。
 
 ## 验证
 
@@ -88,26 +88,67 @@ const page = await list({ prefix: MCP_AUDIT_PREFIX, cursor });
 | 检查 | 结果 |
 | --- | --- |
 | `web/apps/worker` `tsc --noEmit` | 退出码 0 |
-| `web/apps/worker` `vitest --run` | 7 个文件，119 通过 |
+| `web/apps/worker` `vitest --run` | 7 个文件，122 通过 |
 | `web/apps/auth` `tsc --noEmit` | 退出码 0 |
-| `web/apps/auth` `vitest --run` | 28 个文件，206 通过，1 失败 |
+| `web/apps/auth` `vitest --run` | 29 个文件，209 通过，1 失败 |
 | `web` 下 `npm run build:auth` | 退出码 0，37 个静态页 |
 
 auth 的唯一失败是 `tests/extension-cache.test.ts:135`：期望 issuer `"updated"`，实际 `"saved"`。与上一轮对齐报告在尖端上看到的是同一条，这次没有改那条路径。
 
-`mcp.test.ts` 现在 40 条。新增覆盖：`initialize` / `ping` / `tools/list` 不产生审计、也不设置 lastUsed；随后 `list_sources`、`list_tags`、`list_entries`、成功的 `get_code` 各有一条 `ok`；不存在的 `get_code` 为 `denied` / `not_found`；`list_entries` 的 `limit: 0` 为 `denied` / `invalid_params`。成功的 `get_code` 带 issuer、account、sourceId。整段审计 JSON 不含夹具 secret、当次验证码、`nextCode`、令牌，也不匹配 `nextCode|secret|tokenHash`。管理接口上的 `lastUsedAt` 是最近的毫秒；`mcp:credentials` 里该字段仍为空，grants 不变；`mcp:last-used:{id}` 等于展示用的时间。审计 `put` 的 `expirationTtl` 为 90 天。另有：`list` 在错误 `this` 时抛 `Illegal invocation`、以方法调用则设置页仍能列出事件；旧键和新键能一起读出；lastUsed 写入期间改掉的 grants 不会被使用记录盖回；删除凭据会删掉 lastUsed 键。
+`mcp.test.ts` 现在 43 条。第一提交的 40 条覆盖：`initialize` / `ping` / `tools/list` 不产生审计、也不设置 lastUsed；随后 `list_sources`、`list_tags`、`list_entries`、成功的 `get_code` 各有一条 `ok`；不存在的 `get_code` 为 `denied` / `not_found`；`list_entries` 的 `limit: 0` 为 `denied` / `invalid_params`。成功的 `get_code` 带 issuer、account、sourceId。整段审计 JSON 不含夹具 secret、当次验证码、`nextCode`、令牌，也不匹配 `nextCode|secret|tokenHash`。管理接口上的 `lastUsedAt` 是最近的毫秒；`mcp:credentials` 里该字段仍为空，grants 不变；`mcp:last-used:{id}` 等于展示用的时间。审计 `put` 的 `expirationTtl` 为 90 天。另有：`list` 在错误 `this` 时抛 `Illegal invocation`、以方法调用则设置页仍能列出事件；旧键和新键能一起读出；lastUsed 写入期间改掉的 grants 不会被使用记录盖回；删除凭据会删掉 lastUsed 键。第二提交另加 3 条：密封设置里的自定义名「个人」盖过邮箱，响应不含该邮箱，也不含夹具里的 WebDAV 口令；只有备注、或只有旧键 `ente`、或只有明文备注时用那一条；没有可用名称、名字本身是邮箱、或设置盒损坏时，Ente 为 `Ente Auth`、被写成邮箱的保险库名为 `Vault`，接口仍是 200。auth 的 `mcp-card.test.ts` 3 条核对三语默认名、一源一行，以及凭据卡不再画「创建于」和重复徽标。
 
-生产探针只打了 `POST https://auth.oonn.me/mcp` 的 `ping`。无 `Authorization`，以及 `Bearer` 一个明显非法的占位符，都是 HTTP 401，正文 `UNAUTHORIZED` / `A valid MCP credential is required`。关闭 MCP 时这里会是 403，所以端点活着且开关是开的。这是当前线上版本（deploy-20261223-10），不是本分支。没有使用真实令牌。
+生产探针只打了 `POST https://auth.oonn.me/mcp` 的 `ping`。无 `Authorization`，以及 `Bearer` 一个明显非法的占位符，都是 HTTP 401，正文 `UNAUTHORIZED` / `A valid MCP credential is required`。第二提交在 2026-12-23 15:02 UTC 又打了一次，结果相同。关闭 MCP 时这里会是 403，所以端点活着且开关是开的。这是当前线上版本（deploy-20261223-10），不是本分支。没有使用真实令牌。
+
+## 凭据卡文案
+
+22:43 的同一张卡把授权写成「保险库 · 全部验证码」和邮箱再加一遍「全部验证码」，「未使用」徽标和「创建于 12月23日 20:40」各占一处。
+
+### 名称从哪来
+
+Ente 绑定写进 `providers[].displayName` 的是账号邮箱（`bind-account.ts`）。数据源页的标题不用这个字段：保险库用明文 `vault:meta.displayName`，空着就显示「保险库」；Ente 用密封在 `vault:meta.settings` 里的 `sourceLabels[id].name`。备注字段后来从编辑框拿掉了，旧记录里的 `note` 还在。邮箱只作数据源页名称下面的那一行。
+
+`GET /api/v1/mcp` 的 `sources[].name` 以前直接回 `displayName`。现在按这个顺序取，空的、超长的、以及形如邮箱的值都跳过；一个都不剩就用默认名，不回邮箱，也不回 source id：
+
+1. `sourceLabels[sourceId].name`
+2. `sourceLabels[sourceId].note`
+3. 旧的共用键 `sourceLabels.ente`（只用于 Ente）
+4. 登记上的明文 `note`；保险库再认 `displayName`
+5. `Vault` 或 `Ente Auth`。页面把这两个默认名译成「保险库 / 保險庫 / Vault」和「Ente Auth」
+
+设置盒用保险库密钥密封，里面还有 WebDAV 口令。这里只拷贝 name 和 note，明文随即清零，其余字段不进响应。没有密钥、盒子对不上、或写出来的就是邮箱，都退回默认名，管理接口仍返回 200。
+
+`list_sources` 仍返回登记上的 `displayName`。授权模型没有改。
+
+卡和授权编辑框再挡一层：接口若仍给了邮箱、空串或 source id，页面画默认名。
+
+### 卡上的两行
+
+授权改成一源一行，同一源只出现一次。「全部验证码」收成「全部」（繁中同样是「全部」，英文 All）。按标签只写标签名，例如「保险库 · work」。
+
+「创建于」换成上次使用。有 `lastUsedAt` 时是一行「上次使用 12月23日 20:42」；从没用过才写「未使用」。这两句不再做成徽标。过期仍用「已过期」徽标，过期时间留在同一行。
+
+三语同步改了 `aw_mcp_last_used`。范围用的是已有的 `aw_mcp_source_all`，没有新造一句「全部验证码」。
+
+### 这一提交改的文件
+
+- `web/apps/worker/src/mcp-vault.ts`：打开设置盒，只读 `sourceLabels`。
+- `web/apps/worker/src/mcp-admin.ts`：`sources[].name` 按上面的顺序取。
+- `web/apps/worker/tests/mcp.test.ts`：自定义名、备注、默认名、邮箱不出现、损坏的设置盒。
+- `web/apps/auth/src/components/auth-workers/mcp-card.ts`：卡上的名称和一源一行。
+- `web/apps/auth/src/components/auth-workers/McpPage.tsx`：上次使用一行；徽标不再重复时间。
+- `web/apps/auth/src/i18n/mcp.ts`：三语「上次使用 / Last used」。
+- `web/apps/auth/src/pages/mcp-settings-demo.tsx`：已使用、未使用两态；镜像源的名字是邮箱，用来核对卡上不画它。
+- `web/apps/auth/tests/mcp-card.test.ts`：三语默认名、短范围、卡上没有创建时间和重复徽标。
 
 ## 截图
 
-设置页 UI 没有改。截图用现有合成夹具 `web/apps/auth/src/pages/mcp-settings-demo.tsx`，`NEXT_PUBLIC_VAULT_DEMO=1` 下 `next dev`，Chromium 无头打开 `/mcp-settings-demo`。生产构建不带这个开关，该页不会画出夹具，所以截图没有用那份导出。深色是文档根上的 `dark` class（主题 `colorSchemeSelector: "class"`）。
+截图用合成夹具 `web/apps/auth/src/pages/mcp-settings-demo.tsx`，`NEXT_PUBLIC_VAULT_DEMO=1` 下 `next dev`，Chromium 无头打开 `/mcp-settings-demo`，时区 Asia/Singapore，语言 zh-CN。生产构建不带这个开关，该页不会画出夹具。深色是文档根上的 `dark` class（主题 `colorSchemeSelector: "class"`）。
 
-夹具里「编辑器插件」有一次近期使用，「Mirror reader」没有 lastUsed，所以仍是「未使用」。访问记录非空，包含读取验证码（成功，带 Example Mail / mail@example.com / 保险库）、列出验证码条目、被拒绝的读取（没有找到）、列出数据源。页面上没有「还没有访问记录」，也没有验证码或令牌。
+OpenMos 两个源都是「全部」，`lastUsedAt` 固定为 2026-12-23 20:42 SGT。镜像源在接口数据里的名字是绑定邮箱。Mirror reader 没有 `lastUsedAt`，范围是「保险库 · work」。访问记录非空。页面上没有验证码或令牌。
 
 | 视口 | 浅色 | 深色 |
 | --- | --- | --- |
 | 1280 宽 | [shots/mcp-audit-1280-light.png](shots/mcp-audit-1280-light.png) | [shots/mcp-audit-1280-dark.png](shots/mcp-audit-1280-dark.png) |
 | 390 宽 | [shots/mcp-audit-390-light.png](shots/mcp-audit-390-light.png) | [shots/mcp-audit-390-dark.png](shots/mcp-audit-390-dark.png) |
 
-四张都是整页。实测正文里「最近使用」出现 1 次，「未使用」出现 1 次，「还没有访问记录」出现 0 次；浅色背景 `rgb(255, 255, 255)`，深色 `rgb(0, 0, 0)`，`html` class 分别为 `light` 和 `dark`。
+四张都是整页，没有横向溢出（`scrollWidth` 等于 `clientWidth`）。浅色背景 `rgb(255, 255, 255)`，深色 `rgb(0, 0, 0)`，`html` class 分别为 `light` 和 `dark`。四张正文计数相同：「上次使用」1，「未使用」1，「创建于」0，「全部验证码」0，「最近使用」0，绑定邮箱 0，「保险库 · 全部」1，「Ente Auth · 全部」1，「保险库 · work」1。访问记录里的 `mail@example.com` 是条目账号，不是数据源名称。
