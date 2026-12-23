@@ -18,6 +18,7 @@ import {
     Typography,
 } from "@mui/material";
 import { EnteSwitch } from "ente-base/components/EnteSwitch";
+import { useBaseContext } from "ente-base/context";
 import log from "ente-base/log";
 import { t } from "i18next";
 import React, { useCallback, useEffect, useState } from "react";
@@ -71,6 +72,7 @@ import {
  */
 const McpPage: React.FC = () => {
     const { state } = useAdminSession();
+    const { showMiniDialog } = useBaseContext();
     const [data, setData] = useState<MCPAdminData | undefined>();
     const [loading, setLoading] = useState(true);
     const [failure, setFailure] = useState<string | undefined>();
@@ -85,10 +87,6 @@ const McpPage: React.FC = () => {
     const [token, setToken] = useState<
         { value: string; credential: MCPCredential } | undefined
     >();
-    const [confirmingDelete, setConfirmingDelete] = useState<
-        string | undefined
-    >();
-
     const refresh = useCallback(async () => {
         try {
             setData(await getMCP());
@@ -145,7 +143,6 @@ const McpPage: React.FC = () => {
     const remove = (credential: MCPCredential) =>
         save(`delete:${credential.id}`, async () => {
             await deleteMCPCredential(credential.id);
-            setConfirmingDelete(undefined);
             // The one-time token panel belongs to a credential that may no
             // longer exist.
             if (token?.credential.id === credential.id) setToken(undefined);
@@ -261,8 +258,6 @@ const McpPage: React.FC = () => {
                             credential={credential}
                             sources={data.sources}
                             last={index === data.credentials.length - 1}
-                            busy={busy === `delete:${credential.id}`}
-                            confirming={confirmingDelete === credential.id}
                             editing={
                                 form?.mode === "edit" &&
                                 form.credential.id === credential.id
@@ -272,12 +267,20 @@ const McpPage: React.FC = () => {
                                 setForm({ mode: "edit", credential });
                             }}
                             onAskDelete={() =>
-                                setConfirmingDelete(credential.id)
+                                showMiniDialog({
+                                    kind: "warning",
+                                    title: t("aw_mcp_delete_title"),
+                                    message: t("aw_mcp_delete_message"),
+                                    cancel: t("aw_mcp_cancel"),
+                                    continue: {
+                                        text: t("aw_mcp_delete"),
+                                        color: "critical",
+                                        action: () => remove(credential),
+                                    },
+                                    buttonDirection: "row",
+                                    dismissOnRouteChange: true,
+                                })
                             }
-                            onCancelDelete={() =>
-                                setConfirmingDelete(undefined)
-                            }
-                            onDelete={() => void remove(credential)}
                         />
                     ))}
                 </Card>
@@ -430,24 +433,16 @@ const CredentialRow: React.FC<{
     credential: MCPCredential;
     sources: MCPSource[];
     last: boolean;
-    busy: boolean;
-    confirming: boolean;
     editing: boolean;
     onEdit: () => void;
     onAskDelete: () => void;
-    onCancelDelete: () => void;
-    onDelete: () => void;
 }> = ({
     credential,
     sources,
     last,
-    busy,
-    confirming,
     editing,
     onEdit,
     onAskDelete,
-    onCancelDelete,
-    onDelete,
 }) => {
     const expired =
         credential.expiresAt !== undefined &&
@@ -474,51 +469,23 @@ const CredentialRow: React.FC<{
                 )
             }
             actions={
-                confirming ? (
-                    <>
-                        <Typography
-                            variant="mini"
-                            sx={{
-                                color: "critical.main",
-                                overflowWrap: "anywhere",
-                            }}
-                        >
-                            {t("aw_mcp_delete_confirm", {
-                                name: credential.name,
-                            })}
-                        </Typography>
-                        <AppButton
-                            size="row"
-                            tone="danger"
-                            label={t("aw_mcp_delete")}
-                            busy={busy}
-                            onClick={onDelete}
-                        />
-                        <AppButton
-                            size="row"
-                            label={t("aw_mcp_cancel")}
-                            onClick={onCancelDelete}
-                        />
-                    </>
-                ) : (
-                    <>
-                        <AppButton
-                            size="row"
-                            label={t("aw_mcp_edit")}
-                            startIcon={PencilEdit02Icon}
-                            disabled={editing}
-                            onClick={onEdit}
-                        />
-                        <AppButton
-                            size="row"
-                            tone="danger"
-                            iconOnly
-                            label={t("aw_mcp_delete")}
-                            startIcon={Delete02Icon}
-                            onClick={onAskDelete}
-                        />
-                    </>
-                )
+                <>
+                    <AppButton
+                        size="row"
+                        label={t("aw_mcp_edit")}
+                        startIcon={PencilEdit02Icon}
+                        disabled={editing}
+                        onClick={onEdit}
+                    />
+                    <AppButton
+                        size="row"
+                        tone="danger"
+                        iconOnly
+                        label={t("aw_mcp_delete")}
+                        startIcon={Delete02Icon}
+                        onClick={onAskDelete}
+                    />
+                </>
             }
             detail={
                 <Typography
