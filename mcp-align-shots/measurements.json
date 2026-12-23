@@ -1,0 +1,3258 @@
+[
+  {
+    "width": 1280,
+    "height": 900,
+    "theme": "light",
+    "initial": {
+      "nameInput": {
+        "x": 293.5,
+        "y": 159,
+        "w": 335,
+        "h": 44,
+        "cy": 181,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "expiryInput": {
+        "x": 636.5,
+        "y": 159,
+        "w": 335,
+        "h": 44,
+        "cy": 181,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "name": {
+        "x": 293.5,
+        "y": 159,
+        "w": 335,
+        "h": 44,
+        "cy": 181,
+        "font": "14px",
+        "weight": "500",
+        "radius": "8px",
+        "overflow": 0
+      },
+      "expiry": {
+        "x": 636.5,
+        "y": 159,
+        "w": 335,
+        "h": 44,
+        "cy": 181,
+        "font": "14px",
+        "weight": "500",
+        "radius": "8px",
+        "overflow": 0
+      },
+      "nameLabel": {
+        "x": 305.5,
+        "y": 163,
+        "w": 27.78515625,
+        "h": 12.75,
+        "cy": 169.375,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "expiryLabel": {
+        "x": 648.5,
+        "y": 163,
+        "w": 31.11328125,
+        "h": 12.75,
+        "cy": 169.375,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "sources": [
+        {
+          "text": {
+            "x": 304.5,
+            "y": 258,
+            "w": 499.953125,
+            "h": 40,
+            "cy": 278,
+            "font": "16px",
+            "weight": "500",
+            "radius": "0px",
+            "overflow": 0
+          },
+          "segments": {
+            "x": 812.453125,
+            "y": 258,
+            "w": 148.046875,
+            "h": 40,
+            "cy": 278,
+            "font": "16px",
+            "weight": "500",
+            "radius": "12px",
+            "overflow": 0
+          },
+          "labels": [
+            {
+              "x": 816.453125,
+              "y": 262,
+              "w": 40.015625,
+              "h": 32,
+              "cy": 278,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 860.46875,
+              "y": 262,
+              "w": 40.015625,
+              "h": 32,
+              "cy": 278,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 904.484375,
+              "y": 262,
+              "w": 52.015625,
+              "h": 32,
+              "cy": 278,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            }
+          ]
+        },
+        {
+          "text": {
+            "x": 304.5,
+            "y": 328,
+            "w": 499.953125,
+            "h": 40,
+            "cy": 348,
+            "font": "16px",
+            "weight": "500",
+            "radius": "0px",
+            "overflow": 0
+          },
+          "segments": {
+            "x": 812.453125,
+            "y": 328,
+            "w": 148.046875,
+            "h": 40,
+            "cy": 348,
+            "font": "16px",
+            "weight": "500",
+            "radius": "12px",
+            "overflow": 0
+          },
+          "labels": [
+            {
+              "x": 816.453125,
+              "y": 332,
+              "w": 40.015625,
+              "h": 32,
+              "cy": 348,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 860.46875,
+              "y": 332,
+              "w": 40.015625,
+              "h": 32,
+              "cy": 348,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 904.484375,
+              "y": 332,
+              "w": 52.015625,
+              "h": 32,
+              "cy": 348,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            }
+          ]
+        },
+        {
+          "text": {
+            "x": 304.5,
+            "y": 398,
+            "w": 499.953125,
+            "h": 40,
+            "cy": 418,
+            "font": "16px",
+            "weight": "500",
+            "radius": "0px",
+            "overflow": 0
+          },
+          "segments": {
+            "x": 812.453125,
+            "y": 398,
+            "w": 148.046875,
+            "h": 40,
+            "cy": 418,
+            "font": "16px",
+            "weight": "500",
+            "radius": "12px",
+            "overflow": 0
+          },
+          "labels": [
+            {
+              "x": 816.453125,
+              "y": 402,
+              "w": 40.015625,
+              "h": 32,
+              "cy": 418,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 860.46875,
+              "y": 402,
+              "w": 40.015625,
+              "h": 32,
+              "cy": 418,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 904.484375,
+              "y": 402,
+              "w": 52.015625,
+              "h": 32,
+              "cy": 418,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            }
+          ]
+        }
+      ],
+      "cancel": {
+        "x": 835.46875,
+        "y": 465,
+        "w": 64.015625,
+        "h": 44,
+        "cy": 487,
+        "font": "16px",
+        "weight": "600",
+        "radius": "4px",
+        "overflow": 0
+      },
+      "submit": {
+        "x": 907.484375,
+        "y": 465,
+        "w": 64.015625,
+        "h": 44,
+        "cy": 487,
+        "font": "16px",
+        "weight": "600",
+        "radius": "4px",
+        "overflow": 0
+      }
+    },
+    "error": {
+      "nameInput": {
+        "x": 293.5,
+        "y": 52,
+        "w": 335,
+        "h": 44,
+        "cy": 74,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "expiryInput": {
+        "x": 636.5,
+        "y": 52,
+        "w": 335,
+        "h": 44,
+        "cy": 74,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "name": {
+        "x": 293.5,
+        "y": 52,
+        "w": 335,
+        "h": 44,
+        "cy": 74,
+        "font": "14px",
+        "weight": "500",
+        "radius": "8px",
+        "overflow": 0
+      },
+      "expiry": {
+        "x": 636.5,
+        "y": 52,
+        "w": 335,
+        "h": 44,
+        "cy": 74,
+        "font": "14px",
+        "weight": "500",
+        "radius": "8px",
+        "overflow": 0
+      },
+      "nameLabel": {
+        "x": 305.5,
+        "y": 56,
+        "w": 27.78515625,
+        "h": 12.75,
+        "cy": 62.375,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "expiryLabel": {
+        "x": 648.5,
+        "y": 56,
+        "w": 31.11328125,
+        "h": 12.75,
+        "cy": 62.375,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "sources": [
+        {
+          "text": {
+            "x": 304.5,
+            "y": 170,
+            "w": 499.953125,
+            "h": 40,
+            "cy": 190,
+            "font": "16px",
+            "weight": "500",
+            "radius": "0px",
+            "overflow": 0
+          },
+          "segments": {
+            "x": 812.453125,
+            "y": 170,
+            "w": 148.046875,
+            "h": 40,
+            "cy": 190,
+            "font": "16px",
+            "weight": "500",
+            "radius": "12px",
+            "overflow": 0
+          },
+          "labels": [
+            {
+              "x": 816.453125,
+              "y": 174,
+              "w": 40.015625,
+              "h": 32,
+              "cy": 190,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 860.46875,
+              "y": 174,
+              "w": 40.015625,
+              "h": 32,
+              "cy": 190,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 904.484375,
+              "y": 174,
+              "w": 52.015625,
+              "h": 32,
+              "cy": 190,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            }
+          ]
+        },
+        {
+          "text": {
+            "x": 304.5,
+            "y": 240,
+            "w": 499.953125,
+            "h": 40,
+            "cy": 260,
+            "font": "16px",
+            "weight": "500",
+            "radius": "0px",
+            "overflow": 0
+          },
+          "segments": {
+            "x": 812.453125,
+            "y": 240,
+            "w": 148.046875,
+            "h": 40,
+            "cy": 260,
+            "font": "16px",
+            "weight": "500",
+            "radius": "12px",
+            "overflow": 0
+          },
+          "labels": [
+            {
+              "x": 816.453125,
+              "y": 244,
+              "w": 40.015625,
+              "h": 32,
+              "cy": 260,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 860.46875,
+              "y": 244,
+              "w": 40.015625,
+              "h": 32,
+              "cy": 260,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 904.484375,
+              "y": 244,
+              "w": 52.015625,
+              "h": 32,
+              "cy": 260,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            }
+          ]
+        },
+        {
+          "text": {
+            "x": 304.5,
+            "y": 310,
+            "w": 499.953125,
+            "h": 40,
+            "cy": 330,
+            "font": "16px",
+            "weight": "500",
+            "radius": "0px",
+            "overflow": 0
+          },
+          "segments": {
+            "x": 812.453125,
+            "y": 310,
+            "w": 148.046875,
+            "h": 40,
+            "cy": 330,
+            "font": "16px",
+            "weight": "500",
+            "radius": "12px",
+            "overflow": 0
+          },
+          "labels": [
+            {
+              "x": 816.453125,
+              "y": 314,
+              "w": 40.015625,
+              "h": 32,
+              "cy": 330,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 860.46875,
+              "y": 314,
+              "w": 40.015625,
+              "h": 32,
+              "cy": 330,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 904.484375,
+              "y": 314,
+              "w": 52.015625,
+              "h": 32,
+              "cy": 330,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            }
+          ]
+        }
+      ],
+      "cancel": {
+        "x": 835.46875,
+        "y": 400,
+        "w": 64.015625,
+        "h": 44,
+        "cy": 422,
+        "font": "16px",
+        "weight": "600",
+        "radius": "4px",
+        "overflow": 0
+      },
+      "submit": {
+        "x": 907.484375,
+        "y": 400,
+        "w": 64.015625,
+        "h": 44,
+        "cy": 422,
+        "font": "16px",
+        "weight": "600",
+        "radius": "4px",
+        "overflow": 0
+      }
+    },
+    "tags": {
+      "nameInput": {
+        "x": 293.5,
+        "y": 52,
+        "w": 335,
+        "h": 44,
+        "cy": 74,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "expiryInput": {
+        "x": 636.5,
+        "y": 52,
+        "w": 335,
+        "h": 44,
+        "cy": 74,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "name": {
+        "x": 293.5,
+        "y": 52,
+        "w": 335,
+        "h": 44,
+        "cy": 74,
+        "font": "14px",
+        "weight": "500",
+        "radius": "8px",
+        "overflow": 0
+      },
+      "expiry": {
+        "x": 636.5,
+        "y": 52,
+        "w": 335,
+        "h": 44,
+        "cy": 74,
+        "font": "14px",
+        "weight": "500",
+        "radius": "8px",
+        "overflow": 0
+      },
+      "nameLabel": {
+        "x": 305.5,
+        "y": 56,
+        "w": 27.78515625,
+        "h": 12.75,
+        "cy": 62.375,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "expiryLabel": {
+        "x": 648.5,
+        "y": 56,
+        "w": 31.11328125,
+        "h": 12.75,
+        "cy": 62.375,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "sources": [
+        {
+          "text": {
+            "x": 304.5,
+            "y": 151,
+            "w": 499.953125,
+            "h": 40,
+            "cy": 171,
+            "font": "16px",
+            "weight": "500",
+            "radius": "0px",
+            "overflow": 0
+          },
+          "segments": {
+            "x": 812.453125,
+            "y": 151,
+            "w": 148.046875,
+            "h": 40,
+            "cy": 171,
+            "font": "16px",
+            "weight": "500",
+            "radius": "12px",
+            "overflow": 0
+          },
+          "labels": [
+            {
+              "x": 816.453125,
+              "y": 155,
+              "w": 40.015625,
+              "h": 32,
+              "cy": 171,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 860.46875,
+              "y": 155,
+              "w": 40.015625,
+              "h": 32,
+              "cy": 171,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 904.484375,
+              "y": 155,
+              "w": 52.015625,
+              "h": 32,
+              "cy": 171,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            }
+          ]
+        },
+        {
+          "text": {
+            "x": 304.5,
+            "y": 305,
+            "w": 499.953125,
+            "h": 40,
+            "cy": 325,
+            "font": "16px",
+            "weight": "500",
+            "radius": "0px",
+            "overflow": 0
+          },
+          "segments": {
+            "x": 812.453125,
+            "y": 305,
+            "w": 148.046875,
+            "h": 40,
+            "cy": 325,
+            "font": "16px",
+            "weight": "500",
+            "radius": "12px",
+            "overflow": 0
+          },
+          "labels": [
+            {
+              "x": 816.453125,
+              "y": 309,
+              "w": 40.015625,
+              "h": 32,
+              "cy": 325,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 860.46875,
+              "y": 309,
+              "w": 40.015625,
+              "h": 32,
+              "cy": 325,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 904.484375,
+              "y": 309,
+              "w": 52.015625,
+              "h": 32,
+              "cy": 325,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            }
+          ]
+        },
+        {
+          "text": {
+            "x": 304.5,
+            "y": 375,
+            "w": 499.953125,
+            "h": 40,
+            "cy": 395,
+            "font": "16px",
+            "weight": "500",
+            "radius": "0px",
+            "overflow": 0
+          },
+          "segments": {
+            "x": 812.453125,
+            "y": 375,
+            "w": 148.046875,
+            "h": 40,
+            "cy": 395,
+            "font": "16px",
+            "weight": "500",
+            "radius": "12px",
+            "overflow": 0
+          },
+          "labels": [
+            {
+              "x": 816.453125,
+              "y": 379,
+              "w": 40.015625,
+              "h": 32,
+              "cy": 395,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 860.46875,
+              "y": 379,
+              "w": 40.015625,
+              "h": 32,
+              "cy": 395,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 904.484375,
+              "y": 379,
+              "w": 52.015625,
+              "h": 32,
+              "cy": 395,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            }
+          ]
+        }
+      ],
+      "cancel": {
+        "x": 835.46875,
+        "y": 442,
+        "w": 64.015625,
+        "h": 44,
+        "cy": 464,
+        "font": "16px",
+        "weight": "600",
+        "radius": "4px",
+        "overflow": 0
+      },
+      "submit": {
+        "x": 907.484375,
+        "y": 442,
+        "w": 64.015625,
+        "h": 44,
+        "cy": 464,
+        "font": "16px",
+        "weight": "600",
+        "radius": "4px",
+        "overflow": 0
+      }
+    },
+    "popupOffset": 8,
+    "tickRightInset": 9
+  },
+  {
+    "width": 1280,
+    "height": 900,
+    "theme": "dark",
+    "initial": {
+      "nameInput": {
+        "x": 293.5,
+        "y": 159,
+        "w": 335,
+        "h": 44,
+        "cy": 181,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "expiryInput": {
+        "x": 636.5,
+        "y": 159,
+        "w": 335,
+        "h": 44,
+        "cy": 181,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "name": {
+        "x": 293.5,
+        "y": 159,
+        "w": 335,
+        "h": 44,
+        "cy": 181,
+        "font": "14px",
+        "weight": "500",
+        "radius": "8px",
+        "overflow": 0
+      },
+      "expiry": {
+        "x": 636.5,
+        "y": 159,
+        "w": 335,
+        "h": 44,
+        "cy": 181,
+        "font": "14px",
+        "weight": "500",
+        "radius": "8px",
+        "overflow": 0
+      },
+      "nameLabel": {
+        "x": 305.5,
+        "y": 163,
+        "w": 27.78515625,
+        "h": 12.75,
+        "cy": 169.375,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "expiryLabel": {
+        "x": 648.5,
+        "y": 163,
+        "w": 31.11328125,
+        "h": 12.75,
+        "cy": 169.375,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "sources": [
+        {
+          "text": {
+            "x": 304.5,
+            "y": 258,
+            "w": 499.953125,
+            "h": 40,
+            "cy": 278,
+            "font": "16px",
+            "weight": "500",
+            "radius": "0px",
+            "overflow": 0
+          },
+          "segments": {
+            "x": 812.453125,
+            "y": 258,
+            "w": 148.046875,
+            "h": 40,
+            "cy": 278,
+            "font": "16px",
+            "weight": "500",
+            "radius": "12px",
+            "overflow": 0
+          },
+          "labels": [
+            {
+              "x": 816.453125,
+              "y": 262,
+              "w": 40.015625,
+              "h": 32,
+              "cy": 278,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 860.46875,
+              "y": 262,
+              "w": 40.015625,
+              "h": 32,
+              "cy": 278,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 904.484375,
+              "y": 262,
+              "w": 52.015625,
+              "h": 32,
+              "cy": 278,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            }
+          ]
+        },
+        {
+          "text": {
+            "x": 304.5,
+            "y": 328,
+            "w": 499.953125,
+            "h": 40,
+            "cy": 348,
+            "font": "16px",
+            "weight": "500",
+            "radius": "0px",
+            "overflow": 0
+          },
+          "segments": {
+            "x": 812.453125,
+            "y": 328,
+            "w": 148.046875,
+            "h": 40,
+            "cy": 348,
+            "font": "16px",
+            "weight": "500",
+            "radius": "12px",
+            "overflow": 0
+          },
+          "labels": [
+            {
+              "x": 816.453125,
+              "y": 332,
+              "w": 40.015625,
+              "h": 32,
+              "cy": 348,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 860.46875,
+              "y": 332,
+              "w": 40.015625,
+              "h": 32,
+              "cy": 348,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 904.484375,
+              "y": 332,
+              "w": 52.015625,
+              "h": 32,
+              "cy": 348,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            }
+          ]
+        },
+        {
+          "text": {
+            "x": 304.5,
+            "y": 398,
+            "w": 499.953125,
+            "h": 40,
+            "cy": 418,
+            "font": "16px",
+            "weight": "500",
+            "radius": "0px",
+            "overflow": 0
+          },
+          "segments": {
+            "x": 812.453125,
+            "y": 398,
+            "w": 148.046875,
+            "h": 40,
+            "cy": 418,
+            "font": "16px",
+            "weight": "500",
+            "radius": "12px",
+            "overflow": 0
+          },
+          "labels": [
+            {
+              "x": 816.453125,
+              "y": 402,
+              "w": 40.015625,
+              "h": 32,
+              "cy": 418,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 860.46875,
+              "y": 402,
+              "w": 40.015625,
+              "h": 32,
+              "cy": 418,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 904.484375,
+              "y": 402,
+              "w": 52.015625,
+              "h": 32,
+              "cy": 418,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            }
+          ]
+        }
+      ],
+      "cancel": {
+        "x": 835.46875,
+        "y": 465,
+        "w": 64.015625,
+        "h": 44,
+        "cy": 487,
+        "font": "16px",
+        "weight": "600",
+        "radius": "4px",
+        "overflow": 0
+      },
+      "submit": {
+        "x": 907.484375,
+        "y": 465,
+        "w": 64.015625,
+        "h": 44,
+        "cy": 487,
+        "font": "16px",
+        "weight": "600",
+        "radius": "4px",
+        "overflow": 0
+      }
+    },
+    "error": {
+      "nameInput": {
+        "x": 293.5,
+        "y": 52,
+        "w": 335,
+        "h": 44,
+        "cy": 74,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "expiryInput": {
+        "x": 636.5,
+        "y": 52,
+        "w": 335,
+        "h": 44,
+        "cy": 74,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "name": {
+        "x": 293.5,
+        "y": 52,
+        "w": 335,
+        "h": 44,
+        "cy": 74,
+        "font": "14px",
+        "weight": "500",
+        "radius": "8px",
+        "overflow": 0
+      },
+      "expiry": {
+        "x": 636.5,
+        "y": 52,
+        "w": 335,
+        "h": 44,
+        "cy": 74,
+        "font": "14px",
+        "weight": "500",
+        "radius": "8px",
+        "overflow": 0
+      },
+      "nameLabel": {
+        "x": 305.5,
+        "y": 56,
+        "w": 27.78515625,
+        "h": 12.75,
+        "cy": 62.375,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "expiryLabel": {
+        "x": 648.5,
+        "y": 56,
+        "w": 31.11328125,
+        "h": 12.75,
+        "cy": 62.375,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "sources": [
+        {
+          "text": {
+            "x": 304.5,
+            "y": 170,
+            "w": 499.953125,
+            "h": 40,
+            "cy": 190,
+            "font": "16px",
+            "weight": "500",
+            "radius": "0px",
+            "overflow": 0
+          },
+          "segments": {
+            "x": 812.453125,
+            "y": 170,
+            "w": 148.046875,
+            "h": 40,
+            "cy": 190,
+            "font": "16px",
+            "weight": "500",
+            "radius": "12px",
+            "overflow": 0
+          },
+          "labels": [
+            {
+              "x": 816.453125,
+              "y": 174,
+              "w": 40.015625,
+              "h": 32,
+              "cy": 190,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 860.46875,
+              "y": 174,
+              "w": 40.015625,
+              "h": 32,
+              "cy": 190,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 904.484375,
+              "y": 174,
+              "w": 52.015625,
+              "h": 32,
+              "cy": 190,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            }
+          ]
+        },
+        {
+          "text": {
+            "x": 304.5,
+            "y": 240,
+            "w": 499.953125,
+            "h": 40,
+            "cy": 260,
+            "font": "16px",
+            "weight": "500",
+            "radius": "0px",
+            "overflow": 0
+          },
+          "segments": {
+            "x": 812.453125,
+            "y": 240,
+            "w": 148.046875,
+            "h": 40,
+            "cy": 260,
+            "font": "16px",
+            "weight": "500",
+            "radius": "12px",
+            "overflow": 0
+          },
+          "labels": [
+            {
+              "x": 816.453125,
+              "y": 244,
+              "w": 40.015625,
+              "h": 32,
+              "cy": 260,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 860.46875,
+              "y": 244,
+              "w": 40.015625,
+              "h": 32,
+              "cy": 260,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 904.484375,
+              "y": 244,
+              "w": 52.015625,
+              "h": 32,
+              "cy": 260,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            }
+          ]
+        },
+        {
+          "text": {
+            "x": 304.5,
+            "y": 310,
+            "w": 499.953125,
+            "h": 40,
+            "cy": 330,
+            "font": "16px",
+            "weight": "500",
+            "radius": "0px",
+            "overflow": 0
+          },
+          "segments": {
+            "x": 812.453125,
+            "y": 310,
+            "w": 148.046875,
+            "h": 40,
+            "cy": 330,
+            "font": "16px",
+            "weight": "500",
+            "radius": "12px",
+            "overflow": 0
+          },
+          "labels": [
+            {
+              "x": 816.453125,
+              "y": 314,
+              "w": 40.015625,
+              "h": 32,
+              "cy": 330,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 860.46875,
+              "y": 314,
+              "w": 40.015625,
+              "h": 32,
+              "cy": 330,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 904.484375,
+              "y": 314,
+              "w": 52.015625,
+              "h": 32,
+              "cy": 330,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            }
+          ]
+        }
+      ],
+      "cancel": {
+        "x": 835.46875,
+        "y": 400,
+        "w": 64.015625,
+        "h": 44,
+        "cy": 422,
+        "font": "16px",
+        "weight": "600",
+        "radius": "4px",
+        "overflow": 0
+      },
+      "submit": {
+        "x": 907.484375,
+        "y": 400,
+        "w": 64.015625,
+        "h": 44,
+        "cy": 422,
+        "font": "16px",
+        "weight": "600",
+        "radius": "4px",
+        "overflow": 0
+      }
+    },
+    "tags": {
+      "nameInput": {
+        "x": 293.5,
+        "y": 52,
+        "w": 335,
+        "h": 44,
+        "cy": 74,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "expiryInput": {
+        "x": 636.5,
+        "y": 52,
+        "w": 335,
+        "h": 44,
+        "cy": 74,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "name": {
+        "x": 293.5,
+        "y": 52,
+        "w": 335,
+        "h": 44,
+        "cy": 74,
+        "font": "14px",
+        "weight": "500",
+        "radius": "8px",
+        "overflow": 0
+      },
+      "expiry": {
+        "x": 636.5,
+        "y": 52,
+        "w": 335,
+        "h": 44,
+        "cy": 74,
+        "font": "14px",
+        "weight": "500",
+        "radius": "8px",
+        "overflow": 0
+      },
+      "nameLabel": {
+        "x": 305.5,
+        "y": 56,
+        "w": 27.78515625,
+        "h": 12.75,
+        "cy": 62.375,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "expiryLabel": {
+        "x": 648.5,
+        "y": 56,
+        "w": 31.11328125,
+        "h": 12.75,
+        "cy": 62.375,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "sources": [
+        {
+          "text": {
+            "x": 304.5,
+            "y": 151,
+            "w": 499.953125,
+            "h": 40,
+            "cy": 171,
+            "font": "16px",
+            "weight": "500",
+            "radius": "0px",
+            "overflow": 0
+          },
+          "segments": {
+            "x": 812.453125,
+            "y": 151,
+            "w": 148.046875,
+            "h": 40,
+            "cy": 171,
+            "font": "16px",
+            "weight": "500",
+            "radius": "12px",
+            "overflow": 0
+          },
+          "labels": [
+            {
+              "x": 816.453125,
+              "y": 155,
+              "w": 40.015625,
+              "h": 32,
+              "cy": 171,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 860.46875,
+              "y": 155,
+              "w": 40.015625,
+              "h": 32,
+              "cy": 171,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 904.484375,
+              "y": 155,
+              "w": 52.015625,
+              "h": 32,
+              "cy": 171,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            }
+          ]
+        },
+        {
+          "text": {
+            "x": 304.5,
+            "y": 305,
+            "w": 499.953125,
+            "h": 40,
+            "cy": 325,
+            "font": "16px",
+            "weight": "500",
+            "radius": "0px",
+            "overflow": 0
+          },
+          "segments": {
+            "x": 812.453125,
+            "y": 305,
+            "w": 148.046875,
+            "h": 40,
+            "cy": 325,
+            "font": "16px",
+            "weight": "500",
+            "radius": "12px",
+            "overflow": 0
+          },
+          "labels": [
+            {
+              "x": 816.453125,
+              "y": 309,
+              "w": 40.015625,
+              "h": 32,
+              "cy": 325,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 860.46875,
+              "y": 309,
+              "w": 40.015625,
+              "h": 32,
+              "cy": 325,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 904.484375,
+              "y": 309,
+              "w": 52.015625,
+              "h": 32,
+              "cy": 325,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            }
+          ]
+        },
+        {
+          "text": {
+            "x": 304.5,
+            "y": 375,
+            "w": 499.953125,
+            "h": 40,
+            "cy": 395,
+            "font": "16px",
+            "weight": "500",
+            "radius": "0px",
+            "overflow": 0
+          },
+          "segments": {
+            "x": 812.453125,
+            "y": 375,
+            "w": 148.046875,
+            "h": 40,
+            "cy": 395,
+            "font": "16px",
+            "weight": "500",
+            "radius": "12px",
+            "overflow": 0
+          },
+          "labels": [
+            {
+              "x": 816.453125,
+              "y": 379,
+              "w": 40.015625,
+              "h": 32,
+              "cy": 395,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 860.46875,
+              "y": 379,
+              "w": 40.015625,
+              "h": 32,
+              "cy": 395,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 904.484375,
+              "y": 379,
+              "w": 52.015625,
+              "h": 32,
+              "cy": 395,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            }
+          ]
+        }
+      ],
+      "cancel": {
+        "x": 835.46875,
+        "y": 442,
+        "w": 64.015625,
+        "h": 44,
+        "cy": 464,
+        "font": "16px",
+        "weight": "600",
+        "radius": "4px",
+        "overflow": 0
+      },
+      "submit": {
+        "x": 907.484375,
+        "y": 442,
+        "w": 64.015625,
+        "h": 44,
+        "cy": 464,
+        "font": "16px",
+        "weight": "600",
+        "radius": "4px",
+        "overflow": 0
+      }
+    },
+    "popupOffset": 8,
+    "tickRightInset": 17.21832275390625
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "theme": "light",
+    "initial": {
+      "nameInput": {
+        "x": 33,
+        "y": 237,
+        "w": 309,
+        "h": 44,
+        "cy": 259,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "expiryInput": {
+        "x": 33,
+        "y": 289,
+        "w": 309,
+        "h": 44,
+        "cy": 311,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "name": {
+        "x": 33,
+        "y": 237,
+        "w": 309,
+        "h": 44,
+        "cy": 259,
+        "font": "14px",
+        "weight": "500",
+        "radius": "8px",
+        "overflow": 0
+      },
+      "expiry": {
+        "x": 33,
+        "y": 289,
+        "w": 309,
+        "h": 44,
+        "cy": 311,
+        "font": "14px",
+        "weight": "500",
+        "radius": "8px",
+        "overflow": 0
+      },
+      "nameLabel": {
+        "x": 45,
+        "y": 241,
+        "w": 27.78515625,
+        "h": 12.75,
+        "cy": 247.375,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "expiryLabel": {
+        "x": 45,
+        "y": 293,
+        "w": 31.11328125,
+        "h": 12.75,
+        "cy": 299.375,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "sources": [
+        {
+          "text": {
+            "x": 42,
+            "y": 386,
+            "w": 166.953125,
+            "h": 40,
+            "cy": 406,
+            "font": "16px",
+            "weight": "500",
+            "radius": "0px",
+            "overflow": 0
+          },
+          "segments": {
+            "x": 216.953125,
+            "y": 386,
+            "w": 116.046875,
+            "h": 40,
+            "cy": 406,
+            "font": "16px",
+            "weight": "500",
+            "radius": "12px",
+            "overflow": 0
+          },
+          "labels": [
+            {
+              "x": 220.953125,
+              "y": 390,
+              "w": 32.015625,
+              "h": 32,
+              "cy": 406,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 252.96875,
+              "y": 390,
+              "w": 32.015625,
+              "h": 32,
+              "cy": 406,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 284.984375,
+              "y": 390,
+              "w": 44.015625,
+              "h": 32,
+              "cy": 406,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            }
+          ]
+        },
+        {
+          "text": {
+            "x": 42,
+            "y": 452,
+            "w": 166.953125,
+            "h": 40,
+            "cy": 472,
+            "font": "16px",
+            "weight": "500",
+            "radius": "0px",
+            "overflow": 0
+          },
+          "segments": {
+            "x": 216.953125,
+            "y": 452,
+            "w": 116.046875,
+            "h": 40,
+            "cy": 472,
+            "font": "16px",
+            "weight": "500",
+            "radius": "12px",
+            "overflow": 0
+          },
+          "labels": [
+            {
+              "x": 220.953125,
+              "y": 456,
+              "w": 32.015625,
+              "h": 32,
+              "cy": 472,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 252.96875,
+              "y": 456,
+              "w": 32.015625,
+              "h": 32,
+              "cy": 472,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 284.984375,
+              "y": 456,
+              "w": 44.015625,
+              "h": 32,
+              "cy": 472,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            }
+          ]
+        },
+        {
+          "text": {
+            "x": 42,
+            "y": 518,
+            "w": 166.953125,
+            "h": 40,
+            "cy": 538,
+            "font": "16px",
+            "weight": "500",
+            "radius": "0px",
+            "overflow": 0
+          },
+          "segments": {
+            "x": 216.953125,
+            "y": 518,
+            "w": 116.046875,
+            "h": 40,
+            "cy": 538,
+            "font": "16px",
+            "weight": "500",
+            "radius": "12px",
+            "overflow": 0
+          },
+          "labels": [
+            {
+              "x": 220.953125,
+              "y": 522,
+              "w": 32.015625,
+              "h": 32,
+              "cy": 538,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 252.96875,
+              "y": 522,
+              "w": 32.015625,
+              "h": 32,
+              "cy": 538,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 284.984375,
+              "y": 522,
+              "w": 44.015625,
+              "h": 32,
+              "cy": 538,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            }
+          ]
+        }
+      ],
+      "cancel": {
+        "x": 205.96875,
+        "y": 583,
+        "w": 64.015625,
+        "h": 44,
+        "cy": 605,
+        "font": "16px",
+        "weight": "600",
+        "radius": "4px",
+        "overflow": 0
+      },
+      "submit": {
+        "x": 277.984375,
+        "y": 583,
+        "w": 64.015625,
+        "h": 44,
+        "cy": 605,
+        "font": "16px",
+        "weight": "600",
+        "radius": "4px",
+        "overflow": 0
+      }
+    },
+    "error": {
+      "nameInput": {
+        "x": 33,
+        "y": 52,
+        "w": 309,
+        "h": 44,
+        "cy": 74,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "expiryInput": {
+        "x": 33,
+        "y": 123,
+        "w": 309,
+        "h": 44,
+        "cy": 145,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "name": {
+        "x": 33,
+        "y": 52,
+        "w": 309,
+        "h": 44,
+        "cy": 74,
+        "font": "14px",
+        "weight": "500",
+        "radius": "8px",
+        "overflow": 0
+      },
+      "expiry": {
+        "x": 33,
+        "y": 123,
+        "w": 309,
+        "h": 44,
+        "cy": 145,
+        "font": "14px",
+        "weight": "500",
+        "radius": "8px",
+        "overflow": 0
+      },
+      "nameLabel": {
+        "x": 45,
+        "y": 56,
+        "w": 27.78515625,
+        "h": 12.75,
+        "cy": 62.375,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "expiryLabel": {
+        "x": 45,
+        "y": 127,
+        "w": 31.11328125,
+        "h": 12.75,
+        "cy": 133.375,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "sources": [
+        {
+          "text": {
+            "x": 42,
+            "y": 220,
+            "w": 166.953125,
+            "h": 40,
+            "cy": 240,
+            "font": "16px",
+            "weight": "500",
+            "radius": "0px",
+            "overflow": 0
+          },
+          "segments": {
+            "x": 216.953125,
+            "y": 220,
+            "w": 116.046875,
+            "h": 40,
+            "cy": 240,
+            "font": "16px",
+            "weight": "500",
+            "radius": "12px",
+            "overflow": 0
+          },
+          "labels": [
+            {
+              "x": 220.953125,
+              "y": 224,
+              "w": 32.015625,
+              "h": 32,
+              "cy": 240,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 252.96875,
+              "y": 224,
+              "w": 32.015625,
+              "h": 32,
+              "cy": 240,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 284.984375,
+              "y": 224,
+              "w": 44.015625,
+              "h": 32,
+              "cy": 240,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            }
+          ]
+        },
+        {
+          "text": {
+            "x": 42,
+            "y": 286,
+            "w": 166.953125,
+            "h": 40,
+            "cy": 306,
+            "font": "16px",
+            "weight": "500",
+            "radius": "0px",
+            "overflow": 0
+          },
+          "segments": {
+            "x": 216.953125,
+            "y": 286,
+            "w": 116.046875,
+            "h": 40,
+            "cy": 306,
+            "font": "16px",
+            "weight": "500",
+            "radius": "12px",
+            "overflow": 0
+          },
+          "labels": [
+            {
+              "x": 220.953125,
+              "y": 290,
+              "w": 32.015625,
+              "h": 32,
+              "cy": 306,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 252.96875,
+              "y": 290,
+              "w": 32.015625,
+              "h": 32,
+              "cy": 306,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 284.984375,
+              "y": 290,
+              "w": 44.015625,
+              "h": 32,
+              "cy": 306,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            }
+          ]
+        },
+        {
+          "text": {
+            "x": 42,
+            "y": 352,
+            "w": 166.953125,
+            "h": 40,
+            "cy": 372,
+            "font": "16px",
+            "weight": "500",
+            "radius": "0px",
+            "overflow": 0
+          },
+          "segments": {
+            "x": 216.953125,
+            "y": 352,
+            "w": 116.046875,
+            "h": 40,
+            "cy": 372,
+            "font": "16px",
+            "weight": "500",
+            "radius": "12px",
+            "overflow": 0
+          },
+          "labels": [
+            {
+              "x": 220.953125,
+              "y": 356,
+              "w": 32.015625,
+              "h": 32,
+              "cy": 372,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 252.96875,
+              "y": 356,
+              "w": 32.015625,
+              "h": 32,
+              "cy": 372,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 284.984375,
+              "y": 356,
+              "w": 44.015625,
+              "h": 32,
+              "cy": 372,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            }
+          ]
+        }
+      ],
+      "cancel": {
+        "x": 205.96875,
+        "y": 440,
+        "w": 64.015625,
+        "h": 44,
+        "cy": 462,
+        "font": "16px",
+        "weight": "600",
+        "radius": "4px",
+        "overflow": 0
+      },
+      "submit": {
+        "x": 277.984375,
+        "y": 440,
+        "w": 64.015625,
+        "h": 44,
+        "cy": 462,
+        "font": "16px",
+        "weight": "600",
+        "radius": "4px",
+        "overflow": 0
+      }
+    },
+    "tags": {
+      "nameInput": {
+        "x": 33,
+        "y": 52,
+        "w": 309,
+        "h": 44,
+        "cy": 74,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "expiryInput": {
+        "x": 33,
+        "y": 104,
+        "w": 309,
+        "h": 44,
+        "cy": 126,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "name": {
+        "x": 33,
+        "y": 52,
+        "w": 309,
+        "h": 44,
+        "cy": 74,
+        "font": "14px",
+        "weight": "500",
+        "radius": "8px",
+        "overflow": 0
+      },
+      "expiry": {
+        "x": 33,
+        "y": 104,
+        "w": 309,
+        "h": 44,
+        "cy": 126,
+        "font": "14px",
+        "weight": "500",
+        "radius": "8px",
+        "overflow": 0
+      },
+      "nameLabel": {
+        "x": 45,
+        "y": 56,
+        "w": 27.78515625,
+        "h": 12.75,
+        "cy": 62.375,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "expiryLabel": {
+        "x": 45,
+        "y": 108,
+        "w": 31.11328125,
+        "h": 12.75,
+        "cy": 114.375,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "sources": [
+        {
+          "text": {
+            "x": 42,
+            "y": 201,
+            "w": 166.953125,
+            "h": 40,
+            "cy": 221,
+            "font": "16px",
+            "weight": "500",
+            "radius": "0px",
+            "overflow": 0
+          },
+          "segments": {
+            "x": 216.953125,
+            "y": 201,
+            "w": 116.046875,
+            "h": 40,
+            "cy": 221,
+            "font": "16px",
+            "weight": "500",
+            "radius": "12px",
+            "overflow": 0
+          },
+          "labels": [
+            {
+              "x": 220.953125,
+              "y": 205,
+              "w": 32.015625,
+              "h": 32,
+              "cy": 221,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 252.96875,
+              "y": 205,
+              "w": 32.015625,
+              "h": 32,
+              "cy": 221,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 284.984375,
+              "y": 205,
+              "w": 44.015625,
+              "h": 32,
+              "cy": 221,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            }
+          ]
+        },
+        {
+          "text": {
+            "x": 42,
+            "y": 389,
+            "w": 166.953125,
+            "h": 40,
+            "cy": 409,
+            "font": "16px",
+            "weight": "500",
+            "radius": "0px",
+            "overflow": 0
+          },
+          "segments": {
+            "x": 216.953125,
+            "y": 389,
+            "w": 116.046875,
+            "h": 40,
+            "cy": 409,
+            "font": "16px",
+            "weight": "500",
+            "radius": "12px",
+            "overflow": 0
+          },
+          "labels": [
+            {
+              "x": 220.953125,
+              "y": 393,
+              "w": 32.015625,
+              "h": 32,
+              "cy": 409,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 252.96875,
+              "y": 393,
+              "w": 32.015625,
+              "h": 32,
+              "cy": 409,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 284.984375,
+              "y": 393,
+              "w": 44.015625,
+              "h": 32,
+              "cy": 409,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            }
+          ]
+        },
+        {
+          "text": {
+            "x": 42,
+            "y": 455,
+            "w": 166.953125,
+            "h": 40,
+            "cy": 475,
+            "font": "16px",
+            "weight": "500",
+            "radius": "0px",
+            "overflow": 0
+          },
+          "segments": {
+            "x": 216.953125,
+            "y": 455,
+            "w": 116.046875,
+            "h": 40,
+            "cy": 475,
+            "font": "16px",
+            "weight": "500",
+            "radius": "12px",
+            "overflow": 0
+          },
+          "labels": [
+            {
+              "x": 220.953125,
+              "y": 459,
+              "w": 32.015625,
+              "h": 32,
+              "cy": 475,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 252.96875,
+              "y": 459,
+              "w": 32.015625,
+              "h": 32,
+              "cy": 475,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 284.984375,
+              "y": 459,
+              "w": 44.015625,
+              "h": 32,
+              "cy": 475,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            }
+          ]
+        }
+      ],
+      "cancel": {
+        "x": 205.96875,
+        "y": 520,
+        "w": 64.015625,
+        "h": 44,
+        "cy": 542,
+        "font": "16px",
+        "weight": "600",
+        "radius": "4px",
+        "overflow": 0
+      },
+      "submit": {
+        "x": 277.984375,
+        "y": 520,
+        "w": 64.015625,
+        "h": 44,
+        "cy": 542,
+        "font": "16px",
+        "weight": "600",
+        "radius": "4px",
+        "overflow": 0
+      }
+    },
+    "popupOffset": 8,
+    "tickRightInset": 9.83544921875
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "theme": "dark",
+    "initial": {
+      "nameInput": {
+        "x": 33,
+        "y": 237,
+        "w": 309,
+        "h": 44,
+        "cy": 259,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "expiryInput": {
+        "x": 33,
+        "y": 289,
+        "w": 309,
+        "h": 44,
+        "cy": 311,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "name": {
+        "x": 33,
+        "y": 237,
+        "w": 309,
+        "h": 44,
+        "cy": 259,
+        "font": "14px",
+        "weight": "500",
+        "radius": "8px",
+        "overflow": 0
+      },
+      "expiry": {
+        "x": 33,
+        "y": 289,
+        "w": 309,
+        "h": 44,
+        "cy": 311,
+        "font": "14px",
+        "weight": "500",
+        "radius": "8px",
+        "overflow": 0
+      },
+      "nameLabel": {
+        "x": 45,
+        "y": 241,
+        "w": 27.78515625,
+        "h": 12.75,
+        "cy": 247.375,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "expiryLabel": {
+        "x": 45,
+        "y": 293,
+        "w": 31.11328125,
+        "h": 12.75,
+        "cy": 299.375,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "sources": [
+        {
+          "text": {
+            "x": 42,
+            "y": 386,
+            "w": 166.953125,
+            "h": 40,
+            "cy": 406,
+            "font": "16px",
+            "weight": "500",
+            "radius": "0px",
+            "overflow": 0
+          },
+          "segments": {
+            "x": 216.953125,
+            "y": 386,
+            "w": 116.046875,
+            "h": 40,
+            "cy": 406,
+            "font": "16px",
+            "weight": "500",
+            "radius": "12px",
+            "overflow": 0
+          },
+          "labels": [
+            {
+              "x": 220.953125,
+              "y": 390,
+              "w": 32.015625,
+              "h": 32,
+              "cy": 406,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 252.96875,
+              "y": 390,
+              "w": 32.015625,
+              "h": 32,
+              "cy": 406,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 284.984375,
+              "y": 390,
+              "w": 44.015625,
+              "h": 32,
+              "cy": 406,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            }
+          ]
+        },
+        {
+          "text": {
+            "x": 42,
+            "y": 452,
+            "w": 166.953125,
+            "h": 40,
+            "cy": 472,
+            "font": "16px",
+            "weight": "500",
+            "radius": "0px",
+            "overflow": 0
+          },
+          "segments": {
+            "x": 216.953125,
+            "y": 452,
+            "w": 116.046875,
+            "h": 40,
+            "cy": 472,
+            "font": "16px",
+            "weight": "500",
+            "radius": "12px",
+            "overflow": 0
+          },
+          "labels": [
+            {
+              "x": 220.953125,
+              "y": 456,
+              "w": 32.015625,
+              "h": 32,
+              "cy": 472,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 252.96875,
+              "y": 456,
+              "w": 32.015625,
+              "h": 32,
+              "cy": 472,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 284.984375,
+              "y": 456,
+              "w": 44.015625,
+              "h": 32,
+              "cy": 472,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            }
+          ]
+        },
+        {
+          "text": {
+            "x": 42,
+            "y": 518,
+            "w": 166.953125,
+            "h": 40,
+            "cy": 538,
+            "font": "16px",
+            "weight": "500",
+            "radius": "0px",
+            "overflow": 0
+          },
+          "segments": {
+            "x": 216.953125,
+            "y": 518,
+            "w": 116.046875,
+            "h": 40,
+            "cy": 538,
+            "font": "16px",
+            "weight": "500",
+            "radius": "12px",
+            "overflow": 0
+          },
+          "labels": [
+            {
+              "x": 220.953125,
+              "y": 522,
+              "w": 32.015625,
+              "h": 32,
+              "cy": 538,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 252.96875,
+              "y": 522,
+              "w": 32.015625,
+              "h": 32,
+              "cy": 538,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 284.984375,
+              "y": 522,
+              "w": 44.015625,
+              "h": 32,
+              "cy": 538,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            }
+          ]
+        }
+      ],
+      "cancel": {
+        "x": 205.96875,
+        "y": 583,
+        "w": 64.015625,
+        "h": 44,
+        "cy": 605,
+        "font": "16px",
+        "weight": "600",
+        "radius": "4px",
+        "overflow": 0
+      },
+      "submit": {
+        "x": 277.984375,
+        "y": 583,
+        "w": 64.015625,
+        "h": 44,
+        "cy": 605,
+        "font": "16px",
+        "weight": "600",
+        "radius": "4px",
+        "overflow": 0
+      }
+    },
+    "error": {
+      "nameInput": {
+        "x": 33,
+        "y": 52,
+        "w": 309,
+        "h": 44,
+        "cy": 74,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "expiryInput": {
+        "x": 33,
+        "y": 123,
+        "w": 309,
+        "h": 44,
+        "cy": 145,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "name": {
+        "x": 33,
+        "y": 52,
+        "w": 309,
+        "h": 44,
+        "cy": 74,
+        "font": "14px",
+        "weight": "500",
+        "radius": "8px",
+        "overflow": 0
+      },
+      "expiry": {
+        "x": 33,
+        "y": 123,
+        "w": 309,
+        "h": 44,
+        "cy": 145,
+        "font": "14px",
+        "weight": "500",
+        "radius": "8px",
+        "overflow": 0
+      },
+      "nameLabel": {
+        "x": 45,
+        "y": 56,
+        "w": 27.78515625,
+        "h": 12.75,
+        "cy": 62.375,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "expiryLabel": {
+        "x": 45,
+        "y": 127,
+        "w": 31.11328125,
+        "h": 12.75,
+        "cy": 133.375,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "sources": [
+        {
+          "text": {
+            "x": 42,
+            "y": 220,
+            "w": 166.953125,
+            "h": 40,
+            "cy": 240,
+            "font": "16px",
+            "weight": "500",
+            "radius": "0px",
+            "overflow": 0
+          },
+          "segments": {
+            "x": 216.953125,
+            "y": 220,
+            "w": 116.046875,
+            "h": 40,
+            "cy": 240,
+            "font": "16px",
+            "weight": "500",
+            "radius": "12px",
+            "overflow": 0
+          },
+          "labels": [
+            {
+              "x": 220.953125,
+              "y": 224,
+              "w": 32.015625,
+              "h": 32,
+              "cy": 240,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 252.96875,
+              "y": 224,
+              "w": 32.015625,
+              "h": 32,
+              "cy": 240,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 284.984375,
+              "y": 224,
+              "w": 44.015625,
+              "h": 32,
+              "cy": 240,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            }
+          ]
+        },
+        {
+          "text": {
+            "x": 42,
+            "y": 286,
+            "w": 166.953125,
+            "h": 40,
+            "cy": 306,
+            "font": "16px",
+            "weight": "500",
+            "radius": "0px",
+            "overflow": 0
+          },
+          "segments": {
+            "x": 216.953125,
+            "y": 286,
+            "w": 116.046875,
+            "h": 40,
+            "cy": 306,
+            "font": "16px",
+            "weight": "500",
+            "radius": "12px",
+            "overflow": 0
+          },
+          "labels": [
+            {
+              "x": 220.953125,
+              "y": 290,
+              "w": 32.015625,
+              "h": 32,
+              "cy": 306,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 252.96875,
+              "y": 290,
+              "w": 32.015625,
+              "h": 32,
+              "cy": 306,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 284.984375,
+              "y": 290,
+              "w": 44.015625,
+              "h": 32,
+              "cy": 306,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            }
+          ]
+        },
+        {
+          "text": {
+            "x": 42,
+            "y": 352,
+            "w": 166.953125,
+            "h": 40,
+            "cy": 372,
+            "font": "16px",
+            "weight": "500",
+            "radius": "0px",
+            "overflow": 0
+          },
+          "segments": {
+            "x": 216.953125,
+            "y": 352,
+            "w": 116.046875,
+            "h": 40,
+            "cy": 372,
+            "font": "16px",
+            "weight": "500",
+            "radius": "12px",
+            "overflow": 0
+          },
+          "labels": [
+            {
+              "x": 220.953125,
+              "y": 356,
+              "w": 32.015625,
+              "h": 32,
+              "cy": 372,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 252.96875,
+              "y": 356,
+              "w": 32.015625,
+              "h": 32,
+              "cy": 372,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 284.984375,
+              "y": 356,
+              "w": 44.015625,
+              "h": 32,
+              "cy": 372,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            }
+          ]
+        }
+      ],
+      "cancel": {
+        "x": 205.96875,
+        "y": 440,
+        "w": 64.015625,
+        "h": 44,
+        "cy": 462,
+        "font": "16px",
+        "weight": "600",
+        "radius": "4px",
+        "overflow": 0
+      },
+      "submit": {
+        "x": 277.984375,
+        "y": 440,
+        "w": 64.015625,
+        "h": 44,
+        "cy": 462,
+        "font": "16px",
+        "weight": "600",
+        "radius": "4px",
+        "overflow": 0
+      }
+    },
+    "tags": {
+      "nameInput": {
+        "x": 33,
+        "y": 52,
+        "w": 309,
+        "h": 44,
+        "cy": 74,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "expiryInput": {
+        "x": 33,
+        "y": 104,
+        "w": 309,
+        "h": 44,
+        "cy": 126,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "name": {
+        "x": 33,
+        "y": 52,
+        "w": 309,
+        "h": 44,
+        "cy": 74,
+        "font": "14px",
+        "weight": "500",
+        "radius": "8px",
+        "overflow": 0
+      },
+      "expiry": {
+        "x": 33,
+        "y": 104,
+        "w": 309,
+        "h": 44,
+        "cy": 126,
+        "font": "14px",
+        "weight": "500",
+        "radius": "8px",
+        "overflow": 0
+      },
+      "nameLabel": {
+        "x": 45,
+        "y": 56,
+        "w": 27.78515625,
+        "h": 12.75,
+        "cy": 62.375,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "expiryLabel": {
+        "x": 45,
+        "y": 108,
+        "w": 31.11328125,
+        "h": 12.75,
+        "cy": 114.375,
+        "font": "14px",
+        "weight": "500",
+        "radius": "0px",
+        "overflow": 0
+      },
+      "sources": [
+        {
+          "text": {
+            "x": 42,
+            "y": 201,
+            "w": 166.953125,
+            "h": 40,
+            "cy": 221,
+            "font": "16px",
+            "weight": "500",
+            "radius": "0px",
+            "overflow": 0
+          },
+          "segments": {
+            "x": 216.953125,
+            "y": 201,
+            "w": 116.046875,
+            "h": 40,
+            "cy": 221,
+            "font": "16px",
+            "weight": "500",
+            "radius": "12px",
+            "overflow": 0
+          },
+          "labels": [
+            {
+              "x": 220.953125,
+              "y": 205,
+              "w": 32.015625,
+              "h": 32,
+              "cy": 221,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 252.96875,
+              "y": 205,
+              "w": 32.015625,
+              "h": 32,
+              "cy": 221,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 284.984375,
+              "y": 205,
+              "w": 44.015625,
+              "h": 32,
+              "cy": 221,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            }
+          ]
+        },
+        {
+          "text": {
+            "x": 42,
+            "y": 389,
+            "w": 166.953125,
+            "h": 40,
+            "cy": 409,
+            "font": "16px",
+            "weight": "500",
+            "radius": "0px",
+            "overflow": 0
+          },
+          "segments": {
+            "x": 216.953125,
+            "y": 389,
+            "w": 116.046875,
+            "h": 40,
+            "cy": 409,
+            "font": "16px",
+            "weight": "500",
+            "radius": "12px",
+            "overflow": 0
+          },
+          "labels": [
+            {
+              "x": 220.953125,
+              "y": 393,
+              "w": 32.015625,
+              "h": 32,
+              "cy": 409,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 252.96875,
+              "y": 393,
+              "w": 32.015625,
+              "h": 32,
+              "cy": 409,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 284.984375,
+              "y": 393,
+              "w": 44.015625,
+              "h": 32,
+              "cy": 409,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            }
+          ]
+        },
+        {
+          "text": {
+            "x": 42,
+            "y": 455,
+            "w": 166.953125,
+            "h": 40,
+            "cy": 475,
+            "font": "16px",
+            "weight": "500",
+            "radius": "0px",
+            "overflow": 0
+          },
+          "segments": {
+            "x": 216.953125,
+            "y": 455,
+            "w": 116.046875,
+            "h": 40,
+            "cy": 475,
+            "font": "16px",
+            "weight": "500",
+            "radius": "12px",
+            "overflow": 0
+          },
+          "labels": [
+            {
+              "x": 220.953125,
+              "y": 459,
+              "w": 32.015625,
+              "h": 32,
+              "cy": 475,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 252.96875,
+              "y": 459,
+              "w": 32.015625,
+              "h": 32,
+              "cy": 475,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            },
+            {
+              "x": 284.984375,
+              "y": 459,
+              "w": 44.015625,
+              "h": 32,
+              "cy": 475,
+              "font": "12px",
+              "weight": "600",
+              "radius": "8px",
+              "overflow": 0
+            }
+          ]
+        }
+      ],
+      "cancel": {
+        "x": 205.96875,
+        "y": 520,
+        "w": 64.015625,
+        "h": 44,
+        "cy": 542,
+        "font": "16px",
+        "weight": "600",
+        "radius": "4px",
+        "overflow": 0
+      },
+      "submit": {
+        "x": 277.984375,
+        "y": 520,
+        "w": 64.015625,
+        "h": 44,
+        "cy": 542,
+        "font": "16px",
+        "weight": "600",
+        "radius": "4px",
+        "overflow": 0
+      }
+    },
+    "popupOffset": 8,
+    "tickRightInset": 16.287353515625
+  }
+]

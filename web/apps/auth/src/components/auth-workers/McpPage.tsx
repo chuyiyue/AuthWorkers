@@ -1,4 +1,37 @@
+import {
+    Add01Icon,
+    CheckmarkCircle02Icon,
+    Copy01Icon,
+    Delete02Icon,
+    Key01Icon,
+    PencilEdit02Icon,
+    PlugIcon,
+    Tick02Icon,
+} from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
+import {
+    Checkbox,
+    CircularProgress,
+    MenuItem,
+    Stack,
+    TextField,
+    Typography,
+} from "@mui/material";
 import { EnteSwitch } from "ente-base/components/EnteSwitch";
+import { useBaseContext } from "ente-base/context";
+import log from "ente-base/log";
+import { t } from "i18next";
+import React, { useCallback, useEffect, useState } from "react";
+import {
+    accountMenuItemSx,
+    accountMenuPaperSx,
+    controlGap,
+    controlHeight,
+    controlIconSize,
+    controlInnerRadius,
+    controlInset,
+    controlRadius,
+} from "../auth-layout-styles";
 import {
     createMCPCredential,
     deleteMCPCredential,
@@ -16,37 +49,9 @@ import {
 import { backTargetFor } from "./navigation";
 import { useAdminSession } from "./session";
 import {
-    Checkbox,
-    CircularProgress,
-    Stack,
-    TextField,
-    Typography,
-} from "@mui/material";
-import {
-    Add01Icon,
-    ArrowDown01Icon,
-    CheckmarkCircle02Icon,
-    Copy01Icon,
-    Delete02Icon,
-    Key01Icon,
-    PencilEdit02Icon,
-    PlugIcon,
-} from "@hugeicons/core-free-icons";
-import log from "ente-base/log";
-import { t } from "i18next";
-import React, { useCallback, useEffect, useState } from "react";
-import {
-    controlHeight,
-    controlInnerRadius,
-    controlInset,
-    controlRadius,
-} from "../auth-layout-styles";
-import { fontSize } from "./design";
-import {
     AppButton,
     Card,
     Chip,
-    ChoiceMenu,
     EmptyState,
     InfoHint,
     ListIcon,
@@ -60,12 +65,6 @@ import {
 /**
  * MCP in settings: the switch, the credentials, their grants and the log.
  *
- * The page states the one thing a user has to understand before turning this on:
- * a credential lets a program read verification codes, it never lets it read a
- * secret, and it only reaches the data sources (or the tags) it is granted. The
- * same wording is in the hint beside the section titles, because a long
- * explanation belongs behind the ⓘ and not in the middle of the screen.
- *
  * The token is the one value here that is shown exactly once: it is drawn in
  * the panel that appears after a create, and dropping the panel drops it. The
  * Worker keeps only its hash, so there is nothing to re-read even for an
@@ -73,18 +72,21 @@ import {
  */
 const McpPage: React.FC = () => {
     const { state } = useAdminSession();
+    const { showMiniDialog } = useBaseContext();
     const [data, setData] = useState<MCPAdminData | undefined>();
     const [loading, setLoading] = useState(true);
     const [failure, setFailure] = useState<string | undefined>();
     const [busy, setBusy] = useState<string | undefined>();
     /** The credential being created or edited, if the form is open. */
     const [form, setForm] = useState<
-        { mode: "create" } | { mode: "edit"; credential: MCPCredential } | undefined
+        | { mode: "create" }
+        | { mode: "edit"; credential: MCPCredential }
+        | undefined
     >();
     /** The one-time token, with the credential it belongs to. */
-    const [token, setToken] = useState<{ value: string; credential: MCPCredential } | undefined>();
-    const [confirmingDelete, setConfirmingDelete] = useState<string | undefined>();
-
+    const [token, setToken] = useState<
+        { value: string; credential: MCPCredential } | undefined
+    >();
     const refresh = useCallback(async () => {
         try {
             setData(await getMCP());
@@ -130,7 +132,10 @@ const McpPage: React.FC = () => {
             } else {
                 const created = await createMCPCredential(input);
                 setForm(undefined);
-                setToken({ value: created.token, credential: created.credential });
+                setToken({
+                    value: created.token,
+                    credential: created.credential,
+                });
             }
             await refresh();
         });
@@ -138,7 +143,6 @@ const McpPage: React.FC = () => {
     const remove = (credential: MCPCredential) =>
         save(`delete:${credential.id}`, async () => {
             await deleteMCPCredential(credential.id);
-            setConfirmingDelete(undefined);
             // The one-time token panel belongs to a credential that may no
             // longer exist.
             if (token?.credential.id === credential.id) setToken(undefined);
@@ -156,7 +160,16 @@ const McpPage: React.FC = () => {
             <Card variant="plain">
                 <ListRow
                     leading={<ListIcon icon={PlugIcon} />}
-                    title={t("aw_mcp_enabled")}
+                    title={
+                        <Stack
+                            component="span"
+                            direction="row"
+                            sx={{ alignItems: "center", gap: 0.5 }}
+                        >
+                            {t("aw_mcp_enabled")}
+                            <InfoHint text={t("aw_mcp_enabled_hint")} />
+                        </Stack>
+                    }
                     description={
                         data?.enabled
                             ? t("aw_mcp_credentials_count", {
@@ -168,13 +181,14 @@ const McpPage: React.FC = () => {
                         <EnteSwitch
                             checked={data?.enabled ?? false}
                             disabled={!data || busy === "toggle"}
-                            onChange={(event) => void toggle(event.target.checked)}
+                            onChange={(event) =>
+                                void toggle(event.target.checked)
+                            }
                             slotProps={{
                                 input: { "aria-label": t("aw_mcp_enabled") },
                             }}
                         />
                     }
-                    detail={<HintLine text={t("aw_mcp_enabled_hint")} />}
                     last
                 />
             </Card>
@@ -213,7 +227,9 @@ const McpPage: React.FC = () => {
                     sources={data?.sources ?? []}
                     maxNameLength={data?.limits.maxNameLength ?? 80}
                     maxExpiryDays={data?.limits.maxExpiryDays ?? 3650}
-                    credential={form.mode === "edit" ? form.credential : undefined}
+                    credential={
+                        form.mode === "edit" ? form.credential : undefined
+                    }
                     busy={busy === "form"}
                     onCancel={() => setForm(undefined)}
                     onSubmit={submitForm}
@@ -231,7 +247,6 @@ const McpPage: React.FC = () => {
                     <EmptyState
                         icon={Key01Icon}
                         title={t("aw_mcp_credentials_empty")}
-                        body={t("aw_mcp_credentials_empty_body")}
                         compact
                     />
                 </Card>
@@ -243,16 +258,29 @@ const McpPage: React.FC = () => {
                             credential={credential}
                             sources={data.sources}
                             last={index === data.credentials.length - 1}
-                            busy={busy === `delete:${credential.id}`}
-                            confirming={confirmingDelete === credential.id}
-                            editing={form?.mode === "edit" && form.credential.id === credential.id}
+                            editing={
+                                form?.mode === "edit" &&
+                                form.credential.id === credential.id
+                            }
                             onEdit={() => {
                                 setToken(undefined);
                                 setForm({ mode: "edit", credential });
                             }}
-                            onAskDelete={() => setConfirmingDelete(credential.id)}
-                            onCancelDelete={() => setConfirmingDelete(undefined)}
-                            onDelete={() => void remove(credential)}
+                            onAskDelete={() =>
+                                showMiniDialog({
+                                    kind: "warning",
+                                    title: t("aw_mcp_delete_title"),
+                                    message: t("aw_mcp_delete_message"),
+                                    cancel: t("aw_mcp_cancel"),
+                                    continue: {
+                                        text: t("aw_mcp_delete"),
+                                        color: "critical",
+                                        action: () => remove(credential),
+                                    },
+                                    buttonDirection: "row",
+                                    dismissOnRouteChange: true,
+                                })
+                            }
                         />
                     ))}
                 </Card>
@@ -270,7 +298,10 @@ const McpPage: React.FC = () => {
                         <AuditRow
                             key={`${event.at}:${index}`}
                             event={event}
-                            sourceName={sourceName(data.sources, event.sourceId)}
+                            sourceName={sourceName(
+                                data.sources,
+                                event.sourceId,
+                            )}
                             last={index === data.audit.length - 1}
                         />
                     ))
@@ -285,23 +316,6 @@ const McpPage: React.FC = () => {
         </PageShell>
     );
 };
-
-/** A hint line that is always visible, for a row whose choice needs saying. */
-const HintLine: React.FC<{ text: string }> = ({ text }) => (
-    <Stack direction="row" sx={{ gap: 0.5, alignItems: "center", mt: 0.25 }}>
-        <InfoHint text={text} />
-        <Typography
-            sx={{
-                fontSize: fontSize.micro,
-                fontWeight: 500,
-                lineHeight: "16px",
-                color: "text.faint",
-            }}
-        >
-            {text}
-        </Typography>
-    </Stack>
-);
 
 /** Where the credential's token goes: shown once, with the endpoint beside it. */
 const TokenPanel: React.FC<{
@@ -326,12 +340,21 @@ const TokenPanel: React.FC<{
             <Stack sx={{ gap: 1.25 }}>
                 <SectionHeader
                     title={t("aw_mcp_token_title")}
-                    description={t("aw_mcp_token_body")}
                     end={
-                        <AppButton size="row" label={t("aw_mcp_done")} onClick={onDone} />
+                        <AppButton
+                            size="row"
+                            label={t("aw_mcp_done")}
+                            onClick={onDone}
+                        />
                     }
                 />
-                <Stack direction={{ xs: "column", sm: "row" }} sx={{ gap: 1 }}>
+                <Typography variant="mini" sx={{ color: "critical.main" }}>
+                    {t("aw_mcp_token_body")}
+                </Typography>
+                <Stack
+                    direction={{ xs: "column", sm: "row" }}
+                    sx={{ gap: controlGap }}
+                >
                     <ReadOnlyValue value={token} label={credential.name} />
                     <AppButton
                         size="row"
@@ -352,7 +375,11 @@ const TokenPanel: React.FC<{
                     <ReadOnlyValue value={endpoint} />
                     <AppButton
                         size="row"
-                        label={t("aw_mcp_endpoint_copy")}
+                        label={t(
+                            copied === "endpoint"
+                                ? "aw_mcp_endpoint_copied"
+                                : "aw_mcp_endpoint_copy",
+                        )}
                         startIcon={Copy01Icon}
                         onClick={() => void copy(endpoint, "endpoint")}
                     />
@@ -363,7 +390,10 @@ const TokenPanel: React.FC<{
 };
 
 /** A value the user is meant to copy: selectable, monospaced, never truncated. */
-const ReadOnlyValue: React.FC<{ value: string; label?: string }> = ({ value, label }) => (
+const ReadOnlyValue: React.FC<{ value: string; label?: string }> = ({
+    value,
+    label,
+}) => (
     <Stack
         component="output"
         sx={(theme) => ({
@@ -376,9 +406,9 @@ const ReadOnlyValue: React.FC<{ value: string; label?: string }> = ({ value, lab
             borderColor: "stroke.faint",
             backgroundColor: "rgba(0, 0, 0, 0.03)",
             fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-            fontSize: 12,
-            lineHeight: "18px",
-            wordBreak: "break-all",
+            fontSize: theme.typography.mini.fontSize,
+            lineHeight: theme.typography.mini.lineHeight,
+            overflowWrap: "anywhere",
             userSelect: "all",
             ...theme.applyStyles("dark", {
                 backgroundColor: "rgba(255, 255, 255, 0.05)",
@@ -389,7 +419,8 @@ const ReadOnlyValue: React.FC<{ value: string; label?: string }> = ({ value, lab
         {label && (
             <Typography
                 component="span"
-                sx={{ display: "block", fontSize: fontSize.micro, color: "text.faint" }}
+                variant="mini"
+                sx={{ color: "text.muted" }}
             >
                 {label}
             </Typography>
@@ -402,29 +433,24 @@ const CredentialRow: React.FC<{
     credential: MCPCredential;
     sources: MCPSource[];
     last: boolean;
-    busy: boolean;
-    confirming: boolean;
     editing: boolean;
     onEdit: () => void;
     onAskDelete: () => void;
-    onCancelDelete: () => void;
-    onDelete: () => void;
 }> = ({
     credential,
     sources,
     last,
-    busy,
-    confirming,
     editing,
     onEdit,
     onAskDelete,
-    onCancelDelete,
-    onDelete,
 }) => {
-    const expired = credential.expiresAt !== undefined && credential.expiresAt <= Date.now();
+    const expired =
+        credential.expiresAt !== undefined &&
+        credential.expiresAt <= Date.now();
     return (
         <ListRow
             last={last}
+            sx={wrappingRowSx}
             leading={<ListIcon icon={Key01Icon} />}
             title={credential.name}
             description={grantSummary(credential.grants, sources)}
@@ -443,52 +469,32 @@ const CredentialRow: React.FC<{
                 )
             }
             actions={
-                confirming ? (
-                    <>
-                        <Typography
-                            sx={{ fontSize: fontSize.caption, color: "critical.main", mr: 1 }}
-                        >
-                            {t("aw_mcp_delete_confirm", { name: credential.name })}
-                        </Typography>
-                        <AppButton
-                            size="row"
-                            tone="danger"
-                            label={t("aw_mcp_delete")}
-                            busy={busy}
-                            onClick={onDelete}
-                        />
-                        <AppButton size="row" label={t("aw_mcp_cancel")} onClick={onCancelDelete} />
-                    </>
-                ) : (
-                    <>
-                        <AppButton
-                            size="row"
-                            label={t("aw_mcp_edit")}
-                            startIcon={PencilEdit02Icon}
-                            disabled={editing}
-                            onClick={onEdit}
-                        />
-                        <AppButton
-                            size="row"
-                            tone="danger"
-                            iconOnly
-                            label={t("aw_mcp_delete")}
-                            startIcon={Delete02Icon}
-                            onClick={onAskDelete}
-                        />
-                    </>
-                )
+                <>
+                    <AppButton
+                        size="row"
+                        label={t("aw_mcp_edit")}
+                        startIcon={PencilEdit02Icon}
+                        disabled={editing}
+                        onClick={onEdit}
+                    />
+                    <AppButton
+                        size="row"
+                        tone="danger"
+                        iconOnly
+                        label={t("aw_mcp_delete")}
+                        startIcon={Delete02Icon}
+                        onClick={onAskDelete}
+                    />
+                </>
             }
             detail={
                 <Typography
-                    sx={{
-                        fontSize: fontSize.micro,
-                        fontWeight: 500,
-                        lineHeight: "16px",
-                        color: "text.faint",
-                    }}
+                    variant="mini"
+                    sx={{ color: "text.muted", overflowWrap: "anywhere" }}
                 >
-                    {t("aw_mcp_created", { time: shortTime(credential.createdAt) })}
+                    {t("aw_mcp_created", {
+                        time: shortTime(credential.createdAt),
+                    })}
                     {credential.expiresAt !== undefined &&
                         ` · ${t("aw_mcp_expires", { time: shortTime(credential.expiresAt) })}`}
                 </Typography>
@@ -513,7 +519,15 @@ const CredentialForm: React.FC<{
     busy: boolean;
     onCancel: () => void;
     onSubmit: (input: MCPCredentialInput) => void;
-}> = ({ sources, credential, maxNameLength, maxExpiryDays, busy, onCancel, onSubmit }) => {
+}> = ({
+    sources,
+    credential,
+    maxNameLength,
+    maxExpiryDays,
+    busy,
+    onCancel,
+    onSubmit,
+}) => {
     const [name, setName] = useState(credential?.name ?? "");
     const [expiryDays, setExpiryDays] = useState<number | undefined>(
         credential?.expiresAt
@@ -526,7 +540,8 @@ const CredentialForm: React.FC<{
     const [grants, setGrants] = useState<MCPGrant[]>(credential?.grants ?? []);
     const [touched, setTouched] = useState(false);
 
-    const grantOf = (sourceId: string) => grants.find((grant) => grant.sourceId === sourceId);
+    const grantOf = (sourceId: string) =>
+        grants.find((grant) => grant.sourceId === sourceId);
     const setSource = (source: MCPSource, next: MCPGrant | undefined) =>
         setGrants((current) => [
             ...current.filter((grant) => grant.sourceId !== source.sourceId),
@@ -539,14 +554,19 @@ const CredentialForm: React.FC<{
 
     return (
         <Card>
-            <Stack sx={{ gap: 1.75 }}>
-                <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
-                    <Typography sx={{ flex: 1, typography: "body", fontWeight: "medium" }}>
-                        {credential ? t("aw_mcp_form_edit_title") : t("aw_mcp_form_create_title")}
-                    </Typography>
-                </Stack>
+            <Stack sx={{ gap: 2 }}>
+                <SectionHeader
+                    title={t(
+                        credential
+                            ? "aw_mcp_form_edit_title"
+                            : "aw_mcp_form_create_title",
+                    )}
+                />
 
-                <Stack direction={{ xs: "column", sm: "row" }} sx={{ gap: 1.5 }}>
+                <Stack
+                    direction={{ xs: "column", sm: "row" }}
+                    sx={{ gap: controlGap }}
+                >
                     <TextField
                         value={name}
                         onChange={(event) => setName(event.target.value)}
@@ -555,13 +575,17 @@ const CredentialForm: React.FC<{
                         label={t("aw_mcp_name")}
                         placeholder={t("aw_mcp_name_placeholder")}
                         size="small"
+                        margin="none"
                         fullWidth
                         required
                         error={touched && !!nameError}
                         helperText={touched ? nameError : undefined}
                         slotProps={{
                             inputLabel: { shrink: true },
-                            htmlInput: { maxLength: maxNameLength, spellCheck: false },
+                            htmlInput: {
+                                maxLength: maxNameLength,
+                                spellCheck: false,
+                            },
                         }}
                         sx={fieldSx}
                     />
@@ -572,36 +596,61 @@ const CredentialForm: React.FC<{
                     />
                 </Stack>
 
-                <SectionHeader title={t("aw_mcp_grants_title")} />
-                {!sources.length ? (
-                    <Typography sx={{ fontSize: fontSize.body, color: "text.muted" }}>
-                        {t("aw_mcp_grants_empty")}
-                    </Typography>
-                ) : (
-                    <Stack sx={{ gap: 1 }}>
-                        {sources.map((source) => (
-                            <SourceGrant
-                                key={source.sourceId}
-                                source={source}
-                                grant={grantOf(source.sourceId)}
-                                onChange={(next) => setSource(source, next)}
-                            />
-                        ))}
-                    </Stack>
-                )}
+                <Stack sx={{ gap: controlGap }}>
+                    <SectionHeader title={t("aw_mcp_grants_title")} />
+                    {!sources.length ? (
+                        <Typography
+                            variant="small"
+                            sx={{ color: "text.muted" }}
+                        >
+                            {t("aw_mcp_grants_empty")}
+                        </Typography>
+                    ) : (
+                        <Stack sx={{ gap: 1 }}>
+                            {sources.map((source) => (
+                                <SourceGrant
+                                    key={source.sourceId}
+                                    source={source}
+                                    grant={grantOf(source.sourceId)}
+                                    onChange={(next) => setSource(source, next)}
+                                />
+                            ))}
+                        </Stack>
+                    )}
 
-                {touched && grantError && (
-                    <Typography sx={{ fontSize: fontSize.caption, color: "critical.main" }}>
-                        {grantError}
-                    </Typography>
-                )}
+                    {touched && grantError && (
+                        <Typography
+                            variant="mini"
+                            sx={{ color: "critical.main" }}
+                            role="alert"
+                        >
+                            {grantError}
+                        </Typography>
+                    )}
+                </Stack>
 
-                <Stack direction="row" sx={{ gap: 1, justifyContent: "flex-end" }}>
-                    <AppButton label={t("aw_mcp_cancel")} onClick={onCancel} disabled={busy} />
+                <Stack
+                    sx={{
+                        alignSelf: "flex-end",
+                        display: "grid",
+                        gridAutoFlow: "column",
+                        gridAutoColumns: "1fr",
+                        gap: controlGap,
+                    }}
+                >
                     <AppButton
+                        size="page"
+                        label={t("aw_mcp_cancel")}
+                        onClick={onCancel}
+                        disabled={busy}
+                    />
+                    <AppButton
+                        size="page"
                         tone="primary"
-                        label={credential ? t("aw_mcp_save") : t("aw_mcp_create")}
-                        busy={busy}
+                        label={
+                            credential ? t("aw_mcp_save") : t("aw_mcp_create")
+                        }
+                        busy={busy || undefined}
                         disabled={!canSubmit}
                         onClick={() => {
                             setTouched(true);
@@ -609,7 +658,9 @@ const CredentialForm: React.FC<{
                             onSubmit({
                                 name: name.trim(),
                                 grants,
-                                ...(expiryDays !== undefined && { expiresInDays: expiryDays }),
+                                ...(expiryDays !== undefined && {
+                                    expiresInDays: expiryDays,
+                                }),
                             });
                         }}
                     />
@@ -632,33 +683,72 @@ const ExpiryChoice: React.FC<{
             ? t("aw_mcp_expiry_never")
             : t("aw_mcp_expiry_days", { count: days });
     return (
-        <Stack sx={{ minWidth: 168 }}>
-            <Typography
-                component="label"
-                sx={{ fontSize: fontSize.micro, fontWeight: "medium", color: "text.muted", mb: 0.5 }}
-            >
-                {t("aw_mcp_expiry")}
-            </Typography>
-            <ChoiceMenu
-                label={label(value)}
-                items={[
-                    { label: label(undefined), selected: value === undefined, onSelect: () => onChange(undefined) },
-                    ...EXPIRY_CHOICES.filter((days) => days <= max).map((days) => ({
-                        label: label(days),
-                        selected: value === days,
-                        onSelect: () => onChange(days),
-                    })),
-                ]}
-            >
-                {({ open }) => (
-                    <AppButton
-                        label={label(value)}
-                        endIcon={ArrowDown01Icon}
-                        onClick={(event) => open(event.currentTarget)}
-                    />
+        <TextField
+            select
+            id="mcp-expiry"
+            label={t("aw_mcp_expiry")}
+            size="small"
+            margin="none"
+            fullWidth
+            value={value ?? ""}
+            onChange={(event) =>
+                onChange(
+                    event.target.value === ""
+                        ? undefined
+                        : Number(event.target.value),
+                )
+            }
+            slotProps={{
+                inputLabel: { shrink: true },
+                select: {
+                    displayEmpty: true,
+                    renderValue: () => label(value),
+                    MenuProps: {
+                        anchorOrigin: {
+                            vertical: "bottom",
+                            horizontal: "left",
+                        },
+                        transformOrigin: {
+                            vertical: "top",
+                            horizontal: "left",
+                        },
+                        slotProps: { paper: { sx: accountMenuPaperSx } },
+                    },
+                },
+            }}
+            sx={fieldSx}
+        >
+            {[undefined, ...EXPIRY_CHOICES.filter((days) => days <= max)].map(
+                (days) => (
+                    <MenuItem
+                        key={days ?? "never"}
+                        value={days ?? ""}
+                        sx={{
+                            ...accountMenuItemSx,
+                            justifyContent: "space-between",
+                            gap: controlGap,
+                        }}
+                    >
+                        <Typography variant="small">{label(days)}</Typography>
+                        {value === days && (
+                            <HugeiconsIcon
+                                icon={Tick02Icon}
+                                size={controlIconSize}
+                                aria-hidden
+                            />
+                        )}
+                    </MenuItem>
+                ),
+            )}
+            {value !== undefined &&
+                !EXPIRY_CHOICES.some(
+                    (days) => days === value && days <= max,
+                ) && (
+                    <MenuItem value={value} sx={{ display: "none" }}>
+                        {label(value)}
+                    </MenuItem>
                 )}
-            </ChoiceMenu>
-        </Stack>
+        </TextField>
     );
 };
 
@@ -673,24 +763,41 @@ const SourceGrant: React.FC<{
         <Stack
             sx={(theme) => ({
                 gap: 1,
-                p: 1.25,
+                p: { xs: 1, sm: 1.25 },
                 borderRadius: 1,
                 border: "1px solid",
                 borderColor: "stroke.faint",
-                ...theme.applyStyles("dark", { backgroundColor: "rgba(255,255,255,0.02)" }),
+                ...theme.applyStyles("dark", {
+                    backgroundColor: "rgba(255,255,255,0.02)",
+                }),
             })}
         >
             <Stack
-                direction={{ xs: "column", sm: "row" }}
-                sx={{ gap: 1, alignItems: { sm: "center" } }}
+                direction="row"
+                sx={{ gap: controlGap, alignItems: "center", flexWrap: "wrap" }}
             >
-                <Stack sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography noWrap sx={{ fontSize: fontSize.rowTitle, fontWeight: "medium" }}>
-                        {source.name}
+                <Stack
+                    sx={{
+                        flex: "1 1 112px",
+                        minWidth: 0,
+                        minHeight: controlHeight,
+                        justifyContent: "center",
+                        overflowWrap: "anywhere",
+                    }}
+                >
+                    <Typography
+                        sx={{
+                            typography: { xs: "mini", sm: "small" },
+                            fontWeight: "medium",
+                        }}
+                    >
+                        {displaySourceName(source)}
                     </Typography>
-                    <Typography noWrap sx={{ fontSize: fontSize.caption, color: "text.muted" }}>
+                    <Typography variant="mini" sx={{ color: "text.muted" }}>
                         {source.readable
-                            ? t("aw_mcp_source_count", { count: source.entryCount })
+                            ? t("aw_mcp_source_count", {
+                                  count: source.entryCount,
+                              })
                             : t("aw_mcp_source_unreadable")}
                     </Typography>
                 </Stack>
@@ -700,11 +807,16 @@ const SourceGrant: React.FC<{
                     onChange={(next) => {
                         if (next === "off") return onChange(undefined);
                         if (next === "all")
-                            return onChange({ sourceId: source.sourceId, mode: "all" });
+                            return onChange({
+                                sourceId: source.sourceId,
+                                mode: "all",
+                            });
                         onChange({
                             sourceId: source.sourceId,
                             mode: "tags",
-                            tags: grant?.tags?.length ? grant.tags : source.tags.slice(0, 1),
+                            tags: grant?.tags?.length
+                                ? grant.tags
+                                : source.tags.slice(0, 1),
                             includeUntagged: grant?.includeUntagged ?? false,
                         });
                     }}
@@ -713,13 +825,17 @@ const SourceGrant: React.FC<{
             {mode === "tags" && grant?.mode === "tags" && (
                 <Stack sx={{ gap: 0.75 }}>
                     {!source.tags.length ? (
-                        <Typography sx={{ fontSize: fontSize.caption, color: "text.muted" }}>
+                        <Typography variant="mini" sx={{ color: "text.muted" }}>
                             {t("aw_mcp_no_tags")}
                         </Typography>
                     ) : (
-                        <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.75 }}>
+                        <Stack
+                            direction="row"
+                            sx={{ flexWrap: "wrap", gap: 0.75 }}
+                        >
                             {source.tags.map((tag) => {
-                                const selected = grant.tags?.includes(tag) ?? false;
+                                const selected =
+                                    grant.tags?.includes(tag) ?? false;
                                 return (
                                     <TagToggle
                                         key={tag}
@@ -729,8 +845,14 @@ const SourceGrant: React.FC<{
                                             onChange({
                                                 ...grant,
                                                 tags: next
-                                                    ? [...(grant.tags ?? []), tag]
-                                                    : (grant.tags ?? []).filter((value) => value !== tag),
+                                                    ? [
+                                                          ...(grant.tags ?? []),
+                                                          tag,
+                                                      ]
+                                                    : (grant.tags ?? []).filter(
+                                                          (value) =>
+                                                              value !== tag,
+                                                      ),
                                             })
                                         }
                                     />
@@ -738,16 +860,21 @@ const SourceGrant: React.FC<{
                             })}
                         </Stack>
                     )}
-                    <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
+                    <Stack
+                        direction="row"
+                        sx={{ alignItems: "center", gap: 0.5 }}
+                    >
                         <Checkbox
                             size="small"
                             checked={grant.includeUntagged === true}
                             onChange={(_, next) =>
                                 onChange({ ...grant, includeUntagged: next })
                             }
-                            slotProps={{ input: { "aria-label": t("aw_mcp_untagged") } }}
+                            slotProps={{
+                                input: { "aria-label": t("aw_mcp_untagged") },
+                            }}
                         />
-                        <Typography sx={{ fontSize: fontSize.caption }}>
+                        <Typography variant="mini">
                             {t("aw_mcp_untagged")}
                         </Typography>
                     </Stack>
@@ -771,17 +898,24 @@ const TagToggle: React.FC<{
             gap: 0.5,
             pl: 0.5,
             pr: 1,
-            // The same height as the mode segment beside it: a tag pill and a
-            // segment are both toolbar controls, so they cannot be 30 and 26.
-            height: controlHeight - controlInset * 2,
+            minWidth: 0,
+            minHeight: controlHeight - controlInset * 2,
             borderRadius: "999px",
             cursor: "pointer",
             border: "1px solid",
             borderColor: selected ? "accent.main" : "stroke.faint",
-            backgroundColor: selected ? "rgba(150, 16, 214, 0.08)" : "transparent",
-            "&:focus-within": { outline: "2px solid", outlineColor: "accent.main" },
+            backgroundColor: selected
+                ? "rgba(150, 16, 214, 0.08)"
+                : "transparent",
+            "&:active": { bgcolor: "action.selected" },
+            "&:focus-within": {
+                outline: "2px solid",
+                outlineColor: "accent.main",
+            },
             ...theme.applyStyles("dark", {
-                backgroundColor: selected ? "rgba(199, 108, 255, 0.16)" : "transparent",
+                backgroundColor: selected
+                    ? "rgba(199, 108, 255, 0.16)"
+                    : "transparent",
             }),
         })}
     >
@@ -792,22 +926,12 @@ const TagToggle: React.FC<{
             slotProps={{ input: { "aria-label": tag } }}
             sx={{ p: 0.25 }}
         />
-        <Typography sx={{ fontSize: fontSize.caption, fontWeight: 600 }}>{tag}</Typography>
+        <Typography variant="mini" sx={{ overflowWrap: "anywhere" }}>
+            {tag}
+        </Typography>
     </Stack>
 );
 
-/**
- * Off / all / by tag. A segmented control of our own rather than the shared one,
- * because "off" is not a value of the grant but the absence of it, and the three
- * labels have to stay readable on a phone.
- *
- * It is drawn at the toolbar scale: the same `controlInset` padding, the same
- * `controlRadius`/`controlInnerRadius` pair and the same 32 px segment as the
- * shared `SegmentedControl`, so a row of these reads as the same control. Only
- * the fill differs — the shared one paints an empty segment with a theme key,
- * and this one needs a light/dark pair that keeps the selected segment on the
- * source card's own surface.
- */
 const SourceModeChoice: React.FC<{
     value: "off" | "all" | "tags";
     disabled: boolean;
@@ -825,11 +949,13 @@ const SourceModeChoice: React.FC<{
             aria-label={t("aw_mcp_grants_title")}
             sx={(theme) => ({
                 flexShrink: 0,
-                gap: 0.5,
+                gap: { xs: 0, sm: 0.5 },
                 p: `${controlInset}px`,
                 borderRadius: controlRadius,
                 backgroundColor: "rgba(0, 0, 0, 0.05)",
-                ...theme.applyStyles("dark", { backgroundColor: "rgba(255, 255, 255, 0.07)" }),
+                ...theme.applyStyles("dark", {
+                    backgroundColor: "rgba(255, 255, 255, 0.07)",
+                }),
             })}
         >
             {options.map((option) => {
@@ -847,17 +973,26 @@ const SourceModeChoice: React.FC<{
                             border: 0,
                             borderRadius: controlInnerRadius,
                             height: controlHeight - controlInset * 2,
-                            px: 1,
-                            font: "inherit",
-                            fontSize: fontSize.caption,
+                            px: { xs: 0.5, sm: 1 },
+                            ...theme.typography.mini,
                             fontWeight: "medium",
                             whiteSpace: "nowrap",
+                            justifyContent: "center",
                             cursor: disabled ? "not-allowed" : "pointer",
                             color: selected ? "text.base" : "text.muted",
-                            backgroundColor: selected ? "background.default" : "transparent",
-                            "&:focus-visible": { outline: "2px solid", outlineColor: "accent.main" },
+                            backgroundColor: selected
+                                ? "background.default"
+                                : "transparent",
+                            "&:enabled:hover": { bgcolor: "action.hover" },
+                            "&:enabled:active": { bgcolor: "action.selected" },
+                            "&:focus-visible": {
+                                outline: "2px solid",
+                                outlineColor: "accent.main",
+                            },
                             ...theme.applyStyles("dark", {
-                                backgroundColor: selected ? "#2b2b2b" : "transparent",
+                                backgroundColor: selected
+                                    ? "#2b2b2b"
+                                    : "transparent",
                             }),
                         })}
                     >
@@ -877,8 +1012,13 @@ const AuditRow: React.FC<{
 }> = ({ event, sourceName, last }) => (
     <ListRow
         last={last}
+        sx={wrappingRowSx}
         title={t(toolLabel(event.tool))}
-        description={[event.credentialName || t("aw_mcp_admin"), event.issuer, sourceName]
+        description={[
+            event.credentialName || t("aw_mcp_admin"),
+            event.issuer,
+            sourceName,
+        ]
             .filter(Boolean)
             .join(" · ")}
         end={
@@ -895,12 +1035,8 @@ const AuditRow: React.FC<{
         }
         detail={
             <Typography
-                sx={{
-                    fontSize: fontSize.micro,
-                    fontWeight: 500,
-                    lineHeight: "16px",
-                    color: "text.faint",
-                }}
+                variant="mini"
+                sx={{ color: "text.muted", overflowWrap: "anywhere" }}
             >
                 {shortTime(event.at)}
                 {event.account && ` · ${event.account}`}
@@ -974,8 +1110,15 @@ const grantSummary = (grants: MCPGrant[], sources: MCPSource[]) => {
         .join("   ");
 };
 
-const sourceName = (sources: MCPSource[], sourceId?: string) =>
-    sourceId ? sources.find((source) => source.sourceId === sourceId)?.name : undefined;
+const displaySourceName = (source: MCPSource) =>
+    source.type === "kv" && source.name === "Vault"
+        ? t("aw_datasource_kv_name")
+        : source.name;
+
+const sourceName = (sources: MCPSource[], sourceId?: string) => {
+    const source = sources.find((entry) => entry.sourceId === sourceId);
+    return source && displaySourceName(source);
+};
 
 /** A short, locale-aware stamp: the settings screen shows minutes, not ISO. */
 const shortTime = (at: number) =>
@@ -986,14 +1129,24 @@ const shortTime = (at: number) =>
         minute: "2-digit",
     });
 
-const fieldSx = {
-    "& .MuiFormHelperText-root": {
-        mx: 0,
-        mt: 0.5,
-        typography: "mini",
-        fontWeight: 500,
-        lineHeight: "16px",
+const wrappingRowSx = {
+    "& .MuiTypography-noWrap": {
+        whiteSpace: "normal",
+        overflowWrap: "anywhere",
     },
+};
+
+const fieldSx = {
+    minWidth: 0,
+    "& .MuiFilledInput-root": { height: 44, typography: "small" },
+    "&& .MuiFilledInput-input": {
+        height: "1lh",
+        minHeight: 0,
+        pt: "20px",
+        pb: "7px",
+    },
+    "& .MuiInputLabel-root": { typography: "small" },
+    "& .MuiFormHelperText-root": { mx: 0, mt: 0.5, typography: "mini" },
 };
 
 export default McpPage;
