@@ -1,0 +1,135 @@
+{
+  "toggle": {
+    "h": 20,
+    "cy": 106,
+    "radius": "0px",
+    "font": "13.3333px",
+    "weight": "400"
+  },
+  "new": {
+    "h": 32,
+    "cy": 198,
+    "radius": "4px",
+    "font": "14px",
+    "weight": "600"
+  },
+  "edit": {
+    "h": 32,
+    "cy": 264,
+    "radius": "4px",
+    "font": "14px",
+    "weight": "600"
+  },
+  "switchHint": {
+    "h": 16,
+    "cy": 143,
+    "radius": "0px",
+    "font": "12px",
+    "weight": "500"
+  },
+  "auditStatus": {
+    "h": 15,
+    "cy": 499,
+    "radius": "0px",
+    "font": "12px",
+    "weight": "600"
+  },
+  "name": {
+    "h": 48,
+    "cy": 301,
+    "radius": "8px",
+    "font": "16px",
+    "weight": "500"
+  },
+  "nameLabel": {
+    "h": 17.25,
+    "cy": 289.625,
+    "radius": "0px",
+    "font": "16px",
+    "weight": "500"
+  },
+  "expiry": {
+    "h": 44,
+    "cy": 315,
+    "radius": "4px",
+    "font": "16px",
+    "weight": "600"
+  },
+  "expiryLabel": {
+    "h": 20,
+    "cy": 279,
+    "radius": "0px",
+    "font": "12px",
+    "weight": "600"
+  },
+  "source": {
+    "h": 40,
+    "cy": 416,
+    "radius": "0px",
+    "font": "16px",
+    "weight": "500"
+  },
+  "group": {
+    "h": 40,
+    "cy": 416,
+    "radius": "12px",
+    "font": "16px",
+    "weight": "500"
+  },
+  "mode": {
+    "h": 32,
+    "cy": 416,
+    "radius": "8px",
+    "font": "14px",
+    "weight": "600"
+  },
+  "cancel": {
+    "h": 44,
+    "cy": 623,
+    "radius": "4px",
+    "font": "16px",
+    "weight": "600"
+  },
+  "create": {
+    "h": 44,
+    "cy": 623,
+    "radius": "4px",
+    "font": "16px",
+    "weight": "600"
+  },
+  "error": {
+    "h": 20,
+    "cy": 623,
+    "radius": "0px",
+    "font": "14px",
+    "weight": "500"
+  },
+  "tag": {
+    "h": 20,
+    "cy": 460,
+    "radius": "0px",
+    "font": "14px",
+    "weight": "600"
+  },
+  "tagContainer": {
+    "h": 32,
+    "cy": 460,
+    "radius": "999px",
+    "font": "16px",
+    "weight": "500"
+  },
+  "token": {
+    "h": 52,
+    "cy": 274,
+    "radius": "8px",
+    "font": "12px",
+    "weight": "500"
+  },
+  "tokenCopy": {
+    "h": 52,
+    "cy": 274,
+    "radius": "4px",
+    "font": "14px",
+    "weight": "600"
+  }
+}
