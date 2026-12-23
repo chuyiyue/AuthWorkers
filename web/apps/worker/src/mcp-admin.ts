@@ -4,6 +4,7 @@ import {
     createCredential,
     credentialView,
     EXPIRY_DAYS_MAX,
+    forgetLastUsed,
     McpStoreError,
     NAME_MAX_LENGTH,
     normalizeTags,
@@ -11,6 +12,8 @@ import {
     readAudit,
     readConfig,
     readCredentials,
+    readLastUsed,
+    viewCredential,
     writeConfig,
     writeCredentials,
     type McpCredential,
@@ -272,9 +275,15 @@ export function createMcpAdminHandler() {
                     sourceSummaries(store(), secrets),
                     readAudit(store(), AUDIT_LIMIT),
                 ]);
+                const used = await readLastUsed(
+                    store(),
+                    credentials.map((credential) => credential.id),
+                );
                 const data: McpAdminData = {
                     enabled: config.enabled,
-                    credentials: credentials.map(credentialView),
+                    credentials: credentials.map((credential) =>
+                        viewCredential(credential, used.get(credential.id)),
+                    ),
                     sources: inventory.sources,
                     audit,
                     limits: {
@@ -351,7 +360,10 @@ export function createMcpAdminHandler() {
                     );
                     await writeCredentials(store(), next);
                     await record(store(), "mcp.credential.update", { reason: id });
-                    return respond({ credential: credentialView(updated) });
+                    const used = await readLastUsed(store(), [id]);
+                    return respond({
+                        credential: viewCredential(updated, used.get(id)),
+                    });
                 }
 
                 if (request.method === "DELETE") {
@@ -363,6 +375,7 @@ export function createMcpAdminHandler() {
                         store(),
                         credentials.filter((credential) => credential.id !== id),
                     );
+                    await forgetLastUsed(store(), id);
                     await record(store(), "mcp.credential.delete", { reason: id });
                     return respond({ removed: id });
                 }
