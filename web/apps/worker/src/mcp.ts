@@ -503,7 +503,7 @@ export function createMcpHandler() {
             });
             return rpcError(id, JSON_RPC_INVALID_PARAMS, "Unknown tool");
         }
-        const args = params?.arguments ?? {};
+        const args = params?.arguments === undefined ? {} : params.arguments;
         if (typeof args !== "object" || args === null || Array.isArray(args)) {
             await audit(kv, {
                 ...identity,
