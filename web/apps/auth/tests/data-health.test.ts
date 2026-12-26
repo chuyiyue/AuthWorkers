@@ -198,7 +198,7 @@ test("reports unbound, expired and partial sources with exact counts", async () 
     });
     // A missing creation time makes the whole Ente group a manual review.
     const ente = result.ente[2];
-    if (!("summary" in ente)) throw new Error("expected a summary");
+    if (!ente || !("summary" in ente)) throw new Error("expected a summary");
     expect(ente.summary.groups[0]?.rows).toMatchObject([
         { id: "known-on", advice: "review", trashed: false },
         { id: "known-tw", advice: "review", trashed: true },
