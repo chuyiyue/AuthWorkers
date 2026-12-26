@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { inspectDataHealth } from "../src/services/auth-workers/sync/data-health";
 import { decodeDiff } from "../src/services/auth-workers/sync/pull";
 import type { VaultEntry } from "../src/services/auth-workers/vault/types";
+import { formatOtpAuthUri } from "../src/services/auth-workers/vault/otp";
 
 test("groups stored rows, protects references and compares each Ente account independently", async () => {
     const row = (
@@ -106,6 +107,101 @@ test("groups stored rows, protects references and compares each Ente account ind
             cross: { kvMany: 1 },
         },
         { status: "error" },
+    ]);
+    expect(JSON.stringify(result)).not.toMatch(/secret|otpauth|MY======/);
+});
+
+test("reports unbound, expired and partial sources with exact counts", async () => {
+    const row = (id: string, patch: Partial<VaultEntry> = {}) => ({
+        revision: 1,
+        entry: {
+            id,
+            issuer: "Synthetic",
+            account: "alpha",
+            sourceId: "kv",
+            type: "totp",
+            digits: 6,
+            period: 30,
+            algorithm: "SHA1",
+            secret: "MY======",
+            origin: "local",
+            createdAt: 1,
+            updatedAt: 1,
+            ...patch,
+        } as VaultEntry,
+    });
+    // A retired Ente link protects its row from a keep/candidate verdict.
+    const rows = [
+        row("plain"),
+        row("retired", {
+            retiredEnteLinks: [{ sourceId: "partial", entityId: "gone" }],
+        }),
+    ];
+    const remote = (
+        id: string,
+        createdAt: number | undefined,
+        trashed = false,
+    ) => ({
+        id,
+        updatedAt: 9000,
+        ...(createdAt !== undefined && { createdAt }),
+        data: formatOtpAuthUri({
+            issuer: "Synthetic",
+            account: "alpha",
+            secret: "MY======",
+            type: "totp",
+            digits: 6,
+            period: 30,
+            algorithm: "SHA1",
+            ...(trashed && { extra: { codeDisplay: { trashed: true } } }),
+        }),
+    });
+    const partial = await decodeDiff({
+        entities: [
+            remote("known-one", 1000),
+            remote("known-two", undefined, true),
+            { id: "broken", updatedAt: 9000, data: null },
+        ],
+        tombstones: [{ id: "removed", updatedAt: 9 }],
+    });
+    const result = await inspectDataHealth(
+        rows,
+        ["unbound", "expired", "partial"].map((id) => ({
+            sourceId: id,
+            name: id,
+        })),
+        async (id) =>
+            id === "partial" ? partial : (id as "unbound" | "expired"),
+    );
+    expect(result.kv).toMatchObject({ total: 2, trashed: 0, duplicates: 1, extra: 1 });
+    expect(result.kv.groups[0]?.rows).toMatchObject([
+        { id: "plain", advice: "keep" },
+        { id: "retired", advice: "review", referenced: true },
+    ]);
+    expect(result.ente[0]).toEqual({
+        sourceId: "unbound",
+        name: "unbound",
+        status: "unbound",
+    });
+    expect(result.ente[1]).toEqual({
+        sourceId: "expired",
+        name: "expired",
+        status: "expired",
+    });
+    // One entity failed to decode, so the source is partial, never "ok";
+    // the tombstone is not counted in the total and the trashed row is.
+    expect(result.ente[2]).toMatchObject({
+        status: "partial",
+        unreadable: 1,
+        summary: { total: 3, trashed: 1, duplicates: 1, extra: 1 },
+        cross: { bothMany: 1, kvMany: 0, enteMany: 0, one: 0 },
+    });
+    // A missing creation time makes the whole Ente group a manual review.
+    const ente = result.ente[2];
+    if (!("summary" in ente)) throw new Error("expected a summary");
+    expect(ente.summary.groups[0]?.rows).toMatchObject([
+        { id: "known-on", advice: "review", trashed: false },
+        { id: "known-tw", advice: "review", trashed: true },
     ]);
     expect(JSON.stringify(result)).not.toMatch(/secret|otpauth|MY======/);
 });

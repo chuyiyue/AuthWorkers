@@ -6,7 +6,8 @@ import { sealVaultKey, WRAP_KEY } from "../src/vault-key";
 import { adminSourceName } from "../src/mcp-admin";
 import { createMcpHandler, TokenBucket } from "../src/mcp";
 import {
-    AUDIT_TTL,
+    appendAudit,
+    readAudit,
     MCP_AUDIT_PREFIX,
     MCP_CREDENTIALS_KEY,
     MCP_LAST_USED_PREFIX,
@@ -729,29 +730,25 @@ describe("audit", () => {
         expect(audit.some((event) => event.tool === "mcp.credential.create")).toBe(true);
     });
 
-    it("refuses to hand out a code when the audit write fails", async () => {
-        const f = await fixture();
-        const { token } = await authorize(f, [{ sourceId: "kv", mode: "all" }]);
-        const original = f.kv.put;
-        f.kv.put = async (key, value, options) => {
-            if (key.startsWith("mcp:audit:")) throw new Error("Synthetic audit failure");
-            return original(key, value, options);
-        };
-        const result = toolResultOf(
-            (
-                await f.mcp(
-                    rpc("tools/call", {
-                        name: "get_code",
-                        arguments: { entryId: "11111111-1111-4111-8111-111111111111" },
-                    }),
-                    { token },
-                )
-            ).body,
-        );
-        expect(result.isError).toBe(true);
-        expect(result.content[0]!.text).toContain("audit");
-        expect(JSON.stringify(result)).not.toContain("code");
-    });
+    it.each(["list_sources", "list_tags", "list_entries", "get_code"])(
+        "withholds %s results when the audit write fails",
+        async (name) => {
+            const f = await fixture();
+            const { token } = await authorize(f, [{ sourceId: "kv", mode: "all" }]);
+            const original = f.kv.put;
+            f.kv.put = async (key, value, options) => {
+                if (key.startsWith(MCP_AUDIT_PREFIX)) throw new Error("Synthetic audit failure");
+                return original(key, value, options);
+            };
+            const args = name === "get_code" ? { entryId: ENTRIES[0]!.id } : {};
+            const response = await f.mcp(rpc("tools/call", { name, arguments: args }), { token });
+            expect(toolResultOf(response.body)).toEqual({
+                isError: true,
+                structuredContent: { error: "audit_unavailable" },
+                content: [{ type: "text", text: "The audit log could not be written, so this call was refused" }],
+            });
+        },
+    );
 
     const auditOf = (body: unknown) =>
         (body as { data: { audit: Record<string, unknown>[] } }).data.audit;
@@ -767,6 +764,56 @@ describe("audit", () => {
                 };
             }
         ).data.credentials;
+
+    it.each([
+        { name: "untrusted-name", args: {}, tool: "tools/call", reason: "unknown_tool" },
+        { name: "list_sources", args: null, tool: "list_sources", reason: "invalid_params" },
+        { name: "list_tags", args: ["untrusted-value"], tool: "list_tags", reason: "invalid_params" },
+    ])("audits rejected $name without recording caller input", async ({ name, args, tool, reason }) => {
+        const f = await fixture();
+        const { token, id } = await authorize(f, [{ sourceId: "kv", mode: "all" }]);
+        const response = await f.mcp(rpc("tools/call", { name, arguments: args }), { token });
+        expect(response.body).toMatchObject({ error: { code: -32602 } });
+        const at = Number(f.store.get(MCP_LAST_USED_PREFIX + id));
+        expect(at).toBeGreaterThan(0);
+        const events = auditOf((await f.admin("/mcp")).body).filter(e => e.credentialId === id);
+        expect(events).toEqual([{
+            at, credentialId: id, credentialName: "Synthetic client", tool, result: "denied", reason,
+        }]);
+    });
+
+    it("merges lastUsed by maximum on GET and PUT even without bulk reads", async () => {
+        const f = await fixture();
+        const { id } = await authorize(f, [{ sourceId: "kv", mode: "all" }]);
+        const records = JSON.parse(f.store.get(MCP_CREDENTIALS_KEY)!);
+        records[0].lastUsedAt = 200;
+        f.store.set(MCP_CREDENTIALS_KEY, JSON.stringify(records));
+        const get = f.kv.get.bind(f.kv);
+        f.kv.get = (async (key: string, type: "text") => {
+            if (Array.isArray(key) && key[0]?.startsWith(MCP_LAST_USED_PREFIX))
+                throw new Error("No bulk timestamp reads");
+            return get(key, type);
+        }) as VaultKV["get"];
+        for (const recorded of [100, 300]) {
+            f.store.set(MCP_LAST_USED_PREFIX + id, String(recorded));
+            const lastUsedAt = Math.max(200, recorded);
+            expect(credentialsOf((await f.admin("/mcp")).body)[0]?.lastUsedAt).toBe(lastUsedAt);
+            const updated = await f.admin("/mcp/credentials/" + id, "PUT", { name: "Renamed" });
+            expect(updated.body).toMatchObject({ data: { credential: { lastUsedAt } } });
+        }
+    });
+
+    it("fills only remaining slots from the newest legacy pages", async () => {
+        const { kv, store } = memoryStore();
+        const event = { credentialId: "id", credentialName: "client", tool: "list_tags", result: "ok" } as const;
+        const base = 1700000000000;
+        for (const at of [base, base + 1, base + 2, base + 3])
+            store.set(MCP_AUDIT_PREFIX + at + ":old", JSON.stringify({ ...event, at }));
+        for (const at of [base + 4, base + 6, base + 5]) await appendAudit(kv, { ...event, at });
+        const offsets = async (limit: number) => (await readAudit(kv, limit)).map(e => e.at - base);
+        expect(await offsets(5)).toEqual([6, 5, 4, 3, 2]);
+        expect(await offsets(2)).toEqual([6, 5]);
+    });
 
     it("records each tool call, including a failed get_code, and moves lastUsed", async () => {
         const f = await fixture();
@@ -785,9 +832,10 @@ describe("audit", () => {
         );
         await f.mcp(rpc("ping"), { token });
         await f.mcp(rpc("tools/list"), { token });
+        await f.mcp({ jsonrpc: "2.0", method: "notifications/initialized" }, { token });
         const beforeTools = await f.admin("/mcp");
         const handshake = auditOf(beforeTools.body).filter((event) =>
-            ["initialize", "ping", "tools/list"].includes(String(event.tool)),
+            ["initialize", "ping", "tools/list", "notifications/initialized"].includes(String(event.tool)),
         );
         expect(handshake).toEqual([]);
         expect(credentialsOf(beforeTools.body)[0]?.lastUsedAt).toBeUndefined();
@@ -861,7 +909,7 @@ describe("audit", () => {
         };
         await call("list_sources");
         expect(puts.find((put) => put.key.startsWith(MCP_AUDIT_PREFIX))?.options).toEqual({
-            expirationTtl: AUDIT_TTL,
+            expirationTtl: 90 * 24 * 60 * 60,
         });
     });
 
